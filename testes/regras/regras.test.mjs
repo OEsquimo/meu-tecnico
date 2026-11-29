@@ -702,3 +702,28 @@ test('pacote 30: o link curto do mapa é lido por quem tem o código, até vence
   await assertFails(deleteDoc(doc(anonimo(), 'linksCurtos/mapa000001')));
   await assertSucceeds(deleteDoc(doc(como(ADMIN), 'linksCurtos/mapa000001')));
 });
+
+// ---- Pacote 40: link curto da calculadora de BTUs ----
+const linkBtu = (extra = {}) => ({ tipo: 'btu', empresaId: E, consulta: 'e=Frio+Certo&w=5581999990000', criadoEm: serverTimestamp(), expiraEm: dia(365), ...extra });
+
+test('pacote 40: administrador e técnico da empresa criam o link da calculadora de BTUs; os demais não', async () => {
+  await assertSucceeds(setDoc(doc(como(ADMIN), 'linksCurtos/btu0000001'), linkBtu()));
+  await assertSucceeds(setDoc(doc(como(TEC), 'linksCurtos/btu0000002'), linkBtu()));
+  await assertFails(setDoc(doc(anonimo(), 'linksCurtos/btu0000003'), linkBtu()));
+  await assertFails(setDoc(doc(como(OUTRO), 'linksCurtos/btu0000004'), linkBtu())); // de outra empresa
+});
+
+test('pacote 40: o link da calculadora tem validade e tamanho limitados e só os campos esperados', async () => {
+  await assertFails(setDoc(doc(como(ADMIN), 'linksCurtos/btu0000005'), linkBtu({ expiraEm: dia(400) })));
+  await assertFails(setDoc(doc(como(ADMIN), 'linksCurtos/btu0000006'), linkBtu({ consulta: 'x'.repeat(301) })));
+  await assertFails(setDoc(doc(como(ADMIN), 'linksCurtos/btu0000007'), linkBtu({ origem: 'abcdefghij' })));
+  await assertFails(setDoc(doc(como(ADMIN), 'linksCurtos/btu0000008'), linkBtu({ criadoEm: dia(-3) })));
+});
+
+test('pacote 40: o link da calculadora é lido por quem tem o código, até vencer; ninguém lista nem altera', async () => {
+  await setDoc(doc(como(ADMIN), 'linksCurtos/btu0000001'), linkBtu());
+  await assertSucceeds(getDoc(doc(anonimo(), 'linksCurtos/btu0000001')));
+  await assertFails(updateDoc(doc(como(ADMIN), 'linksCurtos/btu0000001'), { consulta: 'outro' }));
+  await assertFails(deleteDoc(doc(anonimo(), 'linksCurtos/btu0000001')));
+  await assertSucceeds(deleteDoc(doc(como(ADMIN), 'linksCurtos/btu0000001')));
+});

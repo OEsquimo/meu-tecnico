@@ -24,6 +24,14 @@ export const FERRAMENTAS = [
     href: '#/ferramentas/horarios',
     acesso: 'admin',
   },
+  {
+    id: 'btu',
+    titulo: 'Calculadora de BTUs',
+    sub: 'Qual ar-condicionado serve para o ambiente.',
+    icone: 'floco',
+    href: '#/ferramentas/btu',
+    acesso: 'membro',
+  },
 ];
 
 /** As ferramentas que o usuário atual pode abrir. */

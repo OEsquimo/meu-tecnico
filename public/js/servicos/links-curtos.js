@@ -17,11 +17,13 @@ import {
   codigoDeLinkCurtoValido, consultaDoLinkDeHorarios, consultaDoPedido, linkCurtoDeHorarios, linkCurtoDoPedido,
   montarLinkDeHorarios, linkDoPedidoNoApp, linkCurtoDoMapa,
 } from '../dominio/link-horarios.js';
+import { consultaDoLinkBtu, linkBtuComprido, linkCurtoDoBtu } from '../dominio/link-btu.js';
 import { consultaParaMapa, hrefGoogleMaps } from '../dominio/endereco.js';
 
 export const VIDA_LINK_HORARIOS_DIAS = 8;
 export const VIDA_LINK_PEDIDO_DIAS = 30;
 export const VIDA_LINK_MAPA_DIAS = 30;
+export const VIDA_LINK_BTU_DIAS = 365;
 const COLECAO = 'linksCurtos';
 const ALFABETO = '0123456789abcdefghijklmnopqrstuvwxyz';
 
@@ -93,6 +95,23 @@ export async function linkDoMapaParaEnviar(base, { empresaId, endereco = '', lat
     } catch { /* usa o link comprido */ }
   }
   return hrefGoogleMaps(consulta);
+}
+
+/**
+ * Link da calculadora de BTUs para o cliente (Pacote 40): curto (`#/b/<código>`, vale 1 ano) se conseguir gravar,
+ * senão o link comprido (`#/btu?e=...&w=...`). Quem cria: administrador ou técnico da empresa.
+ */
+export async function linkDoBtuParaEnviar(base, { empresaId, empresa = '', whatsapp = '' }) {
+  if (usaLinkCurto() && empresaId) {
+    try {
+      const consulta = consultaDoLinkBtu({ empresa, whatsapp });
+      if (consulta) {
+        const codigo = await criar({ tipo: 'btu', empresaId, consulta, vidaDias: VIDA_LINK_BTU_DIAS });
+        return linkCurtoDoBtu(base, codigo);
+      }
+    } catch { /* usa o link comprido */ }
+  }
+  return linkBtuComprido(base, { empresa, whatsapp });
 }
 
 /**
