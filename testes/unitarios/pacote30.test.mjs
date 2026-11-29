@@ -103,6 +103,7 @@ test('hrefGoogleMaps é o mesmo link de "Ir até o cliente"', () => {
 
 test('regras: o link curto do mapa é lido por quem tem o código e criado só pelo administrador', () => {
   const regras = readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8');
-  assert.match(regras, /tipo in \['horarios', 'mapa'\]/);
+  // Pacote 40: a leitura por código passou a valer também para o tipo 'btu' (calculadora de BTUs)
+  assert.match(regras, /tipo in \['horarios', 'mapa', 'btu'\]/);
   assert.match(regras, /tipo == 'mapa'/);
 });

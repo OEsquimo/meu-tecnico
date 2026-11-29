@@ -733,3 +733,22 @@
 /* Pacote 39: linha "Todo o agendamento" (Reagendar / Cancelar / Excluir) no cartão de cima. */
 .agendamento-todo { margin-top: 12px; padding-top: 8px; border-top: 1px dashed var(--cor-borda); }
 .agendamento-todo__rotulo { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--cor-texto-suave); margin-bottom: 4px; }
+
+/* ---- Calculadora de BTUs (Pacote 40) ---- */
+.btu__secao { margin: 12px 0 0; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--cor-primaria); }
+.btu__secao--titulo { margin: 0 0 4px; font-size: 1rem; text-transform: none; letter-spacing: 0; color: inherit; }
+.btu__secao:first-child { margin-top: 0; }
+.btu__linha { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+.btu__area { margin: 0; min-height: 1.2em; font-size: 0.875rem; font-weight: 700; }
+.btu__grande { margin: 0; font-size: 2rem; font-weight: 700; line-height: 1.1; color: var(--cor-primaria); }
+.btu__grande--erro { color: var(--cor-erro, #a52a2a); }
+.btu__recomendado { margin: 0; font-size: 1.6rem; font-weight: 700; color: #1d7a3a; }
+.btu__capacidades { display: flex; gap: 6px; }
+.btu__cap { flex: 1; text-align: center; padding: 6px 0; border: 1.5px solid var(--cor-borda, #c3d0d7); border-radius: 9px; font-size: 0.8rem; color: var(--cor-texto-suave, #5a6d78); }
+.btu__cap--sel { background: var(--cor-primaria); border-color: var(--cor-primaria); color: #fff; font-weight: 700; }
+.btu__cap--menor { text-decoration: line-through; opacity: 0.6; }
+.btu__tabela { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.btu__tabela td { padding: 7px 2px; border-top: 1px solid var(--cor-borda, #e1e8ec); vertical-align: top; }
+#btu-conta td:last-child { text-align: right; font-weight: 700; white-space: nowrap; padding-left: 10px; }
+#btu-como td:first-child { font-weight: 700; padding-right: 10px; white-space: nowrap; }
+.campo__aviso { margin: 4px 0 0; font-size: 0.8125rem; font-weight: 700; color: #8a5a00; }

@@ -28,6 +28,8 @@ export const ROTAS = [
   { padrao: '/termos', carregar: () => import('../telas/documento-legal.js'), acesso: 'publico', permiteLogado: true, menu: null, titulo: 'Termos de uso', extras: { documento: 'termos' } },
   { padrao: '/horarios', carregar: () => import('../telas/horarios-cliente.js'), acesso: 'publico', permiteLogado: true, menu: null, titulo: 'Escolher dia e horário' },
   { padrao: '/h/:codigo', carregar: () => import('../telas/horarios-cliente.js'), acesso: 'publico', permiteLogado: true, menu: null, titulo: 'Escolher dia e horário' },
+  { padrao: '/btu', carregar: () => import('../telas/btu.js'), acesso: 'publico', permiteLogado: true, menu: null, titulo: 'Calculadora de BTUs', extras: { cliente: true } },
+  { padrao: '/b/:codigo', carregar: () => import('../telas/btu.js'), acesso: 'publico', permiteLogado: true, menu: null, titulo: 'Calculadora de BTUs', extras: { cliente: true } },
   { padrao: '/m/:codigo', carregar: () => import('../telas/mapa-curto.js'), acesso: 'publico', permiteLogado: true, menu: null, titulo: 'Abrir o mapa' },
   { padrao: '/privacidade', carregar: () => import('../telas/documento-legal.js'), acesso: 'publico', permiteLogado: true, menu: null, titulo: 'Privacidade', extras: { documento: 'privacidade' } },
 
@@ -65,6 +67,7 @@ export const ROTAS = [
   { padrao: '/esperando-conclusao', carregar: () => import('../telas/esperando-conclusao.js'), acesso: 'admin', menu: null, titulo: 'Esperando conclusão' },
   { padrao: '/desempenho', carregar: () => import('../telas/desempenho.js'), acesso: 'admin', menu: null, titulo: 'Desempenho' },
   { padrao: '/p/:codigo', carregar: () => import('../telas/pedido-curto.js'), acesso: 'admin', menu: null, titulo: 'Pedido do cliente' },
+  { padrao: '/ferramentas/btu', carregar: () => import('../telas/btu.js'), acesso: 'membro', menu: null, titulo: 'Calculadora de BTUs' },
   { padrao: '/ferramentas/horarios', carregar: () => import('../telas/enviar-horarios.js'), acesso: 'admin', menu: null, titulo: 'Enviar horários ao cliente' },
   { padrao: '/administrativa', carregar: () => import('../telas/administrativa.js'), acesso: 'admin', menu: null, titulo: 'Administrativa' },
   { padrao: '/tipos-servico', carregar: () => import('../telas/tipos-servico.js'), acesso: 'admin', menu: null, titulo: 'Tipos de serviço' },

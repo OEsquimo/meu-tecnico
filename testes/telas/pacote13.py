@@ -125,7 +125,10 @@ with sync_playwright() as p:
     # ---------------- Técnico não vê nem abre a ferramenta ----------------
     ctx_tec, tec = nova()
     entrar(tec, "tecnico@meutecnico.app")
-    ok(tec.locator("a.atalho:has-text('Ferramentas')").count() == 0, "técnico não vê o quadrado 'Ferramentas'")
+    # Pacote 40: o técnico passa a ver Ferramentas por causa da Calculadora de BTUs, mas só ela (nada do administrador).
+    ok(tec.locator("a.atalho:has-text('Ferramentas')").count() == 1, "técnico vê o quadrado 'Ferramentas' (calculadora de BTUs)")
+    tec.evaluate("location.hash='#/ferramentas'"); tec.wait_for_timeout(1000)
+    ok("Enviar horários ao cliente" not in tec.inner_text("#conteudo") and "Calculadora de BTUs" in tec.inner_text("#conteudo"), "técnico só vê a Calculadora de BTUs em Ferramentas")
     tec.evaluate("location.hash='#/ferramentas/horarios'"); tec.wait_for_timeout(1000)
     ok("#/ferramentas/horarios" not in tec.url, "técnico não abre a ferramenta do administrador")
 
