@@ -752,3 +752,7 @@
 #btu-conta td:last-child { text-align: right; font-weight: 700; white-space: nowrap; padding-left: 10px; }
 #btu-como td:first-child { font-weight: 700; padding-right: 10px; white-space: nowrap; }
 .campo__aviso { margin: 4px 0 0; font-size: 0.8125rem; font-weight: 700; color: #8a5a00; }
+
+/* Pacote 41 — calculadora de BTUs: destaca o próximo campo a preencher */
+.campo--proximo { border-left: 3px solid var(--cor-primaria, #1a73e8); padding-left: 10px; }
+#btu-topo:focus { outline: none; }

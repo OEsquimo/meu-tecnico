@@ -134,3 +134,17 @@ test('mensagem para compartilhar traz a conta e o aviso de estimativa', () => {
   assert.match(m, /Estimativa simplificada/);
   assert.equal(formatarBtu(25353), '25.353');
 });
+
+// Pacote 41: mensagem curta e sem termos técnicos para o cliente.
+import { mensagemCurtaParaOCliente as curta } from '../../public/js/dominio/btu.js';
+test('mensagem curta ao cliente: só a capacidade, com ❄️ e sem jargão', () => {
+  const r = calcular({ tipo: 'quarto', largura: 3, comprimento: 6, area: 18, peDireito: 2.2, sol: 'manha', acima: 'outro-andar', janelas: 'pequenas', paredes: '1', pessoas: 2, aparelhos: 1 });
+  const t = curta(r);
+  assert.match(t, /❄️ [\d.]+ BTUs ❄️/);
+  assert.ok(t.includes('Valor estimado. O técnico confirma na visita.'));
+  assert.ok(!/NBR|carga térmica|BTU\/h/.test(t));
+});
+test('mensagem curta: ambiente acima do alcance não recomenda aparelho', () => {
+  const t = curta({ recomendado: null });
+  assert.ok(t.includes('projeto') && !/BTUs ❄️/.test(t));
+});
