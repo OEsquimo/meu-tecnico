@@ -264,3 +264,18 @@ export function mensagemDoResultado(entrada, r, { confirmou = '' } = {}) {
   linhas.push('Estimativa simplificada. Não substitui o cálculo de carga térmica (NBR 16401) nem a visita técnica.');
   return linhas.join('\n');
 }
+
+/** Mensagem curta, sem termos técnicos, para o técnico mandar ao cliente (Pacote 41). */
+export function mensagemCurtaParaOCliente(r) {
+  if (r.recomendado === null) {
+    return ['❄️ Cálculo de BTUs', 'Seu ambiente é grande e precisa de um projeto específico.', 'O técnico avalia na visita.'].join('\n');
+  }
+  const linhas = [
+    '❄️ Cálculo de BTUs',
+    'Para o seu ambiente, a capacidade do ar-condicionado é de:',
+    `❄️ ${formatarBtu(r.recomendado)} BTUs ❄️`,
+  ];
+  if (r.noLimite) linhas.push('A folga é pequena; o técnico pode indicar o próximo tamanho.');
+  linhas.push('Valor estimado. O técnico confirma na visita.');
+  return linhas.join('\n');
+}

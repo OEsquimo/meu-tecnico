@@ -11,7 +11,7 @@
 // para o WhatsApp da empresa (que confere na visita). No modo interno há o botão "Enviar ao cliente", que gera o link.
 // =============================================================================
 
-import { html, mostrar, aoClicar, aoEnviar, copiarTexto, toast } from '../nucleo/ui.js';
+import { html, mostrar, aoClicar, aoEnviar, toast } from '../nucleo/ui.js';
 import { cabecalho, campoTexto, campoPilulas, botao } from '../nucleo/componentes.js';
 import { sessao } from '../nucleo/sessao.js';
 import { contextoDoUsuario, carregarEstilos } from './servicos-comum.js';
@@ -24,7 +24,7 @@ import { formatarDataBR, formatarHora } from '../dominio/datas.js';
 import {
   TIPOS, SOLS, ACIMAS, JANELAS, PAREDES, FAIXAS_PE_DIREITO, CAPACIDADES, LIMITES,
   BTU_POR_PESSOA_EXTRA, PESSOAS_JA_CONTADAS, BTU_POR_APARELHO, FOLGA_MINIMA,
-  lerMedida, validarEntradas, calcular, descreverAvisos, mensagemDoResultado, formatarMetros, formatarBtu,
+  lerMedida, validarEntradas, calcular, descreverAvisos, mensagemDoResultado, mensagemCurtaParaOCliente, formatarMetros, formatarBtu,
 } from '../dominio/btu.js';
 
 const opcoes = (lista) => lista.map((o) => ({ valor: o.valor, rotulo: o.rotulo }));
@@ -63,7 +63,7 @@ export default async function montar(ctx) {
  ${topo('Calculadora de BTUs', '#/ferramentas')}
       ${cliente
     ? html`<p class="pagina-cliente__sub texto-suave">Descubra qual ar-condicionado serve para o seu ambiente. Leva um minuto.</p>${avisoDoLink && html`<div class="aviso aviso--amarelo" id="btu-aviso-link">${avisoDoLink}</div>`}`
-    : html`${botao({ texto: 'Enviar ao cliente', variante: 'secundario', iconeNome: 'whatsapp', bloco: true, acao: 'enviar-cliente', id: 'btu-enviar-cliente' })}<div id="btu-link-pronto"></div>`}
+    : html`${botao({ texto: 'Enviar calculadora ao cliente', variante: 'secundario', iconeNome: 'whatsapp', bloco: true, acao: 'enviar-cliente', id: 'btu-enviar-cliente' })}<div id="btu-link-pronto"></div>`}
       <form id="form-btu" class="pilha" novalidate autocomplete="off">
         <section class="cartao pilha pilha--pequena">
           <h2 class="btu__secao">1 · O ambiente</h2>
@@ -145,6 +145,49 @@ export default async function montar(ctx) {
         raiz.querySelector('#btu-calcular').disabled = !semErro || (precisaConfirmar && !confirmou);
       }
 
+      // Foco e rolagem seguem o preenchimento: depois de cada resposta o cursor vai para o próximo campo.
+      // Botões de escolha avançam ao tocar; campos de número avançam no Enter/Próximo do teclado (nunca ao digitar,
+      // senão "3,5" pularia depois do "3").
+      const ORDEM = ['tipo', 'largura', 'comprimento', 'peDireito', 'sol', 'acima', 'janelas', 'paredes', 'pessoas', 'aparelhos'];
+      form.querySelectorAll('input.campo__entrada').forEach((e) => e.setAttribute('enterkeyhint', 'next'));
+      const irPara = (alvo) => {
+        form.querySelectorAll('.campo--proximo').forEach((e) => e.classList.remove('campo--proximo'));
+        if (!alvo) return;
+        const campo = alvo.closest('[data-campo]');
+        if (campo) campo.classList.add('campo--proximo');
+        try { alvo.focus({ preventScroll: true }); } catch { /* sem foco: só rola */ }
+        (campo || alvo).scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+      };
+      const proximoDe = (nomeCampo) => {
+        const resto = ORDEM.slice(ORDEM.indexOf(nomeCampo) + 1);
+        for (const n of resto) {
+          const c = form.querySelector(`[data-campo="${n}"]`);
+          if (!c) continue;
+          if (c.querySelector('input[type="radio"]')) {
+            if (!c.querySelector('input[type="radio"]:checked')) return c.querySelector('input[type="radio"]');
+            continue;
+          }
+          const e = c.querySelector('input.campo__entrada');
+          if (e && e.value.trim() === '') return e;
+        }
+        // Tudo respondido: vai para a conferência (se pedida) ou para o botão Calcular.
+        const conf = raiz.querySelector('#btu-confirmar');
+        if (conf && !conf.hidden) return conf.querySelector('input');
+        const calc = raiz.querySelector('#btu-calcular');
+        return calc && !calc.disabled ? calc : null;
+      };
+      form.addEventListener('change', (ev) => {
+        const alvo = ev.target;
+        if (alvo?.type === 'radio') setTimeout(() => irPara(proximoDe(alvo.name)), 0);
+      });
+      form.addEventListener('keydown', (ev) => {
+        const alvo = ev.target;
+        if (ev.key !== 'Enter' || !alvo?.classList?.contains('campo__entrada')) return;
+        ev.preventDefault();
+        const campo = alvo.closest('[data-campo]');
+        if (alvo.value.trim() === '' || campo?.classList.contains('campo--erro')) return;
+        setTimeout(() => irPara(proximoDe(alvo.name)), 0);
+      });
       form.addEventListener('input', atualizar);
       form.addEventListener('change', atualizar);
       aoEnviar(form, () => {
@@ -175,17 +218,12 @@ export default async function montar(ctx) {
                 <p class="campo__ajuda">Link pronto. O cliente abre sem precisar de login e pode enviar o resultado de volta para ${whatsapp ? 'o seu WhatsApp' : 'você'}.</p>
                 ${whatsapp ? '' : html`<div class="aviso aviso--amarelo">Seu WhatsApp não está cadastrado, então o cliente não conseguirá enviar o resultado de volta. Cadastre em Configurações.</div>`}
                 <a class="botao botao--whatsapp botao--bloco" id="btu-enviar-whatsapp" href="${linkWhatsapp('', mensagemDoLink)}" target="_blank" rel="noopener noreferrer">Enviar pelo WhatsApp</a>
-                ${botao({ texto: 'Copiar mensagem', variante: 'secundario', iconeNome: 'copiar', bloco: true, acao: 'copiar-link' })}
               </section>`);
           } catch {
             toast('Não deu para gerar o link agora. Tente de novo.', 'erro');
           } finally {
             botaoEnviar.disabled = false;
           }
-        },
-        'copiar-link': async () => {
-          const ok = await copiarTexto(mensagemDoLink);
-          toast(ok ? 'Mensagem copiada. Cole na conversa do cliente.' : 'Não deu para copiar. Use "Enviar pelo WhatsApp".', ok ? 'sucesso' : 'erro');
         },
       });
       return desligarCliques;
@@ -199,11 +237,12 @@ export default async function montar(ctx) {
     const r = calcular(entrada);
     const faixas = CAPACIDADES.filter((c) => c >= 9000 && c <= 36000);
     const texto = mensagemDoResultado(entrada, r, { confirmou: conferido });
+    const textoCurto = mensagemCurtaParaOCliente(r);
     const folgaTexto = r.recomendado === null ? '' : `Folga de ${formatarBtu(r.folga)} BTU/h (${Math.round(r.folgaPct * 100)}%).`;
     trocarVisao(html`
       ${topo('Resultado')}
       <div class="pilha">
-        <section class="cartao pilha pilha--pequena">
+        <section class="cartao pilha pilha--pequena" id="btu-topo" tabindex="-1">
           <p class="campo__ajuda">Ambiente precisa de cerca de</p>
           <p class="btu__grande ${r.acimaDoAlcance ? 'btu__grande--erro' : ''}" id="btu-total">${formatarBtu(r.total)} BTU/h</p>
           ${r.acimaDoAlcance
@@ -235,13 +274,18 @@ export default async function montar(ctx) {
         ${cliente && whatsappDaEmpresa
     ? html`${campoTexto({ nome: 'nomeCliente', rotulo: 'Seu nome (opcional)', maximo: 60, placeholder: 'Para a empresa saber quem é' })}
         <a class="botao botao--whatsapp botao--bloco" id="btu-enviar-empresa" href="${linkWhatsapp(whatsappDaEmpresa, mensagemParaAEmpresa({ entrada, resultado: r, conferido }))}" target="_blank" rel="noopener noreferrer">Enviar para ${empresaDoLink || 'a empresa'} pelo WhatsApp</a>`
-    : botao({ texto: 'Compartilhar pelo WhatsApp', variante: 'whatsapp', iconeNome: 'whatsapp', bloco: true, href: linkWhatsapp('', texto), externo: true, id: 'btu-compartilhar' })}
+    : cliente
+      ? botao({ texto: 'Compartilhar pelo WhatsApp', variante: 'whatsapp', iconeNome: 'whatsapp', bloco: true, href: linkWhatsapp('', texto), externo: true, id: 'btu-compartilhar' })
+      : botao({ texto: 'Enviar ao cliente', variante: 'whatsapp', iconeNome: 'whatsapp', bloco: true, href: linkWhatsapp('', textoCurto), externo: true, id: 'btu-enviar-resultado' })}
         <div class="btu__linha">
           ${botao({ texto: 'Refazer', variante: 'secundario', bloco: true, acao: 'refazer' })}
           ${botao({ texto: 'Como calculamos', variante: 'secundario', bloco: true, acao: 'como' })}
         </div>
       </div>`, () => {
       const desligarCliques = aoClicar(raiz, { refazer: desenharFormulario, como: () => desenharComo(() => desenharResultado(entrada, conferido)) });
+      // O resultado abre no topo, onde estão os dois números em BTU/h.
+      const topoDoResultado = raiz.querySelector('#btu-topo');
+      try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); topoDoResultado?.focus({ preventScroll: true }); } catch { /* sem rolagem */ }
       const campoNome = raiz.querySelector('#campo-nomeCliente');
       const envio = raiz.querySelector('#btu-enviar-empresa');
       if (campoNome && envio) {
