@@ -358,3 +358,8 @@ Gravações recusadas offline e com limite de 15 s (nada fica "fantasma" na fila
 - Mensagem curta ao cliente: ❄️ + capacidade recomendada + "Valor estimado. O técnico confirma na visita." Sem NBR nem jargão; acima de 60.000 BTU/h diz que o técnico avalia na visita.
 - O resultado abre no topo (foco nos dois números). No formulário o foco/rolagem vai para o próximo campo: botões de escolha avançam ao tocar; campos de número avançam no Enter/Próximo (nunca ao digitar) e não avançam se o valor está com erro.
 - Não muda regras do Firestore. Service worker v51.
+
+## Pacote 42 — mensagem do cliente para a empresa e rótulos
+- A mensagem que o cliente manda à empresa (calculadora de BTUs) ficou curta: "❄️ Escritório, 10,0 m²: preciso de um aparelho de 12.000 BTUs.", medidas e pessoas/aparelhos numa linha, "Atenção: conferi os números fora do comum: …" só se houve confirmação, e "Podem confirmar na visita?". Sem códigos internos (nomes legíveis), sem NBR.
+- Configurações: os 5 botões que desfazem a edição de um texto (lembrete, cobrança e 3 avisos) agora se chamam "Restaurar texto original".
+- Não muda regras do Firestore. Service worker v52.

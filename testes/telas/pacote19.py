@@ -70,7 +70,7 @@ with sync_playwright() as p:
     pag.fill("textarea[name=avisoCancelado]", "Oi {nome}, cancelamos o {servico} de {data} às {hora}. {empresa}"); pag.wait_for_timeout(200)
     ok(pag.inner_text("#previa-cancelado").startswith("Oi Maria, cancelamos o Limpeza de"), "a prévia acompanha o que se digita")
     pag.locator("[data-acao=padrao-aviso][data-tipo=cancelado]").click(); pag.wait_for_timeout(200)
-    ok("foi cancelado" in pag.input_value("textarea[name=avisoCancelado]"), "'Voltar ao aviso padrão' restaura o texto")
+    ok("foi cancelado" in pag.input_value("textarea[name=avisoCancelado]"), "'Restaurar texto original' restaura o texto do aviso")
     pag.fill("textarea[name=avisoCancelado]", "Oi {nome}, cancelamos o {servico} de {data} às {hora}. {empresa}")
     pag.click("#form-config [type=submit]"); pag.wait_for_timeout(1200)
     ir("/configuracoes")

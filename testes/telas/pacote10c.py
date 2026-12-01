@@ -88,8 +88,9 @@ with sync_playwright() as p:
     ir("/conta")
     ok(pag.locator("a[href='#/termos']").count() == 1 and pag.locator("a[href='#/privacidade']").count() == 1, "Minha conta: Termos e Política ficam só aqui")
     ir("/configuracoes")
-    ok("Voltar ao lembrete padrão" in texto() and "Voltar à cobrança padrão" in texto(), "Configurações: os dois botões têm nomes diferentes e claros")
-    ok("Voltar à mensagem padrão" not in texto(), "Configurações: sumiu o nome repetido")
+    # Pacote 42: um só nome para todos os botões que desfazem a edição de um texto (lembrete, cobrança e 3 avisos)
+    ok(pag.locator("#conteudo button:has-text('Restaurar texto original')").count() == 5, "Configurações: os 5 botões de desfazer se chamam 'Restaurar texto original'")
+    ok(not any(t in texto() for t in ("Voltar ao lembrete padrão", "Voltar à cobrança padrão", "Voltar ao aviso padrão", "Voltar à mensagem padrão")), "Configurações: sumiram os nomes antigos")
 
     # ---- Detalhe da visita sem repetições ----
     ir("/servico/s-amanha")

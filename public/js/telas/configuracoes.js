@@ -40,7 +40,7 @@ export default async function montar({ raiz, sessao, ir }) {
       <div class="pilha pilha--pequena">
         <span class="campo__rotulo">Prévia</span>
         <div class="mensagem-previa" id="previa" aria-live="polite"></div>
-        ${botao({ texto: 'Voltar ao lembrete padrão', variante: 'fantasma', acao: 'padrao', pequeno: true })}
+        ${botao({ texto: 'Restaurar texto original', variante: 'fantasma', acao: 'padrao', pequeno: true })}
       </div>
       <h2 class="titulo-secao">Cobrança pelo WhatsApp</h2>
       ${campoTexto({ nome: 'chavePix', rotulo: 'Chave Pix (opcional)', valor: e.chavePix ?? '', maximo: PIX_MAX_LETRAS, ajuda: 'Aparece na mensagem de cobrança. Sem chave, a linha do Pix some.' })}
@@ -53,7 +53,7 @@ export default async function montar({ raiz, sessao, ir }) {
       <div class="pilha pilha--pequena">
         <span class="campo__rotulo">Prévia da cobrança</span>
         <div class="mensagem-previa" id="previa-cobranca" aria-live="polite"></div>
-        ${botao({ texto: 'Voltar à cobrança padrão', variante: 'fantasma', acao: 'padrao-cobranca', pequeno: true })}
+        ${botao({ texto: 'Restaurar texto original', variante: 'fantasma', acao: 'padrao-cobranca', pequeno: true })}
       </div>
       <h2 class="titulo-secao">Aviso ao cliente pelo WhatsApp</h2>
       <p class="texto-suave">Depois de agendar, cancelar ou reagendar, o app mostra um painel para avisar o cliente (com estas mensagens) e os técnicos do serviço (mensagem fixa). Você só toca em enviar no WhatsApp.</p>
@@ -65,7 +65,7 @@ export default async function montar({ raiz, sessao, ir }) {
         <div class="pilha pilha--pequena">
           <span class="campo__rotulo">Prévia</span>
           <div class="mensagem-previa" id="previa-${tipo}" aria-live="polite"></div>
-          ${botao({ texto: 'Voltar ao aviso padrão', variante: 'fantasma', acao: 'padrao-aviso', pequeno: true, dados: { tipo } })}
+          ${botao({ texto: 'Restaurar texto original', variante: 'fantasma', acao: 'padrao-aviso', pequeno: true, dados: { tipo } })}
         </div>`)}
       ${interruptor({
         nome: 'permiteTecnicoCliente',
