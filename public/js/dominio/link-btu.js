@@ -57,21 +57,23 @@ export function mensagemDoLinkBtu({ empresa = '', link, podeResponder = true }) 
   ].join('\n');
 }
 
-/** Mensagem que o cliente manda para a empresa: medidas digitadas + resultado, para a empresa conferir. */
-export function mensagemParaAEmpresa({ nomeCliente = '', entrada, resultado, conferido = '' }) {
+/**
+ * Mensagem que o cliente manda para a empresa (Pacote 42): curta, com o essencial para conferir na visita.
+ * `resumoConferido` = o que o cliente confirmou como fora do comum (ex.: "pé-direito de 4,0 m"); vazio se nada.
+ */
+export function mensagemParaAEmpresa({ nomeCliente = '', entrada, resultado, resumoConferido = '' }) {
   const nome = limparNomeDaEmpresa(nomeCliente);
-  const tipo = TIPOS.find((t) => t.valor === entrada.tipo)?.rotulo || '';
+  const tipo = TIPOS.find((t) => t.valor === entrada.tipo)?.rotulo || 'Ambiente';
+  const pessoas = `${entrada.pessoas} pessoa${entrada.pessoas === 1 ? '' : 's'}`;
+  const aparelhos = `${entrada.aparelhos} aparelho${entrada.aparelhos === 1 ? '' : 's'} ligado${entrada.aparelhos === 1 ? '' : 's'}`;
   const linhas = [
     `Olá! ${nome ? `Aqui é ${nome}. ` : ''}Usei a calculadora de BTUs de vocês.`,
-    `Ambiente: ${tipo.toLowerCase()}, ${formatarMetros(entrada.largura)} × ${formatarMetros(entrada.comprimento)} m (${formatarMetros(entrada.area)} m²), pé-direito ${formatarMetros(entrada.peDireito)} m.`,
-    `Sol: ${entrada.sol}. Acima do teto: ${entrada.acima}. Janelas: ${entrada.janelas}. Paredes externas: ${entrada.paredes}.`,
-    `${entrada.pessoas} pessoa${entrada.pessoas === 1 ? '' : 's'} e ${entrada.aparelhos} aparelho${entrada.aparelhos === 1 ? '' : 's'} ligado${entrada.aparelhos === 1 ? '' : 's'}.`,
-    `Resultado: preciso de cerca de ${formatarBtu(resultado.total)} BTU/h.`,
     resultado.recomendado === null
-      ? 'Deu acima do que um aparelho comum atende; preciso de um projeto.'
-      : `Aparelho recomendado: ${formatarBtu(resultado.recomendado)} BTU/h.`,
+      ? `❄️ ${tipo}, ${formatarMetros(entrada.area)} m²: é maior do que um aparelho comum atende e precisa de projeto.`
+      : `❄️ ${tipo}, ${formatarMetros(entrada.area)} m²: preciso de um aparelho de ${formatarBtu(resultado.recomendado)} BTUs.`,
+    `Medidas: ${formatarMetros(entrada.largura)} × ${formatarMetros(entrada.comprimento)} m, pé-direito ${formatarMetros(entrada.peDireito)} m. ${pessoas} e ${aparelhos}.`,
   ];
-  if (conferido) linhas.push(conferido);
-  linhas.push('Podem confirmar essas medidas na visita?');
+  if (resumoConferido) linhas.push(`Atenção: conferi os números fora do comum: ${resumoConferido}.`);
+  linhas.push('Podem confirmar na visita?');
   return linhas.join('\n');
 }

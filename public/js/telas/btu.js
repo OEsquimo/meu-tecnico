@@ -199,7 +199,7 @@ export default async function montar(ctx) {
         const conferido = precisa
           ? `Dados conferidos pelo usuário: ${descreverAvisos(avisos, entrada)} foram marcados como corretos em ${formatarDataBR(agora)}, ${formatarHora(agora)}${nome ? `, por ${nome}` : ''}.`
           : '';
-        desenharResultado(entrada, conferido);
+        desenharResultado(entrada, conferido, precisa ? descreverAvisos(avisos, entrada) : '');
       });
       atualizar();
       let mensagemDoLink = '';
@@ -233,7 +233,7 @@ export default async function montar(ctx) {
   // ---------------------------------------------------------------------------
   // Resultado
   // ---------------------------------------------------------------------------
-  function desenharResultado(entrada, conferido) {
+  function desenharResultado(entrada, conferido, resumoConferido = '') {
     const r = calcular(entrada);
     const faixas = CAPACIDADES.filter((c) => c >= 9000 && c <= 36000);
     const texto = mensagemDoResultado(entrada, r, { confirmou: conferido });
@@ -273,7 +273,7 @@ export default async function montar(ctx) {
         <p class="campo__ajuda">Estimativa simplificada. Não substitui o cálculo de carga térmica (NBR 16401) nem a visita técnica.</p>
         ${cliente && whatsappDaEmpresa
     ? html`${campoTexto({ nome: 'nomeCliente', rotulo: 'Seu nome (opcional)', maximo: 60, placeholder: 'Para a empresa saber quem é' })}
-        <a class="botao botao--whatsapp botao--bloco" id="btu-enviar-empresa" href="${linkWhatsapp(whatsappDaEmpresa, mensagemParaAEmpresa({ entrada, resultado: r, conferido }))}" target="_blank" rel="noopener noreferrer">Enviar para ${empresaDoLink || 'a empresa'} pelo WhatsApp</a>`
+        <a class="botao botao--whatsapp botao--bloco" id="btu-enviar-empresa" href="${linkWhatsapp(whatsappDaEmpresa, mensagemParaAEmpresa({ entrada, resultado: r, resumoConferido }))}" target="_blank" rel="noopener noreferrer">Enviar para ${empresaDoLink || 'a empresa'} pelo WhatsApp</a>`
     : cliente
       ? botao({ texto: 'Compartilhar pelo WhatsApp', variante: 'whatsapp', iconeNome: 'whatsapp', bloco: true, href: linkWhatsapp('', texto), externo: true, id: 'btu-compartilhar' })
       : botao({ texto: 'Enviar ao cliente', variante: 'whatsapp', iconeNome: 'whatsapp', bloco: true, href: linkWhatsapp('', textoCurto), externo: true, id: 'btu-enviar-resultado' })}
@@ -282,7 +282,7 @@ export default async function montar(ctx) {
           ${botao({ texto: 'Como calculamos', variante: 'secundario', bloco: true, acao: 'como' })}
         </div>
       </div>`, () => {
-      const desligarCliques = aoClicar(raiz, { refazer: desenharFormulario, como: () => desenharComo(() => desenharResultado(entrada, conferido)) });
+      const desligarCliques = aoClicar(raiz, { refazer: desenharFormulario, como: () => desenharComo(() => desenharResultado(entrada, conferido, resumoConferido)) });
       // O resultado abre no topo, onde estão os dois números em BTU/h.
       const topoDoResultado = raiz.querySelector('#btu-topo');
       try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); topoDoResultado?.focus({ preventScroll: true }); } catch { /* sem rolagem */ }
@@ -290,7 +290,7 @@ export default async function montar(ctx) {
       const envio = raiz.querySelector('#btu-enviar-empresa');
       if (campoNome && envio) {
         campoNome.addEventListener('input', () => {
-          envio.href = linkWhatsapp(whatsappDaEmpresa, mensagemParaAEmpresa({ nomeCliente: campoNome.value, entrada, resultado: r, conferido }));
+          envio.href = linkWhatsapp(whatsappDaEmpresa, mensagemParaAEmpresa({ nomeCliente: campoNome.value, entrada, resultado: r, resumoConferido }));
         });
       }
       return desligarCliques;

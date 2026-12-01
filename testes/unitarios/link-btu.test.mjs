@@ -38,14 +38,19 @@ test('mensagem ao cliente leva o link e o nome da empresa', () => {
   assert.doesNotMatch(mensagemDoLinkBtu({ link: 'x', podeResponder: false }), /enviar o resultado/);
 });
 
-test('mensagem do cliente para a empresa traz as medidas e o resultado', () => {
-  const v = validarEntradas({ tipo: 'sala', largura: '4,0', comprimento: '5,0', peDireito: '2,8', sol: 'tarde', acima: 'outro-andar', janelas: 'grandes-cortina', paredes: '1', pessoas: '4', aparelhos: '1' });
-  const m = mensagemParaAEmpresa({ nomeCliente: 'Maria', entrada: v.entrada, resultado: calcular(v.entrada), conferido: 'Dados conferidos pelo usuário: x.' });
+test('mensagem do cliente para a empresa (versão B): curta, com medidas e sem códigos internos', () => {
+  const v = validarEntradas({ tipo: 'escritorio', largura: '2,0', comprimento: '5,0', peDireito: '4,0', sol: 'tarde', acima: 'telhado-sem-forro', janelas: 'pequenas', paredes: '1', pessoas: '1', aparelhos: '1' });
+  const r = calcular(v.entrada);
+  const m = mensagemParaAEmpresa({ nomeCliente: 'Maria', entrada: v.entrada, resultado: r, resumoConferido: 'pé-direito de 4,0 m' });
   assert.match(m, /Aqui é Maria/);
-  assert.match(m, /sala, 4,0 × 5,0 m \(20,0 m²\), pé-direito 2,8 m/);
-  assert.match(m, /4 pessoas e 1 aparelho ligado/);
-  assert.match(m, /16\.353 BTU\/h/);
-  assert.match(m, /18\.000 BTU\/h/);
-  assert.match(m, /Dados conferidos/);
-  assert.match(m, /confirmar essas medidas na visita/);
+  assert.match(m, /❄️ Escritório, 10,0 m²: preciso de um aparelho de 12\.000 BTUs\./);
+  assert.match(m, /Medidas: 2,0 × 5,0 m, pé-direito 4,0 m\. 1 pessoa e 1 aparelho ligado\./);
+  assert.match(m, /Atenção: conferi os números fora do comum: pé-direito de 4,0 m\./);
+  assert.match(m, /Podem confirmar na visita\?/);
+  assert.doesNotMatch(m, /telhado-sem-forro|NBR|Sol:|Janelas:|Dados conferidos/);
+  const sem = mensagemParaAEmpresa({ entrada: v.entrada, resultado: r });
+  assert.doesNotMatch(sem, /Atenção/);
+  assert.match(sem, /^Olá! Usei a calculadora/);
+  const grande = mensagemParaAEmpresa({ entrada: v.entrada, resultado: { ...r, recomendado: null } });
+  assert.match(grande, /precisa de projeto/);
 });

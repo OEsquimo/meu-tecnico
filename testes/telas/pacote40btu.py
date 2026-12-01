@@ -173,7 +173,7 @@ with sync_playwright() as p:
     if cli.locator("#btu-enviar-empresa").count():
         cli.fill("#campo-nomeCliente", "Maria")
         h = urllib.parse.unquote(cli.locator("#btu-enviar-empresa").get_attribute("href"))
-        ok(h.startswith("https://wa.me/55") and "Aqui é Maria" in h and "16.353" in h and "4,0 × 5,0 m" in h and "confirmar essas medidas" in h, "botão 'Enviar para a empresa' leva medidas e resultado ao WhatsApp da empresa")
+        ok(h.startswith("https://wa.me/55") and "Aqui é Maria" in h and "18.000 BTUs" in h and "4,0 × 5,0 m" in h and "Podem confirmar na visita" in h and "NBR" not in h and not re.search(r"[a-z]+-[a-z]+", h.split("Medidas")[0].split("calculadora")[1]), "botão 'Enviar para a empresa' leva a mensagem curta (versão B) ao WhatsApp da empresa")
     else:
         ok(False, "cliente deveria ver 'Enviar para a empresa' (o link leva o WhatsApp)")
     ctxc.close()
