@@ -28,7 +28,7 @@ export default async function montar({ raiz, sessao }) {
   ];
 
   mostrar(raiz, html`
-    ${cabecalho({ titulo: 'Administrativa', subtitulo: sessao.empresa?.nome || '' })}
+    ${cabecalho({ titulo: 'Administrativa', subtitulo: sessao.empresa?.nome || '', voltarPara: '#/' })}
     <div class="lista pilha pilha--pequena">
       ${linhas.map((l) => itemLista({ href: l.href, titulo: l.titulo, sub: l.sub, direita: seta }))}
     </div>`);

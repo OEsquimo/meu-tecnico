@@ -134,7 +134,7 @@ with sync_playwright() as p:
     ok("As médias usam só serviços com início e conclusão informados" in texto(a), "e a nota sobre as médias")
     a.locator("[data-acao=tecnico]").first.click(); a.wait_for_timeout(600)
     ok(a.locator("[data-resumo=por-tipo]").count() == 1 and "Deslocamento médio" in texto(a), "tocar num técnico mostra por tipo de serviço e deslocamento")
-    a.click("[data-acao=voltar-lista]"); a.wait_for_timeout(300)
+    a.click("[data-acao=voltar]"); a.wait_for_timeout(300)
     ok(a.locator("[data-resumo=equipe]").count() == 1, "dá para voltar para a lista da equipe")
 
     ir(a, "/servico/s-c1")

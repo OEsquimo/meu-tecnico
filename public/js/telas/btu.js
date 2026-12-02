@@ -240,7 +240,7 @@ export default async function montar(ctx) {
     const textoCurto = mensagemCurtaParaOCliente(r);
     const folgaTexto = r.recomendado === null ? '' : `Folga de ${formatarBtu(r.folga)} BTU/h (${Math.round(r.folgaPct * 100)}%).`;
     trocarVisao(html`
-      ${topo('Resultado')}
+      ${topo('Resultado', true)}
       <div class="pilha">
         <section class="cartao pilha pilha--pequena" id="btu-topo" tabindex="-1">
           <p class="campo__ajuda">Ambiente precisa de cerca de</p>
@@ -282,7 +282,7 @@ export default async function montar(ctx) {
           ${botao({ texto: 'Como calculamos', variante: 'secundario', bloco: true, acao: 'como' })}
         </div>
       </div>`, () => {
-      const desligarCliques = aoClicar(raiz, { refazer: desenharFormulario, como: () => desenharComo(() => desenharResultado(entrada, conferido, resumoConferido)) });
+      const desligarCliques = aoClicar(raiz, { voltar: desenharFormulario, refazer: desenharFormulario, como: () => desenharComo(() => desenharResultado(entrada, conferido, resumoConferido)) });
       // O resultado abre no topo, onde estão os dois números em BTU/h.
       const topoDoResultado = raiz.querySelector('#btu-topo');
       try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); topoDoResultado?.focus({ preventScroll: true }); } catch { /* sem rolagem */ }
@@ -303,7 +303,7 @@ export default async function montar(ctx) {
   function desenharComo(voltar) {
     const x = (n) => `×${fator2(n)}`;
     trocarVisao(html`
-      ${topo('Como calculamos')}
+      ${topo('Como calculamos', true)}
       <div class="pilha">
         <section class="cartao pilha pilha--pequena">
           <p class="campo__ajuda">É uma estimativa de mercado (regra prática). A base de 600 BTU/h por m², o ajuste de sol de ±10%, os 600 por pessoa acima de 2 e os 4.000 da cozinha aparecem em fontes populares; os demais fatores são uma proposta a calibrar.</p>
@@ -320,8 +320,8 @@ export default async function montar(ctx) {
             <tr><td>Limites</td><td>lados de ${formatarMetros(LIMITES.lado.min)} a ${LIMITES.lado.max} m, pé-direito de ${formatarMetros(LIMITES.peDireito.min)} a ${formatarMetros(LIMITES.peDireito.max)} m; valores incomuns pedem conferência.</td></tr>
           </table>
         </section>
-        ${botao({ texto: 'Voltar ao resultado', variante: 'secundario', bloco: true, acao: 'voltar-resultado' })}
-      </div>`, () => aoClicar(raiz, { 'voltar-resultado': voltar }));
+        ${cliente ? botao({ texto: 'Voltar ao resultado', variante: 'secundario', bloco: true, acao: 'voltar-resultado' }) : ''}
+      </div>`, () => aoClicar(raiz, { 'voltar-resultado': voltar, voltar }));
   }
 
   await carregarEstilos();

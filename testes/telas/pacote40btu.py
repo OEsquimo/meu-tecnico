@@ -91,7 +91,7 @@ with sync_playwright() as p:
     # ---- Como calculamos / voltar / refazer
     pag.click("[data-acao=como]"); pag.wait_for_timeout(400)
     ok("Como calculamos" in texto() and "600 BTU/h" in pag.inner_text("#btu-como") and "×1,10" in pag.inner_text("#btu-como"), "'Como calculamos' lista os fatores")
-    pag.click("[data-acao=voltar-resultado]"); pag.wait_for_timeout(400)
+    pag.click(".cabecalho__voltar"); pag.wait_for_timeout(400)
     ok("16.353 BTU/h" in pag.inner_text("#btu-total"), "volta para o mesmo resultado")
     pag.click("[data-acao=refazer]"); pag.wait_for_timeout(400)
     ok(pag.input_value("#campo-largura") == "4,0" and pag.input_value("#campo-pessoas") == "4", "Refazer mantém o que foi digitado")

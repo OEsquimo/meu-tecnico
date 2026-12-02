@@ -14,7 +14,7 @@
 // o que o administrador liberou (ver ./equipe.js e firestore.rules).
 // =============================================================================
 
-import { ler, listar, gravar, operacao as op, novoId, AGORA } from '../nucleo/banco.js';
+import { ler, listar, gravar, operacao as op, novoId, AGORA, emPedacos } from '../nucleo/banco.js';
 import { invalidarCache } from '../nucleo/cache.js';
 import { ErroApp } from '../nucleo/erros.js';
 import { PAGINA_HISTORICO, DURACAO_PADRAO_MIN } from '../nucleo/constantes.js';
@@ -431,6 +431,31 @@ export async function excluirAgendamentoCompleto(empresaId, linhas, todas = null
   await gravar(operacoes);
   invalidarCache(`${empresaId}:servicos`);
   return excluiveis.length;
+}
+
+/**
+ * Administrador: exclui o ÚNICO serviço de um agendamento, mas mantém o agendamento (cliente, dia, hora, local, técnicos e aparelho).
+ * A linha passa a ser "serviço a definir": o botão "Informar o serviço" e "Adicionar aparelhos e serviços" continuam valendo.
+ * O tempo do técnico volta ao padrão (não há mais serviço para somar).
+ */
+export async function excluirServicoMantendoAgendamento(empresaId, linha) {
+  if (linha.status !== STATUS.AGENDADO) throw new ErroApp('Só dá para fazer isso com serviço ainda agendado.', 'servico-fechado');
+  if (ehLinhaSemServico(linha)) throw new ErroApp('Este agendamento já está sem serviço.', 'sem-servico');
+  const vazia = { ...linha, tipoServicoId: '', tipoServicoNome: NOME_SERVICO_A_DEFINIR, geraRetorno: false, duracaoMin: DURACAO_PADRAO_MIN };
+  const minutos = minutosPorTecnico([vazia]);
+  await gravar([
+    op.atualizar(`${caminho(empresaId)}/${linha.id}`, {
+      tipoServicoId: vazia.tipoServicoId,
+      tipoServicoNome: vazia.tipoServicoNome,
+      geraRetorno: false,
+      duracaoMin: DURACAO_PADRAO_MIN,
+      obsServico: '',
+      ...ocupacaoDaLinha(vazia, minutos),
+      atualizadoEm: AGORA,
+    }),
+    op.apagar(`${caminhoValores(empresaId)}/${linha.id}`),
+  ]);
+  invalidarCache(`${empresaId}:servicos`);
 }
 
 /**
@@ -1046,6 +1071,21 @@ export async function corrigirTipoDoConcluido(empresaId, servico, tipo) {
   const v = await ler(`${caminhoValores(empresaId)}/${servico.id}`);
   if (v) operacoes.push(op.atualizar(`${caminhoValores(empresaId)}/${servico.id}`, { tipoNome: tipo.nome, atualizadoEm: AGORA }));
   await gravar(operacoes);
+}
+
+/**
+ * Administrador: depois de editar um aparelho (ex.: o cômodo), os serviços dele — agendados, cancelados e concluídos — passam a
+ * mostrar o novo resumo ("Quarto do casal · Split · 9.000 BTUs"). O resumo é uma cópia guardada em cada serviço (ver o início do arquivo).
+ * Só mexe em serviços cujo resumo mudou; devolve quantos foram atualizados.
+ */
+export async function atualizarResumoDoAparelhoNosServicos(empresaId, aparelho) {
+  const resumo = resumoDoAparelho(aparelho);
+  const servicos = await listar(caminho(empresaId), { onde: [['aparelhoId', '==', aparelho.id]] });
+  const operacoes = servicos
+    .filter((sv) => (sv.aparelhoResumo || '') !== resumo)
+    .map((sv) => op.atualizar(`${caminho(empresaId)}/${sv.id}`, { aparelhoResumo: resumo, atualizadoEm: AGORA }));
+  for (const lote of emPedacos(operacoes)) await gravar(lote);
+  return operacoes.length;
 }
 
 /** Administrador: "Marcar como a receber" — apaga todos os pagamentos do serviço (o saldo volta a ser o valor todo). */

@@ -171,7 +171,7 @@ export default async function montar(ctx) {
       ? `Meta ${formatarNumero(entrada.meta, 1)} K: normal até 2 K de diferença, atenção até 4 K.`
       : av.origem === 'capilar' ? '' : `Faixa prática: normal ${f.normal[0]} a ${f.normal[1]} K.`;
     trocarVisao(html`
-      ${cabecalho({ titulo: 'Resultado' })}
+      ${cabecalho({ titulo: 'Resultado', voltarPara: true })}
       <div class="pilha">
         <section class="cartao pilha pilha--pequena" id="sh-topo" tabindex="-1">
           <p class="campo__ajuda">${sh ? 'Superaquecimento' : 'Sub-resfriamento'} · ${entrada.gas}</p>
@@ -199,7 +199,7 @@ export default async function montar(ctx) {
       </div>`, () => {
       aplicarPosicoes();
       try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); raiz.querySelector('#sh-topo')?.focus({ preventScroll: true }); } catch { /* sem rolagem */ }
-      return aoClicar(raiz, { refazer: desenharFormulario, como: () => desenharComo(() => desenharResultado(entrada, conferido)) });
+      return aoClicar(raiz, { voltar: desenharFormulario, refazer: desenharFormulario, como: () => desenharComo(() => desenharResultado(entrada, conferido)) });
     });
   }
 
@@ -213,7 +213,7 @@ export default async function montar(ctx) {
 
   function desenharComo(voltar) {
     trocarVisao(html`
-      ${cabecalho({ titulo: 'Como calculamos' })}
+      ${cabecalho({ titulo: 'Como calculamos', voltarPara: true })}
       <div class="pilha">
         <section class="cartao pilha pilha--pequena">
           <table class="btu__tabela" id="sh-como">
@@ -228,8 +228,7 @@ export default async function montar(ctx) {
           </table>
           <p class="campo__ajuda">É uma ajuda de bancada, não um diagnóstico. Zeotrópicos (R-407C, R-404A): sucção usa o orvalho e líquido usa a bolha.</p>
         </section>
-        ${botao({ texto: 'Voltar ao resultado', variante: 'secundario', bloco: true, acao: 'voltar-resultado' })}
-      </div>`, () => aoClicar(raiz, { 'voltar-resultado': voltar }));
+      </div>`, () => aoClicar(raiz, { voltar }));
   }
 
   await carregarEstilos();

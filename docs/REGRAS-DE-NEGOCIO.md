@@ -374,3 +374,10 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Bloqueios**: pressão fora da tabela; sucção com saturação >30 °C ou líquido com saturação <20 °C; temperatura do tubo fora de −50…120 °C; SH/SC negativo; acima de 40 K; meta fora de 0,5–30 K. **Pedem "Conferi as leituras"** (registrado no resultado, com quem e quando): sucção 22–30 °C, líquido 20–30 °C, SH/SC acima de 25 K.
 - **Conversor**: pressão (psi, bar, kPa, kgf/cm², MPa; manométrica ou absoluta), temperatura (°C, °F, K; bloqueia abaixo do zero absoluto), capacidade (BTU/h, kW, TR, kcal/h). Resultados aparecem enquanto se digita.
 - A ferramenta é ajuda de bancada, não diagnóstico: vale o manual do fabricante.
+
+## Pacote 44: editar aparelho no agendamento, excluir o último serviço, setas de voltar
+
+- **Editar o aparelho** (administrador): botão "Editar" no cabeçalho de cada aparelho na página do agendamento, em qualquer status e com ou sem serviço. Abre a tela de editar aparelho que já existe e, ao salvar, volta ao agendamento. O novo resumo do aparelho (ex.: cômodo) é copiado para os serviços dele, inclusive concluídos.
+- **Excluir o último serviço** (agendado) de um agendamento: pergunta "Deseja excluir também o agendamento?". **Sim** apaga o serviço e o agendamento. **Não** apaga só o serviço: o agendamento continua com cliente, dia, hora, local, técnicos e o aparelho, que fica "Serviço a definir" (Informar o serviço, Editar e Excluir). **Voltar** não apaga nada. Aparelho sem serviço que é a única linha: o Excluir confirma que o agendamento todo sai.
+- **Preservação**: excluir serviço ou agendamento nunca apaga o cliente nem os aparelhos do cadastro dele. Só "Excluir cliente" (em Editar cliente) e "Excluir aparelho" (em Editar aparelho) apagam cadastro, com confirmação.
+- **Seta de voltar**: toda tela aberta a partir de outra tem seta; as telas do menu (Início, Agenda, Serviços, Clientes, Concluídos, painel do dono) não têm. Resultado e "Como calculamos" das calculadoras e o detalhe do técnico no Desempenho voltam à tela anterior da mesma página (a seta substitui os botões "Voltar ao resultado" e "Voltar para a equipe").

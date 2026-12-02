@@ -15,7 +15,7 @@ import { cabecalho, botao, selo, listaDeDados, esqueletos, aviso } from '../nucl
 import { podeVerValores, podeGerirClientes } from '../nucleo/permissoes.js';
 import { sessao, tiposAtivos } from '../nucleo/sessao.js';
 import {
-  buscarServico, listarLinhasDoAgendamento, cancelarAgendamentoCompleto, excluirAgendamentoCompleto, excluirServico, editarDescricao, marcarPago, registrarCobranca, informarServicoNaVisita, informarAparelhoNaLinha, corrigirServicoAdicionado, excluirServicoAdicionado, marcarIncluidosComoVistos, marcarReatribuicoesComoVistas, buscarValores, iniciarVisita, corrigirHorariosDoServico, registrarPagamento, corrigirPagamento, apagarPagamento, limparPagamentos, registrarRecebimentoDaVisita, corrigirTipoDoConcluido,
+  buscarServico, listarLinhasDoAgendamento, cancelarAgendamentoCompleto, excluirAgendamentoCompleto, excluirServicoMantendoAgendamento, excluirServico, editarDescricao, marcarPago, registrarCobranca, informarServicoNaVisita, informarAparelhoNaLinha, corrigirServicoAdicionado, excluirServicoAdicionado, marcarIncluidosComoVistos, marcarReatribuicoesComoVistas, buscarValores, iniciarVisita, corrigirHorariosDoServico, registrarPagamento, corrigirPagamento, apagarPagamento, limparPagamentos, registrarRecebimentoDaVisita, corrigirTipoDoConcluido,
 } from '../servicos/servicos.js';
 import { listarAparelhosDoCliente } from '../servicos/aparelhos.js';
 import { seloDoServico, resumoDaVisita, STATUS, ehLinhaSemServico, precisaInformarAparelhoEServico, textoDosTecnicos, nomesDosTecnicos, servicoTemTecnico } from '../dominio/servicos.js';
@@ -344,9 +344,12 @@ export default async function montar(ctx) {
               </div>`}
           </section>` : html`
           <section class="cartao visita-aparelho">
-            <div>
-              <div class="item-lista__titulo">${aparelhoId ? (lista[0].aparelhoResumo || 'Aparelho') : 'Aparelho ainda não escolhido'}</div>
-              ${lista[0].obsAparelho && html`<div class="visita-obs">${lista[0].obsAparelho}</div>`}
+            <div class="agenda-aparelho__topo">
+              <div class="expande">
+                <div class="item-lista__titulo">${aparelhoId ? (lista[0].aparelhoResumo || 'Aparelho') : 'Aparelho ainda não escolhido'}</div>
+                ${lista[0].obsAparelho && html`<div class="visita-obs">${lista[0].obsAparelho}</div>`}
+              </div>
+              ${usuario.admin && aparelhoId && botao({ texto: 'Editar', variante: 'secundario', iconeNome: 'editar', href: `#/aparelho/${encodeURIComponent(aparelhoId)}/editar?de=${encodeURIComponent('/servico/' + s.id)}`, pequeno: true })}
             </div>
             ${lista.map((l) => cartaoDaLinha(l, valores, cobraveis, repetidos))}
           </section>`))}
@@ -598,6 +601,30 @@ export default async function montar(ctx) {
         if (!linha) return;
         const ultimo = linhas.length === 1;
         const restam = linhas.length - 1;
+        // Pacote 44: último serviço (com serviço informado) → pergunta se o agendamento também sai. "Não" mantém o agendamento sem serviço.
+        if (ultimo && !ehLinhaSemServico(linha)) {
+          const resposta = await escolher({
+            titulo: 'Excluir o último serviço',
+            mensagem: 'Este é o último serviço do agendamento. Deseja excluir também o agendamento? Sim: apaga o serviço e o agendamento. Não: apaga só o serviço, e o agendamento continua para você incluir novos aparelhos e serviços. O cliente e os aparelhos do cadastro dele nunca são apagados.',
+            opcoes: [{ id: 'sim', rotulo: 'Sim' }, { id: 'nao', rotulo: 'Não' }],
+            cancelar: 'Voltar',
+          });
+          if (!resposta) return;
+          await comCarregando(el, async () => {
+            try {
+              if (resposta === 'nao') {
+                await excluirServicoMantendoAgendamento(usuario.empresaId, linha);
+                toast('Serviço excluído. O agendamento continua: informe o novo serviço.', 'sucesso');
+                await atualizar([linha.id]);
+              } else {
+                await excluirAgendamentoCompleto(usuario.empresaId, [linha], linhas);
+                toast('Agendamento excluído.', 'sucesso');
+                seguirDepoisDeExcluir([linha.id]);
+              }
+            } catch (e) { mostrarErro(e); }
+          });
+          return;
+        }
         if (!await confirmar({
           titulo: ultimo ? 'Excluir o agendamento?' : 'Excluir este serviço?',
           mensagem: ultimo
