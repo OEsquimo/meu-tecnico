@@ -78,9 +78,8 @@ export default async function montar(ctx) {
 
   function detalhe(t) {
     return html`
-      ${cabecalho({ titulo: t.nome, subtitulo: 'Desempenho no período' })}
+      ${cabecalho({ titulo: t.nome, subtitulo: 'Desempenho no período', voltarPara: true })}
       <div class="pilha">
-        ${botao({ texto: 'Voltar para a equipe', variante: 'secundario', acao: 'voltar-lista', pequeno: true })}
         ${abas(ABAS, periodo)}
         <div class="cartao pilha pilha--pequena" data-resumo="tecnico">
           <div class="linha linha--entre"><span>Serviços concluídos</span><strong>${t.concluidos}</strong></div>
@@ -111,7 +110,7 @@ export default async function montar(ctx) {
   aoClicar(raiz, {
     aba: (el) => { periodo = el.dataset.aba; carregar(); },
     tecnico: (el) => { escolhido = el.dataset.uid; desenhar(); window.scrollTo(0, 0); },
-    'voltar-lista': () => { escolhido = null; desenhar(); },
+    voltar: () => { escolhido = null; desenhar(); },
   });
 
   await carregar();

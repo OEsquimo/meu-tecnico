@@ -24,6 +24,7 @@ import { traduzirErro } from '../nucleo/erros.js';
 import { TIPOS_APARELHO, BTUS_COMUNS } from '../nucleo/constantes.js';
 import { buscarCliente } from '../servicos/clientes.js';
 import { buscarAparelho, criarAparelho, atualizarAparelho, excluirAparelho } from '../servicos/aparelhos.js';
+import { atualizarResumoDoAparelhoNosServicos } from '../servicos/servicos.js';
 import { validarAparelho } from '../dominio/validacoes.js';
 import { ehISOValido, hojeISO } from '../dominio/datas.js';
 import { telaDeErro, rotuloDoEndereco, montarDescricaoAparelho, lerDescricaoAparelho, carregarEstilosClientes } from './clientes-comum.js';
@@ -124,7 +125,9 @@ export default async function montar({ raiz, params, consulta, sessao, ir, volta
   const areaOutro = raiz.querySelector('#area-btus-outro');
 
   /** Depois de gravar/excluir: vai para a ficha do cliente (ou volta, se o técnico não a enxerga). */
-  const terminar = () => (consulta?.get('voltar') === '1' ? voltar(administrador ? '/agendar' : '/') : veClientes ? ir(`/cliente/${encodeURIComponent(clienteId)}`, { substituir: true }) : voltar('/'));
+  // Vindo da página de um agendamento ("Editar" do aparelho), volta para ela (só caminhos internos conhecidos).
+  const deServico = /^\/servico\/[\w-]+$/.test(consulta?.get('de') || '') ? consulta.get('de') : '';
+  const terminar = () => (deServico ? ir(deServico, { substituir: true }) : consulta?.get('voltar') === '1' ? voltar(administrador ? '/agendar' : '/') : veClientes ? ir(`/cliente/${encodeURIComponent(clienteId)}`, { substituir: true }) : voltar('/'));
 
   // Pílulas de BTUs: as comuns preenchem o campo escondido; "Outro" mostra o campo para digitar.
   form.addEventListener('change', (ev) => {
@@ -189,7 +192,11 @@ export default async function montar({ raiz, params, consulta, sessao, ir, volta
     }
     await comCarregando(form.querySelector('[type="submit"]'), async () => {
       try {
-        if (editando) await atualizarAparelho(empresaId, aparelho, r.dados);
+        if (editando) {
+          await atualizarAparelho(empresaId, aparelho, r.dados);
+          // Administrador: os serviços do aparelho (inclusive concluídos) passam a mostrar o novo nome.
+          if (administrador) await atualizarResumoDoAparelhoNosServicos(empresaId, { ...aparelho, ...r.dados });
+        }
         else await criarAparelho(empresaId, clienteId, r.dados);
         toast(editando ? 'Aparelho atualizado.' : 'Aparelho cadastrado.', 'sucesso');
         terminar();

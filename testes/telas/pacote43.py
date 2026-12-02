@@ -57,7 +57,7 @@ with sync_playwright() as p:
         ok(pag.evaluate("document.querySelector('.sh__marca').style.left") not in ("", None), "marcador posicionado")
         pag.click("[data-acao=como]"); pag.wait_for_timeout(400)
         ok("temperatura de saturação do vapor" in pag.inner_text("#sh-como"), "Como calculamos abre")
-        pag.click("[data-acao=voltar-resultado]"); pag.wait_for_timeout(300)
+        pag.click(".cabecalho__voltar"); pag.wait_for_timeout(300)
         pag.click("[data-acao=refazer]"); pag.wait_for_timeout(300)
 
         # fora da faixa (laranja/vermelho) e bloqueios

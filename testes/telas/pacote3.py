@@ -51,7 +51,7 @@ with sync_playwright() as p:
     ok(pag.locator(".selo--roxo:has-text('Reagendado')").count() >= 1, "novo horário: selo roxo 'Reagendado'")
     ok(pag.locator("[data-acao=cancelar-servico]").count() == 1 and pag.locator("[data-acao=excluir-servico]").count() == 1, "reagendado: Editar, Cancelar e Excluir")
     pag.click("[data-acao=excluir-servico]"); pag.wait_for_timeout(400)
-    pag.click("dialog [data-resposta=sim]"); pag.wait_for_timeout(1500)
+    pag.click("dialog [data-escolha=sim]"); pag.wait_for_timeout(1500)  # Pacote 44: último serviço pergunta Sim/Não
 
     # ---- Concluído: admin corrige e exclui com dupla confirmação ----
     ir("/historico")

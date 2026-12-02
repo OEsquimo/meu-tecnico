@@ -84,8 +84,8 @@ with sync_playwright() as p:
 
     # ---- Excluir agendamento (admin) ----
     pag.click("[data-acao=excluir-servico]"); pag.wait_for_timeout(400)
-    ok("será apagado inteiro" in pag.inner_text("dialog"), "aviso diz que o último serviço apaga o agendamento")
-    pag.click("dialog [data-resposta=sim]"); pag.wait_for_timeout(1500)
+    ok("último serviço" in pag.inner_text("dialog") and "excluir também o agendamento" in pag.inner_text("dialog"), "pergunta se o agendamento também sai (Pacote 44)")
+    pag.click("dialog [data-escolha=sim]"); pag.wait_for_timeout(1500)
     ok(pag.url.endswith("#/agenda"), "excluir (sem sobrar serviço) vai para a Agenda (Pacote 39)")
 
     # ---- Sem aparelho nem serviço repetido no agendamento ----
