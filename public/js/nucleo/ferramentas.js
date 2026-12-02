@@ -32,6 +32,22 @@ export const FERRAMENTAS = [
     href: '#/ferramentas/btu',
     acesso: 'membro',
   },
+  {
+    id: 'superaquecimento',
+    titulo: 'Superaquecimento e sub-resfriamento',
+    sub: 'Calcule a partir da pressão e da temperatura do tubo.',
+    icone: 'termometro',
+    href: '#/ferramentas/superaquecimento',
+    acesso: 'membro',
+  },
+  {
+    id: 'conversor',
+    titulo: 'Conversor de unidades',
+    sub: 'Pressão, temperatura e capacidade.',
+    icone: 'trocar',
+    href: '#/ferramentas/conversor',
+    acesso: 'membro',
+  },
 ];
 
 /** As ferramentas que o usuário atual pode abrir. */
