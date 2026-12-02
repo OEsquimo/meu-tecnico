@@ -756,3 +756,15 @@
 /* Pacote 41 — calculadora de BTUs: destaca o próximo campo a preencher */
 .campo--proximo { border-left: 3px solid var(--cor-primaria, #1a73e8); padding-left: 10px; }
 #btu-topo:focus { outline: none; }
+
+/* Superaquecimento / sub-resfriamento: barra de faixas (posições vêm por CSSOM) */
+.sh__barra { position: relative; height: 14px; border-radius: 7px; background: #f3d6d6; margin-top: 6px; }
+.sh__zona { position: absolute; top: 0; bottom: 0; }
+.sh__zona--normal { background: #7cc58f; }
+.sh__zona--atencao { background: #f2d27a; }
+.sh__marca { position: absolute; top: -4px; width: 4px; height: 22px; margin-left: -2px; border-radius: 2px; background: #111; }
+.sh__escala { display: flex; justify-content: space-between; margin: 2px 0 0; }
+
+/* Conversor: abas */
+.conv__aba { border: 1.5px solid var(--cor-borda, #c3d0d7); background: transparent; cursor: pointer; font: inherit; }
+.conv__aba--ativa { background: var(--cor-primaria); border-color: var(--cor-primaria); color: #fff; font-weight: 700; }

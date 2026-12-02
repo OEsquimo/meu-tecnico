@@ -41,12 +41,12 @@ test('destino: sem armazenamento no navegador nada quebra', () => {
   globalThis.sessionStorage = guardado;
 });
 
-// Pacote 40: a Calculadora de BTUs é liberada para administrador e técnico; o envio de horários segue só do administrador.
-test('ferramentas: administrador vê horários e BTUs; técnico só a calculadora de BTUs', () => {
+// Pacote 40/43: BTUs, superaquecimento e conversor são liberados para administrador e técnico; o envio de horários segue só do administrador.
+test('ferramentas: administrador vê horários e as 3 calculadoras; técnico só as 3 calculadoras', () => {
   const admin = { estado: 'pronto', papel: 'admin', usuario: {} };
   const tecnico = { estado: 'pronto', papel: 'tecnico', usuario: {} };
-  assert.deepEqual(ferramentasDoUsuario(admin).map((f) => f.id), ['horarios', 'btu']);
-  assert.deepEqual(ferramentasDoUsuario(tecnico).map((f) => f.id), ['btu']);
+  assert.deepEqual(ferramentasDoUsuario(admin).map((f) => f.id), ['horarios', 'btu', 'superaquecimento', 'conversor']);
+  assert.deepEqual(ferramentasDoUsuario(tecnico).map((f) => f.id), ['btu', 'superaquecimento', 'conversor']);
   assert.deepEqual(ferramentasDoUsuario({ estado: 'visitante' }), []);
   assert.ok(FERRAMENTAS.every((f) => f.id && f.titulo && f.href.startsWith('#/') && ['admin', 'membro'].includes(f.acesso)));
 });

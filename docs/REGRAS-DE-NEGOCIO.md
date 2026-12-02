@@ -363,3 +363,14 @@ Gravações recusadas offline e com limite de 15 s (nada fica "fantasma" na fila
 - A mensagem que o cliente manda à empresa (calculadora de BTUs) ficou curta: "❄️ Escritório, 10,0 m²: preciso de um aparelho de 12.000 BTUs.", medidas e pessoas/aparelhos numa linha, "Atenção: conferi os números fora do comum: …" só se houve confirmação, e "Podem confirmar na visita?". Sem códigos internos (nomes legíveis), sem NBR.
 - Configurações: os 5 botões que desfazem a edição de um texto (lembrete, cobrança e 3 avisos) agora se chamam "Restaurar texto original".
 - Não muda regras do Firestore. Service worker v52.
+
+## Ferramentas: Superaquecimento e sub-resfriamento, Conversor de unidades (Pacote 43)
+
+Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não mexe em regras do Firestore.
+
+- **Conta**: SH = T do tubo de sucção − T de saturação do vapor (orvalho) na pressão de baixa. SC = T de saturação do líquido (bolha) na pressão de alta − T do tubo de líquido. Pressão sempre manométrica, nível do mar (altitude ignorada, ~0,3 K a 1.000 m).
+- **Gases**: R-410A, R-32, R-22, R-134a, R-404A, R-407C, R-290, R-600a (R-32, R-290 e R-600a mostram aviso de inflamável). Dados: tabela P-T do CERN, conferida com a carta Arkema/Forane (NIST REFPROP 9.0) e cartas Hudson (R-290/R-600a); diferença entre fontes até ~0,5 K. Interpolação por spline cúbica de ln(P absoluta) × 1/T. Faixa aceita: −40 a 65,6 °C de saturação.
+- **Faixas práticas** (sem meta do fabricante): SH com válvula (ou "Não sei", com aviso): normal 4–8 K, atenção 2–4 e 8–12, fora <2 ou >12. SH com capilar/pistão: sem veredito. SC: normal 4–10, atenção 2–4 e 10–14, fora <2 ou >14. Com meta do fabricante: normal até 2 K de diferença, atenção até 4, fora acima.
+- **Bloqueios**: pressão fora da tabela; sucção com saturação >30 °C ou líquido com saturação <20 °C; temperatura do tubo fora de −50…120 °C; SH/SC negativo; acima de 40 K; meta fora de 0,5–30 K. **Pedem "Conferi as leituras"** (registrado no resultado, com quem e quando): sucção 22–30 °C, líquido 20–30 °C, SH/SC acima de 25 K.
+- **Conversor**: pressão (psi, bar, kPa, kgf/cm², MPa; manométrica ou absoluta), temperatura (°C, °F, K; bloqueia abaixo do zero absoluto), capacidade (BTU/h, kW, TR, kcal/h). Resultados aparecem enquanto se digita.
+- A ferramenta é ajuda de bancada, não diagnóstico: vale o manual do fabricante.
