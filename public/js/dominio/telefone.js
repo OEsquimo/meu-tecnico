@@ -38,7 +38,10 @@ export function formatarTelefone(texto) {
 
 /** Máscara para digitação: vai formatando enquanto a pessoa digita. */
 export function mascararTelefoneDigitando(texto) {
-  const d = somenteDigitos(texto).slice(0, 11);
+  let d = somenteDigitos(texto);
+  // Pacote 45: número colado com o código do país ("+55 81 99862-4380"): tira o 55 antes de cortar nos 11 dígitos.
+  if (d.startsWith('55') && (d.length === 12 || d.length === 13)) d = d.slice(2);
+  d = d.slice(0, 11);
   if (d.length <= 2) return d;
   if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
   if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;

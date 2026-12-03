@@ -53,7 +53,7 @@ import { abrirSeletorDeHorario } from './seletor-horario.js';
 import { expedienteDaEmpresa, regrasDaEmpresa } from '../dominio/expediente.js';
 import {
   estadoInicial, novoGrupo, novoServico, inicioDoEstado, todosOsServicos, textoDoRetorno, duracaoDoTipo, duracaoDoServicoNaTela,
-  DURACOES_OFERECIDAS, textoDaDuracao, problemasDoAgendamento,
+  textoDaDuracao, problemasDoAgendamento,
   tecnicosLivresParaAgendamento, limparTecnicosOcupados, tecnicosSugeridos,
   duracaoNecessaria, pendenciasDoAgendamento, montarLinhas, estadoDeLinhas, guardarRascunho, pegarRascunho, descartarRascunho,
 } from './agendamento-comum.js';
@@ -542,6 +542,8 @@ export default async function montar(ctx) {
       ouvir(entrada, 'input', filtrar);
       return;
     }
+    // Pacote 45: em "Editar serviço" o cliente não aparece (ele se edita na página do agendamento).
+    if (soAgendado) { mostrar(area, ''); return; }
     const enderecos = c.enderecos || [];
     mostrar(area, html`
       <div class="campo" data-campo="clienteId">
@@ -632,12 +634,14 @@ export default async function montar(ctx) {
       <div class="agenda-servico ${servicoComErro === s.chave ? 'agenda-servico--erro' : ''}" data-servico="${s.chave}">
         <div class="agenda-servico__topo">
           <div class="expande">
-            <div class="item-lista__titulo">${tipo?.nome || 'Serviço'}</div>
+            <div class="agenda-servico__nome">
+              <span class="item-lista__titulo">${tipo?.nome || 'Serviço'}</span>
+              ${botao({ texto: 'Trocar o tipo de serviço', soIcone: true, iconeNome: 'editar', variante: 'secundario', pequeno: true, acao: 'editar-servico', dados: { servico: s.chave } })}
+            </div>
             <div class="item-lista__sub">${textoDaDuracao(duracao)}${ajustada ? ' (ajustada)' : ''}</div>
             <div class="agenda-servico__selos">${selo(textoDoRetorno(tipo), tipo?.geraRetorno ? 'azul' : '')}</div>
           </div>
           <div class="agenda-acoes">
-            ${botao({ texto: 'Editar', variante: 'secundario', pequeno: true, acao: 'editar-servico', dados: { servico: s.chave } })}
             ${!editando && botao({ texto: 'Remover', variante: 'perigo', pequeno: true, acao: 'remover-servico', dados: { servico: s.chave } })}
           </div>
         </div>
@@ -712,6 +716,19 @@ export default async function montar(ctx) {
     }
     const inicio = inicioDoEstado(estado);
     const nomes = estado.tecnicoUids.map((uid) => tecnicosPorUid()[uid]?.nome).filter(Boolean);
+    if (soAgendado) {
+      // Pacote 45: "Editar serviço" mostra só uma linha com o dia, a hora e os técnicos; o calendário completo abre em "Mudar data".
+      mostrar(area, html`
+        <div class="campo" data-campo="data">
+          <span class="campo__rotulo">Quando</span>
+          <div class="cartao agendar-resumo" id="resumo-quando">
+            <div class="agendar-resumo__dia">${inicio ? `${formatarDataBR(inicio)} às ${formatarHora(inicio)}` : 'Escolha o dia e o horário'}</div>
+            <div class="agendar-resumo__sub">${inicio ? (nomes.length > 0 ? `${nomes.length > 1 ? 'Técnicos' : 'Técnico'}: ${nomes.join(', ')}` : 'Sem técnico escolhido') : 'Toque em Mudar data'}</div>
+            ${botao({ texto: 'Mudar data', variante: 'secundario', iconeNome: 'calendario', pequeno: true, acao: 'mudar-data', id: 'botao-quando' })}
+          </div>
+        </div>`);
+      return;
+    }
     const destaque = diaDestaque || (estado.data >= hojeDaTela ? estado.data : ''); // dia que já passou não fica em destaque
     const antesDeHoje = `${mesVizinho(calAno, calMes, -1).ano}-${String(mesVizinho(calAno, calMes, -1).mes + 1).padStart(2, '0')}` < hojeDaTela.slice(0, 7);
     mostrar(area, html`
@@ -738,13 +755,13 @@ export default async function montar(ctx) {
   }
 
   /** Abre a tela flutuante com os horários e os técnicos livres do dia e aplica a escolha na tela. */
-  async function abrirFolha(iso) {
+  async function abrirFolha(iso, modo = 'folha') {
     if (!iso || iso < hojeDaTela) return;
     const mesmoDia = iso === estado.data;
     diaDestaque = iso;
     desenharQuando();
     const escolha = await abrirSeletorDeHorario({
-      modo: 'folha',
+      modo,
       data: iso,
       hora: mesmoDia ? estado.hora : '',
       tecnicoUids: mesmoDia ? estado.tecnicoUids : [],
@@ -829,6 +846,8 @@ export default async function montar(ctx) {
 
     desligar = aoClicar(raiz, {
       'abrir-seletor': () => abrirFolha(diaDestaque || estado.data),
+      // Pacote 45: "Mudar data" (Editar serviço) abre o seletor completo que já existe: calendário, horários e técnicos.
+      'mudar-data': () => abrirFolha(estado.data >= hojeDaTela ? estado.data : hojeDaTela, 'completo'),
       'quando-dia': (el) => abrirFolha(el.dataset.iso),
       'quando-mes': (el) => mudarMesDoCalendario(Number(el.dataset.passo)),
       'escolher-cliente': (el) => escolherCliente(el.dataset.id),
@@ -957,23 +976,10 @@ export default async function montar(ctx) {
       opcoes: tipos.map((t) => ({ id: t.id, rotulo: `${t.id === s.tipoId ? '✓ ' : ''}${t.nome} · ${textoDoRetorno(t)}` })),
     });
     if (!tipoId) return;
-    const trocouTipo = tipoId !== s.tipoId;
-    const novoTipo = sessao.tipos.find((t) => t.id === tipoId);
-    const padrao = duracaoDoTipo(novoTipo);
-    const atualDuracao = trocouTipo ? padrao : duracaoDoServicoNaTela(s, tiposPorId());
-    const escolha = await escolher({
-      titulo: 'Quanto tempo vai levar?',
-      mensagem: `O padrão de ${novoTipo?.nome || 'este serviço'} é ${textoDaDuracao(padrao)}. O técnico precisa estar livre por todo esse tempo.`,
-      opcoes: [
-        { id: 'padrao', rotulo: `${atualDuracao === padrao ? '✓ ' : ''}Padrão do serviço · ${textoDaDuracao(padrao)}` },
-        ...DURACOES_OFERECIDAS.filter((m) => m !== padrao).map((m) => ({ id: String(m), rotulo: `${atualDuracao === m ? '✓ ' : ''}${textoDaDuracao(m)}` })),
-      ],
-      cancelar: trocouTipo ? 'Manter o padrão' : 'Cancelar',
-    });
+    // Pacote 45: sem a pergunta "Quanto tempo vai levar?": vale o tempo padrão do serviço escolhido.
+    if (!tipoId || tipoId === s.tipoId) return;
     s.tipoId = tipoId;
-    if (escolha === 'padrao' || (escolha === null && trocouTipo)) s.duracaoMin = null;
-    else if (escolha !== null) s.duracaoMin = Number(escolha) === padrao ? null : Number(escolha);
-    else if (!trocouTipo) return; // cancelou sem mudar nada
+    s.duracaoMin = null;
     const perdidos = limparTecnicosOcupados(contexto());
     if (perdidos > 0) toast('O técnico não está livre pelo tempo desse serviço. Escolha outro.', 'erro');
     redesenharTudo();

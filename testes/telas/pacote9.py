@@ -83,9 +83,10 @@ with sync_playwright() as p:
     url_visita = pag.url
 
     # ---- Editar: o seletor abre com o horário atual e continua válido ----
-    pag.locator("a:has-text('Editar')").first.click(); pag.wait_for_timeout(1200)
-    ok("14/04/2031" in pag.inner_text("#botao-quando") and "10:00" in pag.inner_text("#botao-quando"), "editar mostra o dia e a hora atuais")
-    pag.click("[data-acao=abrir-seletor]"); pag.wait_for_selector(f"{SELETOR}[open]"); pag.wait_for_timeout(700)
+    # Pacote 45: no aparelho sem serviço o botão do cartão é "Reagendar"; a tela "Editar serviço" mostra o Quando numa linha e "Mudar data" abre o seletor completo
+    pag.locator("[data-acoes-agendado] a").first.click(); pag.wait_for_timeout(1200)
+    ok("14/04/2031" in pag.inner_text("#resumo-quando") and "10:00" in pag.inner_text("#resumo-quando"), "editar mostra o dia e a hora atuais")
+    pag.click("[data-acao=mudar-data]"); pag.wait_for_selector(f"{SELETOR}[open]"); pag.wait_for_timeout(1200)
     ok(pag.locator(f"{SELETOR} [data-acao=seletor-hora][data-hora='10:00'][aria-pressed=true]").count() == 1, "o horário atual vem marcado (o próprio agendamento não conta como ocupado)")
     ok(pag.locator(f"{SELETOR} input[name=seletor-tec]:checked").count() == 1, "o técnico atual vem marcado")
     pag.click(f"{SELETOR} [data-acao=seletor-confirmar]"); pag.wait_for_selector(SELETOR, state="detached")

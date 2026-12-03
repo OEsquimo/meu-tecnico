@@ -164,7 +164,7 @@ with sync_playwright() as p:
     pag.wait_for_timeout(1200)
     ok("Reagendado" in texto(), "o agendamento aparece como Reagendado")
     # edição comum continua dizendo "atualizado" (Pacote 39: o Editar do cartão edita só o serviço)
-    pag.locator("a:has-text('Editar')").first.click(); pag.wait_for_timeout(1200)
+    pag.locator("[data-acoes-agendado] a").first.click(); pag.wait_for_timeout(1200)  # Pacote 45: no aparelho sem serviço o botão do cartão chama-se Reagendar (abre a mesma tela)
     ok("está cancelado" not in texto(), "agendamento já reagendado não mostra o aviso de cancelado")
     pag.click("#botao-salvar")
     try:

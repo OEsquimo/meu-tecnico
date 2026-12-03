@@ -21,7 +21,26 @@ def _abrir_no_mes(pag, data):
     pag.wait_for_timeout(200)
 
 
+def _abrir_dia_no_seletor_completo(pag, data):
+    """Pacote 45: em "Editar serviço" o calendário não fica na tela; "Mudar data" abre o seletor completo, e o dia é tocado lá."""
+    pag.click("[data-acao=mudar-data]")
+    pag.wait_for_selector(f"{SELETOR}[open] .seletor__mes")
+    alvo = data[:7]
+    for _ in range(240):
+        atual = pag.locator(f"{SELETOR} .seletor__mes").get_attribute("data-ano-mes")
+        if atual == alvo:
+            break
+        pag.click(f"{SELETOR} [data-acao=seletor-mes][data-passo='{'1' if atual < alvo else '-1'}']")
+        pag.wait_for_timeout(120)
+    pag.wait_for_function("!document.querySelector('dialog.seletor')?.innerText.includes('Carregando')", timeout=8000)
+    pag.click(f"{SELETOR} [data-acao=seletor-dia][data-iso='{data}']")
+    pag.wait_for_function("!document.querySelector('dialog.seletor')?.innerText.includes('Carregando')", timeout=8000)
+    pag.wait_for_timeout(150)
+
+
 def _abrir_dia(pag, data):
+    if pag.locator("[data-acao=mudar-data]").count() == 1:
+        return _abrir_dia_no_seletor_completo(pag, data)
     _abrir_no_mes(pag, data)
     pag.click(f"{CALENDARIO} [data-acao=quando-dia][data-iso='{data}']")
     pag.wait_for_selector(f"{SELETOR}[open]")
