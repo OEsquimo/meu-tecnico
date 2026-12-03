@@ -72,11 +72,11 @@ export function campoTextoLongo({ nome, rotulo, valor = '', opcional = false, pl
 }
 
 /** Lista suspensa. opcoes: [{ valor, rotulo }]. */
-export function campoSelecao({ nome, rotulo, opcoes, valor = '', vazio = '', opcional = false, ajuda = '' }) {
+export function campoSelecao({ nome, rotulo, opcoes, valor = '', vazio = '', opcional = false, ajuda = '', autocompletar = '' }) {
   return html`
     <div class="campo" data-campo="${nome}">
       <label class="campo__rotulo" for="campo-${nome}">${rotulo}${opcional && html` <span class="campo__opcional">(opcional)</span>`}</label>
-      <select class="campo__entrada" id="campo-${nome}" name="${nome}">
+      <select class="campo__entrada" id="campo-${nome}" name="${nome}" ${autocompletar ? bruto(`autocomplete="${esc(autocompletar)}"`) : ''}>
         ${vazio && html`<option value="">${vazio}</option>`}
         ${opcoes.map((o) => html`<option value="${o.valor}" ${String(o.valor) === String(valor) ? bruto('selected') : ''}>${o.rotulo}</option>`)}
       </select>
@@ -120,20 +120,24 @@ export function interruptor({ nome, titulo, descricao = '', marcado = false }) {
 export function botao({
   texto, tipo = 'button', variante = 'primario', acao = '', href = '', bloco = false,
   pequeno = false, iconeNome = '', desabilitado = false, id = '', dados = {}, externo = false,
+  soIcone = false, rotulo = '', // Pacote 45: botão só com o ícone (precisa de `rotulo`: descrição para o leitor de tela e para o toque longo)
 }) {
   const classes = ['botao'];
   if (variante !== 'primario') classes.push(`botao--${variante}`);
   if (bloco) classes.push('botao--bloco');
   if (pequeno) classes.push('botao--pequeno');
+  if (soIcone) classes.push('botao--icone');
+  const nomeAcessivel = rotulo || (soIcone ? texto : '');
+  const atributoRotulo = nomeAcessivel ? bruto(`aria-label="${esc(nomeAcessivel)}" title="${esc(nomeAcessivel)}"`) : '';
   const atributosDados = Object.entries(dados)
     .map(([k, v]) => `data-${esc(k)}="${esc(v)}"`)
     .join(' ');
-  const miolo = html`${iconeNome && icone(iconeNome, 20)}${texto}`;
+  const miolo = soIcone ? html`${icone(iconeNome || 'editar', 20)}` : html`${iconeNome && icone(iconeNome, 20)}${texto}`;
   if (href) {
-    return html`<a class="${classes.join(' ')}" href="${href}" ${acao ? bruto(`data-acao="${esc(acao)}"`) : ''} ${id ? bruto(`id="${esc(id)}"`) : ''} ${atributosDados ? bruto(atributosDados) : ''}
+    return html`<a class="${classes.join(' ')}" href="${href}" ${atributoRotulo} ${acao ? bruto(`data-acao="${esc(acao)}"`) : ''} ${id ? bruto(`id="${esc(id)}"`) : ''} ${atributosDados ? bruto(atributosDados) : ''}
       ${externo ? bruto('target="_blank" rel="noopener noreferrer"') : ''}>${miolo}</a>`;
   }
-  return html`<button class="${classes.join(' ')}" type="${tipo}" ${acao ? bruto(`data-acao="${esc(acao)}"`) : ''} ${id ? bruto(`id="${esc(id)}"`) : ''} ${atributosDados ? bruto(atributosDados) : ''}
+  return html`<button class="${classes.join(' ')}" type="${tipo}" ${atributoRotulo} ${acao ? bruto(`data-acao="${esc(acao)}"`) : ''} ${id ? bruto(`id="${esc(id)}"`) : ''} ${atributosDados ? bruto(atributosDados) : ''}
     ${desabilitado ? bruto('disabled') : ''}>${miolo}</button>`;
 }
 

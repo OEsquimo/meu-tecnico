@@ -76,16 +76,16 @@ function blocoEndereco(n, e, modo) {
           <label class="campo__rotulo" for="campo-${p}cep">CEP <span class="campo__opcional">(opcional)</span></label>
           <div class="campo__com-botao">
             <input class="campo__entrada" id="campo-${p}cep" name="${p}cep" type="text" inputmode="numeric"
-              autocomplete="postal-code" maxlength="9" placeholder="00000-000" value="${formatarCEP(e.cep)}" />
+              autocomplete="off" maxlength="9" placeholder="00000-000" value="${formatarCEP(e.cep)}" />
             ${botao({ texto: 'Buscar', variante: 'secundario', acao: 'buscar-cep', dados: { end: n } })}
           </div>
         </div>
       </div>
 
       <div class="pilha pilha--pequena" data-painel="rua" ${modo === 'rua' ? '' : 'hidden'}>
-        ${campoSelecao({ nome: `busca${n}_uf`, rotulo: 'Estado', opcoes: OPCOES_UF, vazio: 'Escolha o estado' })}
-        ${campoTexto({ nome: `busca${n}_cidade`, rotulo: 'Cidade', maximo: 80 })}
-        ${campoTexto({ nome: `busca${n}_rua`, rotulo: 'Nome da rua', maximo: 120 })}
+        ${campoSelecao({ nome: `busca${n}_uf`, rotulo: 'Estado', opcoes: OPCOES_UF, vazio: 'Escolha o estado', autocompletar: 'off' })}
+        ${campoTexto({ nome: `busca${n}_cidade`, rotulo: 'Cidade', maximo: 80, autocompletar: 'off' })}
+        ${campoTexto({ nome: `busca${n}_rua`, rotulo: 'Nome da rua', maximo: 120, autocompletar: 'off' })}
         ${botao({ texto: 'Procurar', variante: 'secundario', iconeNome: 'buscar', acao: 'buscar-rua', dados: { end: n }, bloco: true })}
         <div class="lista" data-resultados></div>
       </div>
@@ -99,15 +99,15 @@ function blocoEndereco(n, e, modo) {
 
       ${campoTexto({ nome: `${p}rua`, rotulo: 'Rua ou avenida', valor: e.rua, maximo: 120, autocompletar: 'off' })}
       <div class="grade-2">
-        ${campoTexto({ nome: `${p}numero`, rotulo: 'Número', valor: e.numero, maximo: 15, ajuda: 'Sem número? Escreva S/N.' })}
-        ${campoTexto({ nome: `${p}complemento`, rotulo: 'Complemento', valor: e.complemento, opcional: true, maximo: 60 })}
+        ${campoTexto({ nome: `${p}numero`, rotulo: 'Número', valor: e.numero, maximo: 15, autocompletar: 'off', ajuda: 'Sem número? Escreva S/N.' })}
+        ${campoTexto({ nome: `${p}complemento`, rotulo: 'Complemento', valor: e.complemento, opcional: true, maximo: 60, autocompletar: 'off' })}
       </div>
-      ${campoTexto({ nome: `${p}bairro`, rotulo: 'Bairro', valor: e.bairro, opcional: true, maximo: 80 })}
+      ${campoTexto({ nome: `${p}bairro`, rotulo: 'Bairro', valor: e.bairro, opcional: true, maximo: 80, autocompletar: 'off' })}
       <div class="grade-2">
-        ${campoTexto({ nome: `${p}cidade`, rotulo: 'Cidade', valor: e.cidade, maximo: 80 })}
-        ${campoSelecao({ nome: `${p}uf`, rotulo: 'Estado', opcoes: OPCOES_UF, vazio: 'UF', valor: e.uf, opcional: true })}
+        ${campoTexto({ nome: `${p}cidade`, rotulo: 'Cidade', valor: e.cidade, maximo: 80, autocompletar: 'off' })}
+        ${campoSelecao({ nome: `${p}uf`, rotulo: 'Estado', opcoes: OPCOES_UF, vazio: 'UF', valor: e.uf, opcional: true, autocompletar: 'off' })}
       </div>
-      ${campoTexto({ nome: `${p}apelido`, rotulo: 'Apelido do endereço', valor: e.apelido, opcional: true, maximo: 40, placeholder: 'Casa, Loja, Escritório...' })}
+      ${campoTexto({ nome: `${p}apelido`, rotulo: 'Apelido do endereço', valor: e.apelido, opcional: true, maximo: 40, placeholder: 'Casa, Loja, Escritório...', autocompletar: 'off' })}
     </section>`;
 }
 
@@ -166,7 +166,7 @@ export default async function montar({ raiz, params, consulta, sessao, ir, volta
         <h2>Dados do cliente</h2>
         ${campoTexto({ nome: 'nome', rotulo: 'Nome', valor: cliente?.nome ?? pedido?.nome ?? '', maximo: 120, autocompletar: 'off' })}
         ${campoTexto({
-          nome: 'whatsapp', rotulo: 'Telefone (WhatsApp)', tipo: 'tel', modo: 'tel', autocompletar: 'off', maximo: 15,
+          nome: 'whatsapp', rotulo: 'Telefone (WhatsApp)', tipo: 'tel', modo: 'tel', autocompletar: 'off', maximo: 20, // 20 (não 15): o número colado pode vir com +55 e espaços; a máscara corta nos 11 dígitos
           valor: cliente ? formatarTelefone(cliente.whatsapp) : (pedido?.whatsapp ? formatarTelefone(pedido.whatsapp) : ''), placeholder: '(11) 91234-5678',
           ajuda: 'Com DDD. É por ele que você chama o cliente e manda o lembrete de retorno.',
         })}

@@ -115,13 +115,11 @@ with sync_playwright() as p:
     # escolher o horário de novo (redesenha a tela) não fecha as observações abertas
     agendar_data("2031-03-10", "14:00"); pag.wait_for_timeout(300)
     ok(pag.locator("textarea").count() == 3, "observações abertas continuam abertas depois de redesenhar")
-    # Editar serviço: troca o tipo e a duração só deste serviço
-    pag.locator("[data-acao=editar-servico]").nth(1).click(); pag.wait_for_timeout(300); dialogo("Instalação")
-    pag.locator("dialog [data-escolha]", has_text="2h").first.click(); pag.wait_for_timeout(400)
+    # Editar serviço (lápis): troca o tipo do serviço. Pacote 45: sem a pergunta "Quanto tempo vai levar?" (vale o tempo padrão).
+    pag.locator("[data-acao=editar-servico]").nth(1).click(); pag.wait_for_timeout(300); dialogo("Instalação"); pag.wait_for_timeout(400)
     ok("Instalação" in pag.inner_text(".agenda-servico:nth-of-type(2)") or "Instalação" in pag.inner_text("#area-aparelhos"), "Editar troca o tipo do serviço")
-    ok("2h (ajustada)" in pag.inner_text("#area-aparelhos"), "Editar ajusta a duração só desse serviço")
-    pag.locator("[data-acao=editar-servico]").nth(1).click(); pag.wait_for_timeout(300); dialogo("Carga de gás")
-    pag.locator("dialog [data-escolha]", has_text="Padrão do serviço").first.click(); pag.wait_for_timeout(400)
+    ok(pag.locator("dialog[open]").count() == 0 and "(ajustada)" not in pag.inner_text("#area-aparelhos"), "a troca acaba na primeira pergunta: sem 'Quanto tempo vai levar?'")
+    pag.locator("[data-acao=editar-servico]").nth(1).click(); pag.wait_for_timeout(300); dialogo("Carga de gás"); pag.wait_for_timeout(400)
     pag.click("#botao-salvar"); pag.wait_for_timeout(1800)
     texto = pag.inner_text("#conteudo")
     ok("/servico/" in pag.url and texto.count("Concluir serviço") == 3, "detalhe mostra 3 serviços, cada um com 'Concluir serviço'")

@@ -31,7 +31,7 @@ with sync_playwright() as p:
     ir("/agenda")
     pag.locator("#conteudo a[href^='#/servico/']").first.click(); pag.wait_for_timeout(900)
     url_servico = pag.url
-    editar = pag.locator(".agenda-aparelho__topo a:has-text('Editar')")
+    editar = pag.locator(".agenda-aparelho__topo a[aria-label='Editar o aparelho']")  # Pacote 45: o Editar do aparelho virou lápis
     ok(editar.count() >= 1, "o aparelho tem o botão Editar na página do agendamento")
     cliente_nome = texto().split("Cliente")[1].strip().split("\n")[0].replace("›", "").strip()
     editar.first.click(); pag.wait_for_timeout(1000)
@@ -69,7 +69,7 @@ with sync_playwright() as p:
         ok("Serviço a definir" in t or "Nenhum serviço informado" in t, "fica 'Serviço a definir'")
         ok(pag.locator("[data-acao=informar-servico]").count() == 1, "Informar o serviço disponível")
         ok(pag.locator("[data-acao=excluir-servico]").count() == 1, "Excluir (só aquele aparelho do agendamento) disponível")
-        ok(pag.locator(".agenda-aparelho__topo a:has-text('Editar')").count() >= 1, "Editar do aparelho continua (sem serviço também)")
+        ok(pag.locator(".agenda-aparelho__topo a[aria-label='Editar o aparelho']").count() >= 1, "Editar do aparelho (lápis) continua (sem serviço também)")
         ok("Concluir serviço" not in t, "sem serviço não há Concluir")
 
         # o cliente e o aparelho do cadastro continuam

@@ -179,7 +179,9 @@ export default async function montar(ctx) {
         ${agendada && botaoDaLinha(l)}
         ${agendada && usuario.admin && html`
           <div class="acoes-cartao" data-acoes-agendado="${l.id}">
-            ${botao({ texto: 'Editar', variante: 'secundario', iconeNome: 'editar', href: `#/servico/${encodeURIComponent(l.id)}/editar?so=${encodeURIComponent(l.id)}`, pequeno: true })}
+            ${ehLinhaSemServico(l)
+    ? botao({ texto: 'Reagendar', variante: 'secundario', iconeNome: 'relogio', href: `#/servico/${encodeURIComponent(l.id)}/editar?so=${encodeURIComponent(l.id)}`, pequeno: true })
+    : botao({ texto: 'Editar', variante: 'secundario', iconeNome: 'editar', href: `#/servico/${encodeURIComponent(l.id)}/editar?so=${encodeURIComponent(l.id)}`, pequeno: true })}
             ${botao({ texto: 'Cancelar', variante: 'secundario', acao: 'cancelar-servico', dados: { id: l.id }, pequeno: true })}
             ${botao({ texto: 'Excluir', variante: 'perigo', iconeNome: 'lixeira', acao: 'excluir-servico', dados: { id: l.id }, pequeno: true })}
           </div>`}
@@ -338,7 +340,7 @@ export default async function montar(ctx) {
             ${botao({ texto: 'Informar aparelho e serviço', iconeNome: 'mais', acao: 'adicionar-servico', bloco: true })}
             ${usuario.admin && html`
               <div class="acoes-cartao" data-acoes-agendado="${lista[0].id}">
-                ${botao({ texto: 'Editar', variante: 'secundario', iconeNome: 'editar', href: `#/servico/${encodeURIComponent(lista[0].id)}/editar?so=${encodeURIComponent(lista[0].id)}`, pequeno: true })}
+                ${botao({ texto: 'Reagendar', variante: 'secundario', iconeNome: 'relogio', href: `#/servico/${encodeURIComponent(lista[0].id)}/editar?so=${encodeURIComponent(lista[0].id)}`, pequeno: true })}
                 ${botao({ texto: 'Cancelar', variante: 'secundario', acao: 'cancelar-servico', dados: { id: lista[0].id }, pequeno: true })}
                 ${botao({ texto: 'Excluir', variante: 'perigo', iconeNome: 'lixeira', acao: 'excluir-servico', dados: { id: lista[0].id }, pequeno: true })}
               </div>`}
@@ -349,7 +351,7 @@ export default async function montar(ctx) {
                 <div class="item-lista__titulo">${aparelhoId ? (lista[0].aparelhoResumo || 'Aparelho') : 'Aparelho ainda não escolhido'}</div>
                 ${lista[0].obsAparelho && html`<div class="visita-obs">${lista[0].obsAparelho}</div>`}
               </div>
-              ${usuario.admin && aparelhoId && botao({ texto: 'Editar', variante: 'secundario', iconeNome: 'editar', href: `#/aparelho/${encodeURIComponent(aparelhoId)}/editar?de=${encodeURIComponent('/servico/' + s.id)}`, pequeno: true })}
+              ${usuario.admin && aparelhoId && botao({ texto: 'Editar o aparelho', soIcone: true, variante: 'secundario', iconeNome: 'editar', href: `#/aparelho/${encodeURIComponent(aparelhoId)}/editar?de=${encodeURIComponent('/servico/' + s.id)}`, pequeno: true })}
             </div>
             ${lista.map((l) => cartaoDaLinha(l, valores, cobraveis, repetidos))}
           </section>`))}

@@ -299,6 +299,12 @@
   font-size: 14px;
 }
 
+.botao--icone {
+  min-width: var(--toque-minimo);
+  padding: 0;
+  justify-content: center;
+}
+
 .botao--carregando::after {
   content: '';
   width: 16px;
