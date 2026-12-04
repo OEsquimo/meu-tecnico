@@ -391,3 +391,7 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Endereço do cliente**: todos os campos de endereço (inclusive CEP e a busca por rua) pedem ao navegador para não sugerir endereços salvos (`autocomplete="off"`). O Android pode ignorar esse pedido; se continuar sugerindo, desligar em Chrome > Configurações > Preenchimento automático > Endereços.
 - **Telefone colado** com código do país ("+55 81 99862-4380", "5581998624380"): a máscara tira o 55 quando há 12 ou 13 dígitos; o campo do cliente aceita até 20 caracteres para a colagem não ser cortada. Vale para todos os campos de telefone com a máscara.
 - Não muda regras do Firestore. Service worker v55.
+
+## Pacote 46 — barra fixa "Adicionar aparelhos e serviços"
+- Na página do agendamento (só quando já existe serviço de verdade), o botão "Adicionar aparelhos e serviços" fica numa barra de ponta a ponta colada no rodapé, sempre à vista, com área segura do celular e espaço no fim da página para o último aparelho não ficar escondido.
+- É o mesmo botão e a mesma ação de antes (sem botão duplicado). Não aparece na Agenda, no Agendar nem em outras páginas. Se a barra "Em serviço" estiver visível, a barra fica logo acima dela.

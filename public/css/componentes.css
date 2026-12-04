@@ -1155,3 +1155,18 @@ body.modo-demonstracao::before {
 .barra-servico__titulo { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .barra-servico__sub { font-size: 0.85rem; }
 body.com-barra-servico .conteudo { padding-bottom: 88px; }
+
+/* Barra fixa "Adicionar aparelhos e serviços" (Pacote 46): só na página do agendamento, sempre à vista. */
+.barra-adicionar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  padding: 10px var(--espaco) calc(10px + env(safe-area-inset-bottom, 0px));
+  background: var(--cor-fundo, #fff);
+  border-top: 1px solid var(--cor-borda, #d9dde2);
+}
+.barra-adicionar__espaco { height: 72px; }
+body.com-barra-servico .barra-adicionar { bottom: 68px; }
+body.com-barra-servico .barra-adicionar__espaco { height: 140px; }
