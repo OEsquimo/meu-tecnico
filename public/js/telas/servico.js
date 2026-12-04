@@ -356,7 +356,8 @@ export default async function montar(ctx) {
             ${lista.map((l) => cartaoDaLinha(l, valores, cobraveis, repetidos))}
           </section>`))}
 
-        ${temServicoReal ? botao({ texto: 'Adicionar aparelhos e serviços', variante: 'secundario', iconeNome: 'mais', acao: 'adicionar-servico', bloco: true }) : ''}
+        ${temServicoReal ? html`<div class="barra-adicionar__espaco" aria-hidden="true"></div>
+        <div class="barra-adicionar">${botao({ texto: 'Adicionar aparelhos e serviços', variante: 'secundario', iconeNome: 'mais', acao: 'adicionar-servico', bloco: true })}</div>` : ''}
         ${usuario.admin && temConcluida ? html`<p class="texto-suave texto-pequeno">Serviço concluído é registro e garantia: o administrador só corrige o que está errado, e excluir pede confirmação.</p>` : ''}
       </div>`);
 
