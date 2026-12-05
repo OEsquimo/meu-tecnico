@@ -26,6 +26,7 @@ export default async function montar(ctx) {
       ${cabecalho({ titulo: 'Equipe', subtitulo: `${ativos} ativos · ${convites} convites · ${bloqueados} bloqueados`, voltarPara: '#/administrativa' })}
       <div class="pilha">
         ${botao({ texto: 'Novo funcionário', iconeNome: 'usuarioMais', href: '#/equipe/novo', bloco: true })}
+        ${botao({ texto: 'Folgas da equipe', variante: 'secundario', iconeNome: 'calendario', href: '#/folgas', bloco: true })}
         <div class="lista pilha pilha--pequena">
           ${itemLista({ href: '#/equipe/eu', avatarNome: sessao.vinculo?.nome || 'Você', titulo: 'Você', sub: sessao.empresa?.adminAtende === false ? 'Administrador · não atende serviços' : 'Administrador · acesso total', direita: seta })}
           ${equipe.map((m) => itemLista({

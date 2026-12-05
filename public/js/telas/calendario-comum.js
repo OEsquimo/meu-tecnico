@@ -27,8 +27,9 @@ import { diaTemInicioPelaFrente, diasComVaga, pontosDoMes } from '../dominio/dis
  * @param {(iso:string)=>boolean} [p.desligado]  dia que não pode ser tocado (fica apagado)
  * @param {(iso:string)=>boolean} [p.passado]    dia que já passou (letra cinza, mas ainda dá para tocar: consulta)
  * @param {(iso:string, ponto:?string)=>string} [p.complemento]  texto extra para leitor de tela
+ * @param {(iso:string)=>?string} [p.folga]  só na tela Folgas da equipe (Pacote 47): null = nada; '' = bolinha vermelha (dia de folga); '3' = número vermelho (quantos estão de folga)
  */
-export function calendarioDoMes({ ano, mes, hoje, escolhido, pontos, acao, desligado = () => false, passado = () => false, complemento = () => '' }) {
+export function calendarioDoMes({ ano, mes, hoje, escolhido, pontos, acao, desligado = () => false, passado = () => false, complemento = () => '', folga = () => null }) {
   return html`
     <div class="calendario">
       ${DIAS_DA_SEMANA.map((d) => html`<div class="calendario__semana" aria-hidden="true">${d}</div>`)}
@@ -50,8 +51,10 @@ export function calendarioDoMes({ ano, mes, hoje, escolhido, pontos, acao, desli
       bolinha = html`<span class="calendario__pontos">${[...ponto].map((cor) => html`<span class="calendario__ponto calendario__ponto--${cor}"></span>`)}</span>`;
     } else if (ponto === 'vermelho') bolinha = html`<span class="calendario__ponto calendario__ponto--lotado"></span>`;
     else if (ponto === 'azul') bolinha = html`<span class="calendario__ponto"></span>`;
+    const deFolga = folga(c.iso);
+    if (deFolga !== null && deFolga !== undefined) bolinha = html`${bolinha}<span class="calendario__folga">${deFolga}</span>`;
     return html`<button type="button" class="${classes.join(' ')}" data-acao="${acao}" data-dia="${c.iso}" data-iso="${c.iso}" ${apagado ? html`disabled` : ''}
-      aria-label="${formatarDiaExtenso(c.iso)}${complemento(c.iso, ponto)}" aria-pressed="${c.iso === escolhido ? 'true' : 'false'}">${c.dia}${bolinha}</button>`;
+      aria-label="${formatarDiaExtenso(c.iso)}${complemento(c.iso, ponto)}${deFolga === null || deFolga === undefined ? '' : (deFolga === '' ? ', dia de folga' : `, ${deFolga} de folga`)}" aria-pressed="${c.iso === escolhido ? 'true' : 'false'}">${c.dia}${bolinha}</button>`;
   }
 }
 

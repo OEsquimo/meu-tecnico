@@ -5,6 +5,7 @@
 import { paraISO, diasNoMes } from './datas.js';
 import { chaveDoAgendamento, duracaoDoServico, minutosPrevistosDoServico, tecnicosDoServico, STATUS } from './servicos.js';
 import { horaParaMinutos } from './expediente.js';
+import { tecnicoDeFolga } from './folgas.js';
 
 /** Cabeçalho do calendário (a semana começa no domingo, como no Brasil). */
 export const DIAS_DA_SEMANA = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
@@ -136,5 +137,7 @@ export function motivoDeIndisponibilidade(tecnicoUid, inicio, duracaoMin, agenda
 
 /** Filtra a lista de técnicos ({uid,nome}) deixando só os livres. */
 export function tecnicosLivres({ tecnicos, agendados, inicio, duracaoMin, ignorarAgendamento = null, regras = null }) {
-  return tecnicos.filter((t) => tecnicoEstaLivre(t.uid, inicio, duracaoMin, agendados, ignorarAgendamento, regras));
+  const iso = paraISO(inicio);
+  // Técnico de folga no dia (Pacote 47) nunca é oferecido, mesmo com a agenda vazia.
+  return tecnicos.filter((t) => !tecnicoDeFolga(t, iso) && tecnicoEstaLivre(t.uid, inicio, duracaoMin, agendados, ignorarAgendamento, regras));
 }
