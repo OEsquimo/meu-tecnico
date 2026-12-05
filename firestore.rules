@@ -16,6 +16,7 @@ rules_version = '2';
 //   empresas/{empresaId}                -> uma empresa/técnico autônomo (o "inquilino")
 //     equipe/{id}                       -> funcionários (técnicos) e convites
 //     tiposServico/{id}                 -> tipos de serviço (limpeza, instalação...)
+//     folgas/{id}                       -> folgas, férias e licenças dos técnicos (Pacote 47)
 //     clientes/{id}                     -> clientes (nome, WhatsApp, endereços)
 //     aparelhos/{id}                    -> aparelhos de ar-condicionado
 //     servicos/{id}                     -> agendamentos e serviços feitos (SEM valores)
@@ -409,6 +410,25 @@ service cloud.firestore {
           && (!('duracaoMin' in request.resource.data) || (request.resource.data.duracaoMin is int && request.resource.data.duracaoMin >= 15 && request.resource.data.duracaoMin <= 720))
           && request.resource.data.ativo is bool
           && request.resource.data.ordem is int;
+        allow delete: if ehAdmin(emp);
+      }
+
+      // --- Folgas dos técnicos (Pacote 47) ----------------------------------------
+      // Período: { tecnicoUid, tipo, de, ate }  ou  fixa semanal: { tecnicoUid, tipo: 'fixa', dias, de, ate, excecoes }.
+      // tecnicoUid '*' = toda a equipe (feriado, recesso). Datas "AAAA-MM-DD" (texto); `ate` vazio = só o dia / sem data final. Todo membro lê (o técnico vê as dele); só o administrador grava.
+      match /folgas/{fid} {
+        allow read: if ehMembro(emp);
+        allow create, update: if ehAdmin(emp)
+          && request.resource.data.keys().hasOnly(['tecnicoUid', 'tipo', 'de', 'ate', 'dias', 'excecoes', 'criadoEm'])
+          && request.resource.data.tecnicoUid is string
+          && request.resource.data.tecnicoUid.size() > 0 && request.resource.data.tecnicoUid.size() <= 128
+          && request.resource.data.tipo in ['folga', 'ferias', 'licenca', 'atestado', 'outro', 'fixa', 'feriado', 'recesso']
+          && request.resource.data.de is string && request.resource.data.de.size() == 10
+          && request.resource.data.ate is string && (request.resource.data.ate.size() == 0 || request.resource.data.ate.size() == 10)
+          && (request.resource.data.tipo != 'fixa'
+              || (request.resource.data.dias is list && request.resource.data.dias.size() >= 1 && request.resource.data.dias.size() <= 6
+                  && request.resource.data.excecoes is list && request.resource.data.excecoes.size() <= 400))
+          && (request.resource.data.tipo == 'fixa' || (!('dias' in request.resource.data) && !('excecoes' in request.resource.data)));
         allow delete: if ehAdmin(emp);
       }
 

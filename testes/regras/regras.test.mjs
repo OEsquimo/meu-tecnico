@@ -312,6 +312,25 @@ test('tipos de serviço: duração entre 15 e 720 minutos', async () => {
   await assertFails(setDoc(doc(db, `empresas/${E}/tiposServico/x4`), { ...tipo, duracaoMin: 721 }));
 });
 
+test('folgas (Pacote 47): todo membro lê, só o administrador grava; formato validado', async () => {
+  const folga = { tecnicoUid: TEC, tipo: 'ferias', de: '2031-04-14', ate: '2031-04-18' };
+  const fixa = { tecnicoUid: TEC, tipo: 'fixa', dias: [6, 0], de: '2031-04-01', ate: '', excecoes: [] };
+  const adm = como(ADMIN);
+  await assertSucceeds(setDoc(doc(adm, `empresas/${E}/folgas/f1`), { ...folga, criadoEm: serverTimestamp() }));
+  await assertSucceeds(setDoc(doc(adm, `empresas/${E}/folgas/f2`), { ...fixa, criadoEm: serverTimestamp() }));
+  await assertSucceeds(updateDoc(doc(adm, `empresas/${E}/folgas/f2`), { excecoes: ['2031-04-19'] }));
+  await assertSucceeds(setDoc(doc(adm, `empresas/${E}/folgas/eq`), { tecnicoUid: '*', tipo: 'feriado', de: '2031-12-25', ate: '', criadoEm: serverTimestamp() })); // toda a equipe
+  await assertFails(setDoc(doc(adm, `empresas/${E}/folgas/f3`), { ...folga, tipo: 'viagem' })); // tipo inválido
+  await assertFails(setDoc(doc(adm, `empresas/${E}/folgas/f4`), { ...folga, de: '14/04/2031' })); // data fora do formato
+  await assertFails(setDoc(doc(adm, `empresas/${E}/folgas/f5`), { ...fixa, dias: [] })); // fixa sem dia
+  await assertFails(setDoc(doc(adm, `empresas/${E}/folgas/f6`), { ...folga, extra: 1 })); // campo desconhecido
+  await assertSucceeds(getDoc(doc(como(TEC), `empresas/${E}/folgas/f1`))); // o técnico lê
+  await assertFails(setDoc(doc(como(TEC), `empresas/${E}/folgas/f7`), folga)); // o técnico não grava
+  await assertFails(deleteDoc(doc(como(TEC), `empresas/${E}/folgas/f1`)));
+  await assertFails(getDoc(doc(como(OUTRO), `empresas/${E}/folgas/f1`))); // outra empresa não lê
+  await assertSucceeds(deleteDoc(doc(adm, `empresas/${E}/folgas/f1`)));
+});
+
 test('técnico adiciona serviço na própria visita, mas não para outro técnico nem já concluído nem com valor', async () => {
   const db = como(TEC);
   await assertSucceeds(setDoc(doc(db, `empresas/${E}/servicos/t1`), linhaNova({ adicionadoPeloTecnico: true, vistoPeloAdmin: false })));
