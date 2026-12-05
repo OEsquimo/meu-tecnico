@@ -12,6 +12,7 @@
 
 import { DURACAO_PADRAO_MIN } from '../nucleo/constantes.js';
 import { tecnicoEstaLivre } from '../dominio/agenda.js';
+import { tecnicoDeFolga } from '../dominio/folgas.js';
 import { escolherTecnicoEquilibrado } from '../dominio/disponibilidade.js';
 import { regrasDaEmpresa } from '../dominio/expediente.js';
 import { sessao } from '../nucleo/sessao.js';
@@ -94,7 +95,7 @@ export function tecnicosLivresParaServico({ estado, servico, tecnicos, tiposPorI
   const inicio = inicioDoEstado(estado);
   if (!inicio) return [];
   const minha = duracaoDoServicoNaTela(servico, tiposPorId);
-  return tecnicos.filter((t) => tecnicoEstaLivre(t.uid, inicio, minutosDoTecnicoNaVisita(estado, tiposPorId, t.uid, servico.chave) + minha, agendados, agendamentoId, regrasDaEmpresa(sessao.empresa)));
+  return tecnicos.filter((t) => !tecnicoDeFolga(t, estado.data) && tecnicoEstaLivre(t.uid, inicio, minutosDoTecnicoNaVisita(estado, tiposPorId, t.uid, servico.chave) + minha, agendados, agendamentoId, regrasDaEmpresa(sessao.empresa)));
 }
 
 /**
@@ -110,7 +111,7 @@ export function duracaoNecessaria(estado, tiposPorId) {
 export function tecnicosLivresParaAgendamento({ estado, tecnicos, agendados, agendamentoId = null, duracaoMin = DURACAO_PADRAO_MIN }) {
   const inicio = inicioDoEstado(estado);
   if (!inicio) return [];
-  return tecnicos.filter((t) => tecnicoEstaLivre(t.uid, inicio, duracaoMin, agendados, agendamentoId, regrasDaEmpresa(sessao.empresa)));
+  return tecnicos.filter((t) => !tecnicoDeFolga(t, estado.data) && tecnicoEstaLivre(t.uid, inicio, duracaoMin, agendados, agendamentoId, regrasDaEmpresa(sessao.empresa)));
 }
 
 /**
