@@ -774,3 +774,21 @@
 /* Conversor: abas */
 .conv__aba { border: 1.5px solid var(--cor-borda, #c3d0d7); background: transparent; cursor: pointer; font: inherit; }
 .conv__aba--ativa { background: var(--cor-primaria); border-color: var(--cor-primaria); color: #fff; font-weight: 700; }
+
+/* Folgas da equipe (Pacote 47): bolinha vermelha = dia de folga; número vermelho = quantos estão de folga no dia. */
+.calendario__folga {
+  position: absolute;
+  background: #d93636;
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.calendario__folga:empty { left: 50%; bottom: 3px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; }
+.calendario__folga:not(:empty) { right: 1px; top: 1px; min-width: 15px; padding: 2px 4px; border-radius: 8px; text-align: center; }
+.folgas-legenda { font-size: 0.85rem; color: var(--cor-texto-suave, #5b6570); display: flex; align-items: center; gap: 6px; }
+.folgas-legenda__numero { background: #d93636; color: #fff; font-size: 0.65rem; font-weight: 800; line-height: 1; min-width: 15px; padding: 2px 4px; border-radius: 8px; text-align: center; }
+.folgas-legenda__amostra { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #d93636; }
+.folgas-faixa { background: var(--cor-neutra-fundo); border-radius: var(--raio-pequeno); padding: 12px 14px; }
+.folgas-faixa__titulo { font-weight: 800; }
+.janela--folga { max-height: 90vh; overflow-y: auto; }

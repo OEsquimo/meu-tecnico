@@ -16,6 +16,8 @@ import { comCache, invalidarCache } from '../nucleo/cache.js';
 import { ErroApp } from '../nucleo/erros.js';
 import { linkWhatsapp } from '../dominio/whatsapp.js';
 import { somenteDigitos } from '../dominio/telefone.js';
+import { listarFolgas } from './folgas.js';
+import { folgasDoTecnico } from '../dominio/folgas.js';
 
 const caminhoEquipe = (empresaId) => `empresas/${empresaId}/equipe`;
 
@@ -37,9 +39,12 @@ export function buscarMembro(empresaId, id) {
  */
 export async function tecnicosParaAtribuir(empresaId, administrador) {
   const equipe = await listarEquipe(empresaId);
-  const lista = administrador.atende === false ? [] : [{ uid: administrador.uid, nome: administrador.nome ? `${administrador.nome} (eu)` : 'Eu mesmo' }];
+  // Folgas (Pacote 47): cada técnico leva as próprias; quem está de folga não é oferecido (dominio/agenda.js).
+  // Se a leitura falhar, segue sem folgas (melhor do que travar a agenda).
+  const folgas = await listarFolgas(empresaId).catch(() => []);
+  const lista = administrador.atende === false ? [] : [{ uid: administrador.uid, nome: administrador.nome ? `${administrador.nome} (eu)` : 'Eu mesmo', folgas: folgasDoTecnico(folgas, administrador.uid) }];
   for (const m of equipe) {
-    if (m.status === 'ativo' && m.uid) lista.push({ uid: m.uid, nome: m.nome });
+    if (m.status === 'ativo' && m.uid) lista.push({ uid: m.uid, nome: m.nome, folgas: folgasDoTecnico(folgas, m.uid) });
   }
   return lista;
 }

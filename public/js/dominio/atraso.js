@@ -14,6 +14,7 @@
 import { STATUS, tecnicosDoServico, nomesDosTecnicos, chaveDoAgendamento } from './servicos.js';
 import { fimDoServico, motivoDeIndisponibilidade } from './agenda.js';
 import { escolherTecnicoEquilibrado } from './disponibilidade.js';
+import { tecnicoDeFolga } from './folgas.js';
 import { paraISO } from './datas.js';
 
 /** Depois do fim previsto do serviço, esperar um pouco antes de considerar que o técnico está atrasado. */
@@ -83,6 +84,7 @@ export function planejarAjustesDeAtraso({ agendados, tecnicos, regras = null, ag
     const janela = Math.max(...proxima.linhas.map((l) => (fimDoServico(l, t.uid).getTime() - l.dataAgendada.getTime()) / MIN));
     const jaNaVisita = new Set(proxima.linhas.flatMap(tecnicosDoServico));
     const livres = tecnicos.filter((c) => !jaNaVisita.has(c.uid)
+      && !tecnicoDeFolga(c, iso) // quem está de folga hoje não assume a visita (Pacote 47)
       && !visitaEmAtraso(c.uid, atual, agora)
       && motivoDeIndisponibilidade(c.uid, proxima.inicio, janela, atual, proxima.chave, regras) === '');
     const escolhido = escolherTecnicoEquilibrado({ livres, agendados: atual, iso });
