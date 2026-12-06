@@ -405,3 +405,10 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Técnico de folga não é oferecido**: nem na lista de técnicos livres do seletor de dia e hora, nem nos horários do link enviado ao cliente (mesma regra), nem para assumir a visita de um colega atrasado. Se todos estiverem de folga num dia, o dia fica sem horários.
 - **Agendamentos que já existem não são mexidos.** Ao salvar uma folga sobre dias com agendamento, o app lista (até 8, com "e mais N") e pergunta "Salvar mesmo assim" / "Voltar". Reagendar ou trocar o técnico fica com o administrador.
 - Guardado em `empresas/{id}/folgas` (todo membro lê; só o administrador grava) → **muda as regras do Firestore (rodar `regras`)**. Fora deste pacote: backup/restauração não inclui folgas; o técnico ver as próprias folgas e o pedido de folga com aprovação ficam para depois.
+
+## Pacote 49 — Concluir serviço: Valor pago em três opções e extras em cartão
+
+- **Valor pago (administrador)** vira uma escolha de um toque: **Ainda não pagou** (padrão) | **Pagou tudo** | **Outro valor**. O botão "Pagou tudo" saiu (era redundante). Substitui a regra do Pacote 34 de "não pode passar do total".
+- **Outro valor menor** que o total: o cliente fica devendo e o serviço fica "Concluído a receber". **Maior** que o total: não bloqueia; a diferença entra como o extra **"Ajuste de valor"** (com motivo opcional, até 40 letras: "Ajuste de valor: motivo"), o total sobe e o serviço fica quitado. Total continua = valor + extras − desconto. Vazio ou inválido em "Outro valor" é bloqueado.
+- Um aviso ao vivo mostra o efeito (a receber / nada a receber / quanto fica devendo / ajuste). O técnico continua só com "O cliente já pagou?".
+- **Extras** (concluir serviço e Corrigir valor): cada extra é um cartão de duas linhas (descrição; valor com R$) com "×" para remover; atalhos **Material**, **Deslocamento** e **Outro** (cria a linha já com o nome e o cursor no valor); subtotal "Extras". O botão "+ Adicionar extra" foi substituído pelos atalhos. Limite de 20 extras. As regras do Firestore não mudam.

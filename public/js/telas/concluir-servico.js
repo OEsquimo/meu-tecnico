@@ -22,7 +22,7 @@ import { buscarServico, concluirServico, listarLinhasDoAgendamento, marcarPenden
 import { situacaoDaVisita, sugerirInicio, sugerirConclusao, validarHorarios, horaDeCampo, MOTIVOS_ATRASO } from '../dominio/tempo-servico.js';
 import { listarAparelhosDoCliente } from '../servicos/aparelhos.js';
 import { validarConclusao } from '../dominio/validacoes.js';
-import { validarValores, calcularTotal } from '../dominio/valores.js';
+import { validarValores, calcularTotal, MAXIMO_CENTAVOS, MAXIMO_EXTRAS } from '../dominio/valores.js';
 import { centavosParaCampo, reaisParaCentavos, formatarReais } from '../dominio/dinheiro.js';
 import { listarPrecos } from '../servicos/precos.js';
 import { podeVerValores, podeAlterarValores, podeGerirClientes } from '../nucleo/permissoes.js';
@@ -156,6 +156,7 @@ export default async function montar(ctx) {
     const geraRetornoInicial = semServico ? tipoInicial?.geraRetorno === true : s.geraRetorno === true;
     const mesesDe = (t) => (PRAZOS_RETORNO_MESES.includes(t?.retornoPadraoMeses) ? t.retornoPadraoMeses : 6);
 
+    const formaInicial = salvo?.formaPagamento || (salvo?.valorPago ? 'outro' : 'nao');
     mostrar(raiz, html`
       ${cabecalho({
     titulo: 'Concluir serviço',
@@ -181,14 +182,18 @@ export default async function montar(ctx) {
     travarBase: precoDe(tipoInicial) !== null,
   }) : (veValores ? valorSoParaLer(precoDe(tipoInicial)) : '')}
         ${editaValores && usuario.admin ? html`
-          <div class="campo" data-campo="valorPago">
-            <label class="campo__rotulo" for="campo-valor-pago">Valor pago (R$)</label>
-            <div class="acoes-cartao">
+          <div class="pilha pilha--pequena" data-bloco="pagamento">
+            ${campoPilulas({
+              nome: 'formaPagamento', rotulo: 'Valor pago',
+              opcoes: [{ valor: 'nao', rotulo: 'Ainda não pagou' }, { valor: 'tudo', rotulo: 'Pagou tudo' }, { valor: 'outro', rotulo: 'Outro valor' }],
+              valor: formaInicial,
+            })}
+            <div class="campo" data-campo="valorPago" data-bloco="valor-pago" ${formaInicial === 'outro' ? '' : bruto('hidden')}>
+              <label class="campo__rotulo" for="campo-valor-pago">Quanto o cliente pagou (R$)</label>
               <input class="campo__entrada" id="campo-valor-pago" name="valorPago" type="text" inputmode="decimal" maxlength="12" value="${salvo?.valorPago || ''}" placeholder="0,00" />
-              ${botao({ texto: 'Pagou tudo', variante: 'secundario', pequeno: true, acao: 'pagou-tudo' })}
             </div>
-            <p class="campo__ajuda">Quanto o cliente pagou agora. Em branco = ainda não pagou.</p>
-            <p class="campo__ajuda" data-a-pagar hidden></p>
+            <p class="aviso aviso-pagamento" data-a-pagar hidden></p>
+            <div data-bloco="ajuste" hidden>${campoTexto({ nome: 'ajusteMotivo', rotulo: 'Motivo do ajuste', opcional: true, maximo: 40, placeholder: 'Ex.: cliente pediu limpeza extra' })}</div>
           </div>` : interruptor({ nome: 'pago', titulo: 'O cliente já pagou?', descricao: usuario.admin ? '' : 'Só marque se o cliente pagou na hora.' })}
         <section class="cartao pilha pilha--pequena" data-bloco="horarios" aria-label="Horários do serviço">
           <h2 class="titulo-secao">Horários do serviço</h2>
@@ -235,15 +240,29 @@ export default async function montar(ctx) {
       const n = (t) => cent(t) ?? 0;
       return calcularTotal({ baseCentavos: n(v.base), extras: v.extras.map((x) => ({ valorCentavos: n(x.valor) })), descontoCentavos: n(v.desconto) });
     };
+    const forma = () => form.querySelector('[name="formaPagamento"]:checked')?.value || 'nao';
+    // Pacote 49: aviso ao vivo conforme a escolha (ainda não pagou / pagou tudo / outro valor, menor ou maior que o total).
     const atualizarAPagar = () => {
       const aviso = form.querySelector('[data-a-pagar]');
       if (!aviso || !editor) return;
-      const pago = cent(form.elements.valorPago?.value ?? '');
-      const falta = totalAtual() - (pago ?? 0);
-      aviso.hidden = !(pago !== null && totalAtual() > 0 && falta > 0);
-      aviso.textContent = aviso.hidden ? '' : `Valor a pagar: ${formatarReais(falta)}`;
+      const f = forma();
+      form.querySelector('[data-bloco="valor-pago"]').hidden = f !== 'outro';
+      const total = totalAtual();
+      const pago = f === 'tudo' ? total : f === 'outro' ? cent(form.elements.valorPago.value) : 0;
+      let texto = ''; let tom = '';
+      if (total > 0 && pago !== null) {
+        if (pago > total) { texto = `${formatarReais(pago - total)} a mais que o total. Será somado como extra “Ajuste de valor”. O total passa a ser ${formatarReais(pago)}.`; tom = 'amarelo'; }
+        else if (pago === total) { texto = `Pago ${formatarReais(total)}. Nada a receber.`; tom = 'verde'; }
+        else if (pago > 0) { texto = `Cliente fica devendo ${formatarReais(total - pago)}. Serviço: Concluído a receber.`; tom = 'amarelo'; }
+        else { texto = `Concluído a receber: ${formatarReais(total)}.`; tom = ''; }
+      }
+      aviso.hidden = texto === '';
+      aviso.textContent = texto;
+      aviso.className = `aviso aviso-pagamento${tom ? ` aviso--${tom}` : ''}`;
+      const ajuste = form.querySelector('[data-bloco="ajuste"]');
+      if (ajuste) ajuste.hidden = !(f === 'outro' && pago !== null && pago > total && total >= 0);
     };
-    if (editor && form.elements.valorPago) { form.addEventListener('input', atualizarAPagar); atualizarAPagar(); }
+    if (editor && form.elements.valorPago) { form.addEventListener('input', atualizarAPagar); form.addEventListener('change', atualizarAPagar); atualizarAPagar(); }
     let valorMexido = false; // se a pessoa já mexeu no valor, trocar o tipo não o sobrescreve
     form.addEventListener('input', (e) => { if (e.target.name === 'valor') valorMexido = true; });
 
@@ -261,14 +280,10 @@ export default async function montar(ctx) {
 
     aoClicar(raiz, {
       ...(editor?.acoes || {}),
-      'pagou-tudo': () => {
-        form.elements.valorPago.value = centavosParaCampo(totalAtual());
-        form.elements.valorPago.dispatchEvent(new Event('input', { bubbles: true }));
-      },
       'novo-aparelho': () => {
         const c = lerCampos(form);
         rascunho = {
-          ...(editor ? { valor: c.valor, extras: editor.ler().extras, desconto: c.desconto, valorPago: c.valorPago || '' } : {}),
+          ...(editor ? { valor: c.valor, extras: editor.ler().extras, desconto: c.desconto, valorPago: c.valorPago || '', formaPagamento: c.formaPagamento || 'nao' } : {}),
           id: s.id, descricao: c.descricao || '', tipoServicoId: c.tipoServicoId || '', aparelhoId: c.aparelhoId || '',
           aparelhosAntes: aparelhos.map((a) => a.id),
         };
@@ -289,14 +304,21 @@ export default async function montar(ctx) {
       // Valor, extras e desconto (só quem pode alterar). O administrador precisa informar o valor.
       const v = editor ? validarValores(editor.ler(), { exigirBase: usuario.admin }) : null;
       if (v) Object.assign(erros, v.erros);
-      // Pacote 34 (administrador): "Valor pago" — em branco = nada pago; não pode passar do total.
+      // Pacote 49 (administrador): "Valor pago" em três opções. "Outro valor" aceita menor (fica devendo) e maior
+      // (a diferença entra como o extra "Ajuste de valor", para o total continuar = valor + extras - desconto).
       let pagoAgora = 0;
+      let ajuste = 0;
       if (editor && usuario.admin && form.elements.valorPago) {
-        const lido = cent(form.elements.valorPago.value);
         const total = totalAtual();
-        if (lido === null) erros.valorPago = 'Informe um valor válido. Exemplo: 100 ou 100,50';
-        else if (lido > total) erros.valorPago = `O valor pago não pode ser maior que o total (${formatarReais(total)}).`;
-        else pagoAgora = lido;
+        const f = forma();
+        if (f === 'tudo') pagoAgora = total;
+        else if (f === 'outro') {
+          const lido = cent(form.elements.valorPago.value);
+          if (String(form.elements.valorPago.value).trim() === '' || lido === null) erros.valorPago = 'Informe quanto o cliente pagou. Exemplo: 100 ou 100,50';
+          else if (lido > MAXIMO_CENTAVOS) erros.valorPago = 'Esse valor é alto demais. Confira.';
+          else { pagoAgora = lido; ajuste = Math.max(0, lido - total); }
+        }
+        if (ajuste > 0 && v && v.dados.extras.length >= MAXIMO_EXTRAS) erros.valorPago = `Já há ${MAXIMO_EXTRAS} extras. Tire um para lançar o ajuste.`;
       }
       if (semServico && !tipoEscolhido) erros.tipoServicoId = 'Escolha qual serviço foi feito.';
       // Horários (Pacote 27): erros bloqueiam; casos estranhos pedem confirmação.
@@ -312,16 +334,27 @@ export default async function montar(ctx) {
       for (const c of h.confirmacoes) {
         if (!await confirmar({ titulo: 'Confira os horários', mensagem: c.texto, confirmar: 'Está certo', cancelar: 'Corrigir' })) return;
       }
+      // O ajuste vira uma linha de extra (valor maior que o total) e o total sobe junto.
+      let valoresFinais = v && v.dados.valorCentavos !== null ? v.dados : null;
+      if (ajuste > 0 && valoresFinais) {
+        const motivo = String(campos.ajusteMotivo || '').trim();
+        valoresFinais = {
+          ...valoresFinais,
+          extras: [...valoresFinais.extras, { descricao: motivo ? `Ajuste de valor: ${motivo}` : 'Ajuste de valor', valorCentavos: ajuste }],
+          valorCentavos: valoresFinais.valorCentavos + ajuste,
+        };
+      }
+      const totalFinal = valoresFinais ? valoresFinais.valorCentavos : (editor ? totalAtual() : 0);
       await comCarregando(form.querySelector('[type="submit"]'), async () => {
         try {
           await concluirServico({
             empresaId: usuario.empresaId, servico: s, papel: usuario.admin ? 'admin' : 'tecnico', nomeQuemConcluiu: usuario.nome,
             dados: {
               descricao: r.dados.descricao,
-              pago: editor && usuario.admin && form.elements.valorPago ? (totalAtual() > 0 && pagoAgora >= totalAtual()) : r.dados.pago,
+              pago: editor && usuario.admin && form.elements.valorPago ? (totalFinal > 0 && pagoAgora >= totalFinal) : r.dados.pago,
               pagamentoInicialCentavos: pagoAgora,
               retornoMeses: r.dados.retornoMeses,
-              valores: v && v.dados.valorCentavos !== null ? v.dados : null,
+              valores: valoresFinais,
               podeAlterarValores: editaValores,
               aparelho: aparelhos.find((a) => a.id === r.dados.aparelhoId && a.id !== s.aparelhoId) || null,
               tipo: tipoEscolhido,
