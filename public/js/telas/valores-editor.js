@@ -16,12 +16,15 @@ import { botao } from '../nucleo/componentes.js';
 import { reaisParaCentavos, formatarReais, centavosParaCampo } from '../dominio/dinheiro.js';
 import { calcularTotal, MAXIMO_EXTRAS } from '../dominio/valores.js';
 
+/** Pacote 49: atalhos de um toque para os extras mais comuns ("Outro" deixa a descrição em branco). */
+const ATALHOS_DE_EXTRA = ['Material', 'Deslocamento'];
+
 function linhaDeExtra({ descricao = '', valor = '' }, i) {
   return html`
     <div class="extra-linha" data-extra="${i}">
-      <input class="campo__entrada extra-linha__descricao" name="extraDescricao" type="text" maxlength="60" value="${descricao}" placeholder="Ex.: Peça, deslocamento" aria-label="Descrição do extra" />
-      <input class="campo__entrada extra-linha__valor" name="extraValor" type="text" inputmode="decimal" maxlength="12" value="${valor}" placeholder="0,00" aria-label="Valor do extra (R$)" />
-      <button type="button" class="botao botao--perigo botao--pequeno" data-acao="remover-extra" data-indice="${i}" aria-label="Remover extra">Remover</button>
+      <button type="button" class="extra-linha__x" data-acao="remover-extra" data-indice="${i}" aria-label="Remover extra">×</button>
+      <input class="campo__entrada extra-linha__descricao" name="extraDescricao" type="text" maxlength="60" value="${descricao}" placeholder="Ex.: Material, deslocamento" aria-label="Descrição do extra" />
+      <div class="extra-linha__valor"><span aria-hidden="true">R$</span><input class="campo__entrada" name="extraValor" type="text" inputmode="decimal" maxlength="12" value="${valor}" placeholder="0,00" aria-label="Valor do extra (R$)" /></div>
     </div>`;
 }
 
@@ -47,7 +50,12 @@ export function editorDeValores({ base = '', extras = [], desconto = '', ajudaVa
       <div class="campo" data-campo="extras">
         <span class="campo__rotulo">Extras <span class="campo__opcional">(opcional)</span></span>
         <div id="lista-extras" class="pilha pilha--pequena">${extras.map((e, i) => linhaDeExtra(e, i))}</div>
-        ${botao({ texto: '+ Adicionar extra', variante: 'secundario', pequeno: true, acao: 'adicionar-extra' })}
+        <p class="campo__ajuda">Toque para adicionar:</p>
+        <div class="chips" data-atalhos-extra>
+          ${ATALHOS_DE_EXTRA.map((a) => botao({ texto: '+ ' + a, variante: 'secundario', pequeno: true, acao: 'adicionar-extra', dados: { descricao: a } }))}
+          ${botao({ texto: '+ Outro', variante: 'secundario', pequeno: true, acao: 'adicionar-extra' })}
+        </div>
+        <div class="editor-valores__linha" data-extras-subtotal hidden><span>Extras</span><strong></strong></div>
       </div>
       <div class="campo" data-campo="desconto">
         <label class="campo__rotulo" for="campo-desconto">Desconto (R$) <span class="campo__opcional">(opcional)</span></label>
@@ -93,6 +101,12 @@ export function ligarEditorDeValores(form) {
     const cent = (t) => (String(t).trim() === '' ? 0 : reaisParaCentavos(String(t)) ?? 0);
     const extras = v.extras.map((e) => ({ valorCentavos: cent(e.valor) }));
     total.textContent = formatarReais(calcularTotal({ baseCentavos: cent(v.base), extras, descontoCentavos: cent(v.desconto) }));
+    const sub = form.querySelector('[data-extras-subtotal]');
+    if (sub) {
+      const soma = extras.reduce((t, e) => t + e.valorCentavos, 0);
+      sub.hidden = v.extras.length === 0;
+      sub.querySelector('strong').textContent = formatarReais(soma);
+    }
   }
   function desenharLinhas(linhas) {
     mostrar(lista, html`${linhas.map((e, i) => linhaDeExtra(e, i))}`);
@@ -107,11 +121,13 @@ export function ligarEditorDeValores(form) {
   return {
     ler,
     acoes: {
-      'adicionar-extra': () => {
+      'adicionar-extra': (el) => {
         const linhas = lerLinhas();
         if (linhas.length >= MAXIMO_EXTRAS) return;
-        desenharLinhas([...linhas, { descricao: '', valor: '' }]);
-        lista.querySelector('[data-extra]:last-child [name="extraDescricao"]')?.focus();
+        const descricao = el?.dataset?.descricao || '';
+        desenharLinhas([...linhas, { descricao, valor: '' }]);
+        // Com o nome já preenchido (atalho), o cursor vai direto ao valor.
+        lista.querySelector(`[data-extra]:last-child [name="${descricao ? 'extraValor' : 'extraDescricao'}"]`)?.focus();
       },
       'remover-extra': (el) => {
         const i = Number(el.dataset.indice);

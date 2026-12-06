@@ -50,24 +50,24 @@ with sync_playwright() as p:
     ok(base != "", f"valor do cadastro já vem preenchido ({base})")
     ok(a.locator("input[name=valorPago]").count() == 1 and a.input_value("input[name=valorPago]") == "", "campo Valor pago existe e vem em branco")
     ok(a.locator("input[name=pago]").count() == 0, "caixa 'O cliente já pagou?' não aparece para o administrador")
-    ok("Valor a pagar: R$ 600,00" in texto(a), "em branco: 'Valor a pagar' mostra o total todo")
+    ok("Concluído a receber: R$ 600,00" in texto(a), "padrão 'Ainda não pagou': mostra o total todo a receber")  # Pacote 49: aviso novo
 
     # extra altera o total
     a.click("[data-acao=adicionar-extra]"); a.wait_for_timeout(200)
     a.fill("input[name=extraDescricao]", "Peça"); a.fill("input[name=extraValor]", "20,00"); a.wait_for_timeout(200)
-    a.click("[data-acao=pagou-tudo]"); a.wait_for_timeout(200)
-    pago_tudo = a.input_value("input[name=valorPago]")
-    ok(pago_tudo != "" and "Valor a pagar" not in texto(a), f"'Pagou tudo' preenche o total ({pago_tudo}) e some o 'Valor a pagar'")
+    a.click("label.chip:has-text('Pagou tudo')"); a.wait_for_timeout(200)  # Pacote 49: o botão virou a opção "Pagou tudo"
+    ok("Nada a receber" in texto(a) and "Cliente fica devendo" not in texto(a), "'Pagou tudo': mostra 'Nada a receber'")
 
-    # maior que o total: bloqueia
-    a.fill("input[name=valorPago]", "99999"); a.click("#form-concluir [type=submit]"); a.wait_for_timeout(600)
-    ok("#/concluir/" in a.url and "não pode ser maior" in texto(a), "valor pago acima do total é bloqueado com aviso")
+    # Pacote 49: maior que o total NÃO bloqueia mais (vira "Ajuste de valor"); inválido continua bloqueado
+    a.click("label.chip:has-text('Outro valor')"); a.wait_for_timeout(200)
+    a.fill("input[name=valorPago]", "99999"); a.wait_for_timeout(300)
+    ok("Ajuste de valor" in texto(a), "valor pago acima do total mostra o aviso do 'Ajuste de valor' (não bloqueia)")
     a.fill("input[name=valorPago]", "abc"); a.click("#form-concluir [type=submit]"); a.wait_for_timeout(600)
-    ok("#/concluir/" in a.url and "valor válido" in texto(a), "valor pago inválido é bloqueado")
+    ok("#/concluir/" in a.url and "Informe quanto" in texto(a), "valor pago inválido é bloqueado")
 
     # pago parcial: R$ 100,00 → mostra 'Valor a pagar'
     a.fill("input[name=valorPago]", "100"); a.wait_for_timeout(300)
-    ok("Valor a pagar" in texto(a), "pagamento parcial mostra 'Valor a pagar' na hora")
+    ok("Cliente fica devendo" in texto(a), "pagamento parcial mostra quanto o cliente fica devendo na hora")
     enviar(a)
     ir(a, "/servico/s-amanha")
     t = texto(a)
