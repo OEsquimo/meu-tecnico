@@ -85,12 +85,15 @@ export const ROTAS = [
   { padrao: '/expediente', carregar: () => import('../telas/expediente.js'), acesso: 'admin', menu: null, titulo: 'Horário de funcionamento' },
   { padrao: '/configuracoes', carregar: () => import('../telas/configuracoes.js'), acesso: 'admin', menu: null, titulo: 'Configurações' },
   { padrao: '/plano', carregar: () => import('../telas/meu-plano.js'), acesso: 'admin', menu: null, titulo: 'Meu plano' },
+  { padrao: '/plano/pedir/:planoId', carregar: () => import('../telas/pedido-plano.js'), acesso: 'admin', menu: null, titulo: 'Pedido de plano' },
   { padrao: '/backup', carregar: () => import('../telas/backup.js'), acesso: 'admin', menu: null, titulo: 'Backup' },
 
   // ---- Painel do dono do aplicativo ----
   { padrao: '/dono', carregar: () => import('../telas/dono-resumo.js'), acesso: 'dono', menu: 'resumo', menuTipo: 'dono', titulo: 'Painel do dono' },
   { padrao: '/dono/planos', carregar: () => import('../telas/dono-planos.js'), acesso: 'dono', menu: 'planos', menuTipo: 'dono', titulo: 'Planos' },
   { padrao: '/dono/contas', carregar: () => import('../telas/dono-contas.js'), acesso: 'dono', menu: 'contas', menuTipo: 'dono', titulo: 'Contas' },
+  { padrao: '/dono/pedidos', carregar: () => import('../telas/dono-pedidos.js'), acesso: 'dono', menu: 'pedidos', menuTipo: 'dono', titulo: 'Pedidos de plano' },
+  { padrao: '/dono/pedidos/:id', carregar: () => import('../telas/dono-pedido.js'), acesso: 'dono', menu: 'pedidos', menuTipo: 'dono', titulo: 'Pedido de plano' },
 ];
 
 /** Tela para endereços que não existem. */
@@ -179,6 +182,7 @@ export function itensDoMenu(s, tipo = 'principal') {
       { id: 'resumo', rotulo: 'Resumo', href: '#/dono' },
       { id: 'planos', rotulo: 'Planos', href: '#/dono/planos' },
       { id: 'contas', rotulo: 'Contas', href: '#/dono/contas' },
+      { id: 'pedidos', rotulo: 'Pedidos', href: '#/dono/pedidos' },
     ];
   }
   if (ehAdmin(s)) {

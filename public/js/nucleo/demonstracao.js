@@ -56,7 +56,7 @@ export async function semearDemonstracao(memoria) {
       ativo: p.ativo, ordem: p.ordem, descricao: p.descricao, atualizadoEm: AGORA,
     };
   }
-  docs['config/regras'] = { ...REGRAS_PADRAO, whatsappVendas: '5511999990000', instrucoesPagamento: 'Pix: contato@meutecnico.app (CNPJ de exemplo)', atualizadoEm: AGORA };
+  docs['config/regras'] = { ...REGRAS_PADRAO, whatsappVendas: '5511999990000', instrucoesPagamento: 'Pagar em nome de Meu Técnico (exemplo)', chavePix: '12.345.678/0001-90', atualizadoEm: AGORA };
   docs[`donosApp/${CONTAS_DEMO.dono.uid}`] = { criadoEm: AGORA };
 
   // ---- Empresa de exemplo (plano Médio pago e vigente) ----

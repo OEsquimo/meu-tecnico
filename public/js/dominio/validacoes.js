@@ -353,7 +353,7 @@ export function validarPlano({ id, nome, preco, limiteClientes, ilimitado, finan
   });
 }
 
-export function validarRegrasGlobais({ diasTeste, descontoAtivo, descontoPercentual, whatsappVendas, instrucoesPagamento }) {
+export function validarRegrasGlobais({ diasTeste, descontoAtivo, descontoPercentual, whatsappVendas, instrucoesPagamento, chavePix }) {
   const erros = {};
   const dias = Number(texto(diasTeste));
   if (!Number.isInteger(dias) || dias < 0 || dias > 90) erros.diasTeste = 'Use de 0 a 90 dias.';
@@ -367,8 +367,10 @@ export function validarRegrasGlobais({ diasTeste, descontoAtivo, descontoPercent
   }
   const instrucoes = texto(instrucoesPagamento);
   if (instrucoes.length > 500) erros.instrucoesPagamento = 'O texto está muito longo (máximo 500 letras).';
+  const pix = texto(chavePix);
+  if (pix.length > 100) erros.chavePix = 'A chave está muito longa (máximo 100 letras).';
   return resultado(erros, {
     diasTeste: dias, descontoLancamentoAtivo: descontoAtivo === true, descontoLancamentoPercentual: Math.round(perc),
-    whatsappVendas: whatsapp, instrucoesPagamento: instrucoes,
+    whatsappVendas: whatsapp, instrucoesPagamento: instrucoes, chavePix: pix,
   });
 }

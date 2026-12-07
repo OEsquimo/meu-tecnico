@@ -2,15 +2,19 @@
 // TELA: Meu plano
 // =============================================================================
 // Mostra o plano atual, o uso de clientes, a validade/teste e os planos que o
-// dono do app oferece. A cobrança é manual: o botão abre o WhatsApp de vendas
-// com a mensagem pronta pedindo a ativação; o dono ativa o plano depois do Pix.
+// dono do app oferece. Pacote 50: o pagamento é por Pix e CONFERIDO À MÃO pelo dono.
+// "Quero o plano X" / "Renovar" abre a tela do pedido (#/plano/pedir/ID); aqui o
+// administrador vê se o pedido está aguardando, pode cancelá-lo ou reenviar o WhatsApp.
 // =============================================================================
 
-import { html, mostrar } from '../nucleo/ui.js';
+import { html, mostrar, aoClicar, confirmar, comCarregando, toast, mostrarErro } from '../nucleo/ui.js';
 import { cabecalho, botao, aviso, selo, listaDeDados, esqueletos } from '../nucleo/componentes.js';
-import { resumoDoPlano, sessao as sessaoGlobal } from '../nucleo/sessao.js';
+import { resumoDoPlano, empresaId } from '../nucleo/sessao.js';
 import { listarPlanos, lerRegras } from '../servicos/planos.js';
-import { fimDoTeste, rotuloSituacao, textoLimite } from '../dominio/planos.js';
+import { listarPedidosDaEmpresa, cancelarPedido } from '../servicos/pedidos-plano.js';
+import { fimDoTeste, rotuloSituacao } from '../dominio/planos.js';
+import { textoLimite } from '../dominio/planos.js';
+import { DIAS_AVISO_VENCIMENTO, diasParaData, textoDeDias, mensagemDoPedido, ROTULOS_DO_TIPO } from '../dominio/pedidos-plano.js';
 import { formatarReais } from '../dominio/dinheiro.js';
 import { formatarDataBR } from '../dominio/datas.js';
 import { normalizarWhatsappBR } from '../dominio/telefone.js';
@@ -23,8 +27,11 @@ export default async function montar({ raiz, sessao, recarregar, ativo }) {
 
   let planos;
   let regras;
+  let pedidos = [];
   try {
     [planos, regras] = await Promise.all([listarPlanos(), lerRegras()]);
+    // Os pedidos são um extra: se não carregarem, a tela continua funcionando.
+    pedidos = await listarPedidosDaEmpresa(empresaId()).catch(() => []);
   } catch (erro) {
     if (ativo()) mostrarFalha(raiz, erro, recarregar);
     return;
@@ -36,33 +43,56 @@ export default async function montar({ raiz, sessao, recarregar, ativo }) {
   const empresa = sessao.empresa;
   const disponiveis = planos.filter((p) => p.ativo !== false);
   const numeroVendas = regras.whatsappVendas ? normalizarWhatsappBR(regras.whatsappVendas) : null;
+  const pagamentoDisponivel = Boolean(regras.chavePix || regras.instrucoesPagamento);
+  const pedidoAberto = pedidos.find((p) => p.status === 'aberto') || null;
+  const ultimo = pedidos[0] || null;
+  const recusado = !pedidoAberto && ultimo?.status === 'recusado' ? ultimo : null;
 
   // Preço com o desconto de lançamento (se o dono ligou).
   const desconto = regras.descontoLancamentoAtivo === true ? Number(regras.descontoLancamentoPercentual) || 0 : 0;
   const precoFinal = (p) => Math.round((p.precoCentavos * (100 - desconto)) / 100);
 
-  /** Link do WhatsApp pedindo ativação do plano escolhido. */
-  const linkDoPlano = (p) => {
-    if (!numeroVendas) return null;
-    const texto = `Olá! Quero ativar o plano ${p.nome} (${formatarReais(precoFinal(p))}/mês) no Meu Técnico. `
-      + `Empresa: ${empresa.nome}. E-mail: ${empresa.emailAdmin || sessaoGlobal.usuario?.email || ''}.`;
-    return linkWhatsapp(numeroVendas, texto);
-  };
-
   // Frase sobre validade / teste.
   let validade = '';
-  if (resumo.situacao === 'ativa') validade = `Plano pago válido até ${formatarDataBR(empresa.planoAte)}`;
-  else if (resumo.situacao === 'teste') validade = `Teste grátis com tudo liberado até ${formatarDataBR(fimDoTeste(empresa, sessao.regras))}`;
-  else if (resumo.situacao === 'vencida') validade = `Plano vencido em ${formatarDataBR(empresa.planoAte)}`;
+  let avisoVencimento = '';
+  if (resumo.situacao === 'ativa') {
+    validade = `Plano pago válido até ${formatarDataBR(empresa.planoAte)}`;
+    const dias = diasParaData(empresa.planoAte);
+    if (dias <= DIAS_AVISO_VENCIMENTO) avisoVencimento = `Seu plano ${resumo.plano.nome} vence ${textoDeDias(dias)} (${formatarDataBR(empresa.planoAte)}).`;
+  } else if (resumo.situacao === 'teste') {
+    const fim = fimDoTeste(empresa, sessao.regras);
+    validade = `Teste grátis com tudo liberado até ${formatarDataBR(fim)}`;
+    const dias = diasParaData(fim);
+    if (dias <= DIAS_AVISO_VENCIMENTO) avisoVencimento = `Seu teste grátis termina ${textoDeDias(dias)} (${formatarDataBR(fim)}).`;
+  } else if (resumo.situacao === 'vencida') validade = `Plano vencido em ${formatarDataBR(empresa.planoAte)}`;
 
   const limite = resumo.limite;
   const ilimitado = limite >= LIMITE_ILIMITADO;
   const percentual = ilimitado || limite === 0 ? 0 : Math.min(100, Math.round((resumo.usados / limite) * 100));
 
+  /** Botão de WhatsApp para reenviar o aviso do pedido aberto (só se o dono cadastrou o número). */
+  const linkDoPedido = pedidoAberto && numeroVendas ? linkWhatsapp(numeroVendas, mensagemDoPedido(pedidoAberto)) : null;
+
+  /** Botão de cada plano pago: Renovar (plano atual) / Quero o plano / indisponível / pedido já enviado. */
+  const botaoDoPlano = (p, atual) => {
+    if (pedidoAberto) return botao({ texto: 'Pedido já enviado', desabilitado: true, variante: 'secundario', bloco: true });
+    if (!pagamentoDisponivel) return botao({ texto: 'Pagamento ainda não disponível', desabilitado: true, variante: 'secundario', bloco: true });
+    return botao({ texto: atual ? `Renovar plano ${p.nome}` : `Quero o plano ${p.nome}`, href: `#/plano/pedir/${p.id}`, variante: atual ? 'primario' : 'secundario', bloco: true });
+  };
+
   mostrar(raiz, html`
     ${cabecalho({ titulo: 'Meu plano', voltarPara: '#/administrativa' })}
     <div class="pilha">
       ${resumo.situacao === 'vencida' && aviso({ tom: 'amarelo', titulo: 'Plano vencido', texto: 'Você não pode cadastrar novos clientes até renovar. Seus dados continuam guardados.' })}
+      ${avisoVencimento && !pedidoAberto && aviso({ tom: 'amarelo', texto: avisoVencimento })}
+      ${pedidoAberto && html`
+        <section class="cartao pilha pilha--pequena" data-bloco="pedido-aberto">
+          ${aviso({ tom: 'amarelo', titulo: 'Aguardando confirmação', texto: `Pedido ${pedidoAberto.codigo} (${pedidoAberto.planoNome}, ${formatarReais(pedidoAberto.valorCentavos)}) enviado em ${formatarDataBR(pedidoAberto.criadoEm)}. Assim que o pagamento for conferido, o plano é ativado.` })}
+          ${linkDoPedido && botao({ texto: 'Enviar de novo no WhatsApp', href: linkDoPedido, externo: true, variante: 'whatsapp', iconeNome: 'whatsapp', bloco: true })}
+          ${botao({ texto: 'Cancelar pedido', variante: 'perigo', acao: 'cancelar-pedido', bloco: true })}
+          <p class="texto-pequeno texto-suave">Depois de cancelar, você pode escolher outro plano.</p>
+        </section>`}
+      ${recusado && aviso({ tom: 'vermelho', titulo: `Pedido ${recusado.codigo} recusado`, texto: `${recusado.motivo ? `Motivo: “${recusado.motivo}”. ` : ''}Fale com o suporte ou faça um novo pedido abaixo.` })}
 
       <section class="cartao pilha pilha--pequena" aria-label="Plano atual">
         <div class="linha linha--entre">
@@ -81,11 +111,11 @@ export default async function montar({ raiz, sessao, recarregar, ativo }) {
 
       <h2>Planos disponíveis</h2>
       ${desconto > 0 && aviso({ tom: 'verde', texto: `Desconto de lançamento: ${desconto}% em todos os planos pagos.` })}
+      ${!pagamentoDisponivel && aviso({ tom: 'amarelo', texto: 'O pagamento ainda não foi configurado pelo dono do aplicativo. Fale com o suporte.' })}
       ${disponiveis.length === 0
         ? aviso({ texto: 'Nenhum plano foi cadastrado ainda.' })
         : disponiveis.map((p) => {
           const atual = p.id === empresa.planoId;
-          const link = linkDoPlano(p);
           const gratis = p.precoCentavos === 0;
           return html`
             <article class="cartao pilha pilha--pequena ${atual ? 'cartao--destaque' : ''}">
@@ -101,19 +131,24 @@ export default async function montar({ raiz, sessao, recarregar, ativo }) {
                 <li>Backup e equipe inclusos</li>
               </ul>
               ${p.descricao && html`<p class="texto-pequeno texto-suave">${p.descricao}</p>`}
-              ${!atual && !gratis && (link
-                ? botao({ texto: `Quero o plano ${p.nome}`, href: link, externo: true, variante: 'whatsapp', iconeNome: 'whatsapp', bloco: true })
-                : botao({ texto: 'Contato de vendas indisponível', desabilitado: true, variante: 'secundario', bloco: true }))}
+              ${!gratis && botaoDoPlano(p, atual && resumo.situacao !== 'teste')}
             </article>`;
         })}
-
-      <section class="cartao pilha pilha--pequena">
-        <h2>Como pagar</h2>
-        ${regras.instrucoesPagamento
-          ? html`<div class="mensagem-previa">${regras.instrucoesPagamento}</div>`
-          : html`<p class="texto-suave">As instruções de pagamento serão informadas pelo atendimento.</p>`}
-        <p class="texto-pequeno texto-suave">Escolha o plano acima: o WhatsApp abre com o pedido pronto. Depois do pagamento, o plano é ativado por 30 dias.</p>
-        ${!numeroVendas && aviso({ tom: 'amarelo', texto: 'O contato de vendas ainda não foi configurado pelo dono do aplicativo.' })}
-      </section>
+      ${pedidos.length > 0 && !pedidoAberto && !recusado && ultimo.status === 'ativado' && html`<p class="texto-pequeno texto-suave">Último pedido: ${ultimo.codigo} (${ROTULOS_DO_TIPO[ultimo.tipo] || ''}) ativado em ${formatarDataBR(ultimo.decididoEm || ultimo.criadoEm)}.</p>`}
     </div>`);
+
+  aoClicar(raiz, {
+    'cancelar-pedido': async (el) => {
+      if (!pedidoAberto) return;
+      const sim = await confirmar({ titulo: 'Cancelar o pedido?', mensagem: `O pedido ${pedidoAberto.codigo} será cancelado. Se você já pagou, avise o suporte antes.`, confirmar: 'Cancelar pedido', cancelar: 'Voltar', perigo: true });
+      if (!sim) return;
+      await comCarregando(el, async () => {
+        try {
+          await cancelarPedido(pedidoAberto.id);
+          toast('Pedido cancelado.', 'sucesso');
+          recarregar();
+        } catch (erro) { mostrarErro(erro); }
+      });
+    },
+  });
 }

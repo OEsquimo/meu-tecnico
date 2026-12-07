@@ -44,6 +44,7 @@ export async function salvarRegras(dados) {
     descontoLancamentoPercentual: dados.descontoLancamentoPercentual,
     whatsappVendas: dados.whatsappVendas ?? '',
     instrucoesPagamento: dados.instrucoesPagamento ?? '',
+    chavePix: dados.chavePix ?? '',
     atualizadoEm: AGORA,
   })]);
 }
@@ -61,7 +62,7 @@ export async function criarPlanosEregrasPadrao() {
     atualizadoEm: AGORA,
   }));
   operacoes.push(op.definir('config/regras', {
-    ...REGRAS_PADRAO, whatsappVendas: '', instrucoesPagamento: '', atualizadoEm: AGORA,
+    ...REGRAS_PADRAO, whatsappVendas: '', instrucoesPagamento: '', chavePix: '', atualizadoEm: AGORA,
   }));
   await gravar(operacoes);
 }

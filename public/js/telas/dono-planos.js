@@ -67,7 +67,8 @@ export default async function montar(ctx) {
           ${interruptor({ nome: 'descontoAtivo', titulo: 'Desconto de lançamento ligado', marcado: regras.descontoLancamentoAtivo === true })}
           ${campoTexto({ nome: 'descontoPercentual', rotulo: 'Desconto (%)', tipo: 'number', modo: 'numeric', valor: regras.descontoLancamentoPercentual ?? 0, minimo: 0 })}
           ${campoTexto({ nome: 'whatsappVendas', rotulo: 'WhatsApp para contratar plano', tipo: 'tel', modo: 'tel', valor: regras.whatsappVendas ? formatarTelefone(regras.whatsappVendas) : '', opcional: true })}
-          ${campoTextoLongo({ nome: 'instrucoesPagamento', rotulo: 'Instruções de pagamento (ex.: chave Pix)', valor: regras.instrucoesPagamento ?? '', opcional: true, maximo: 500, linhas: 3 })}
+          ${campoTexto({ nome: 'chavePix', rotulo: 'Chave Pix', valor: regras.chavePix ?? '', opcional: true, maximo: 100 })}
+          ${campoTextoLongo({ nome: 'instrucoesPagamento', rotulo: 'Instruções de pagamento (opcional, ex.: pagar em nome de…)', valor: regras.instrucoesPagamento ?? '', opcional: true, maximo: 500, linhas: 3 })}
           ${botao({ texto: 'Salvar regras', tipo: 'submit', bloco: true })}
         </form>
       </div>`);

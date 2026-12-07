@@ -11,6 +11,7 @@ rules_version = '2';
 //   donosApp/{uid}                      -> quem é o DONO do aplicativo (criado à mão no console)
 //   config/regras                       -> regras globais editáveis pelo dono (dias de teste...)
 //   planos/{planoId}                    -> planos (preço, limite de clientes...) editáveis pelo dono
+//   pedidosPlano/{id}                   -> pedidos de plano pagos por Pix, confirmados à mão pelo dono (Pacote 50)
 //   usuarios/{uid}                      -> a quem cada login pertence (empresa + papel)
 //   linksCurtos/{codigo}                -> links curtos de horários, pedidos, mapa e calculadora de BTUs (pacotes 25, 30 e 40)
 //   empresas/{empresaId}                -> uma empresa/técnico autônomo (o "inquilino")
@@ -178,7 +179,7 @@ service cloud.firestore {
     match /config/regras {
       allow read: if logado();
       allow write: if ehDonoApp()
-        && request.resource.data.keys().hasOnly(['diasTeste', 'descontoLancamentoAtivo', 'descontoLancamentoPercentual', 'whatsappVendas', 'instrucoesPagamento', 'atualizadoEm'])
+        && request.resource.data.keys().hasOnly(['diasTeste', 'descontoLancamentoAtivo', 'descontoLancamentoPercentual', 'whatsappVendas', 'instrucoesPagamento', 'chavePix', 'atualizadoEm'])
         && request.resource.data.diasTeste is int
         && request.resource.data.diasTeste >= 0
         && request.resource.data.diasTeste <= 90
@@ -187,7 +188,53 @@ service cloud.firestore {
         && request.resource.data.descontoLancamentoPercentual >= 0
         && request.resource.data.descontoLancamentoPercentual <= 100
         && (!('whatsappVendas' in request.resource.data) || (request.resource.data.whatsappVendas is string && request.resource.data.whatsappVendas.size() <= 20))
-        && (!('instrucoesPagamento' in request.resource.data) || (request.resource.data.instrucoesPagamento is string && request.resource.data.instrucoesPagamento.size() <= 500));
+        && (!('instrucoesPagamento' in request.resource.data) || (request.resource.data.instrucoesPagamento is string && request.resource.data.instrucoesPagamento.size() <= 500))
+        && (!('chavePix' in request.resource.data) || (request.resource.data.chavePix is string && request.resource.data.chavePix.size() <= 100));
+    }
+
+    // Pacote 50 — pedidos de plano (pagamento por Pix conferido à mão pelo dono do app).
+    // O administrador da empresa cria o pedido da PRÓPRIA empresa e só pode cancelá-lo enquanto
+    // está aberto. Quem confirma (ativado) ou recusa é só o dono do app; ninguém apaga.
+    match /pedidosPlano/{pid} {
+      allow read: if ehDonoApp() || ehAdmin(resource.data.empresaId);
+
+      allow create: if ehAdmin(request.resource.data.empresaId)
+        && request.resource.data.keys().hasOnly(['empresaId', 'empresaNome', 'emailAdmin', 'planoId', 'planoNome', 'valorCentavos', 'tipo', 'codigo', 'status', 'criadoEm'])
+        && request.resource.data.status == 'aberto'
+        && request.resource.data.criadoEm == request.time
+        && request.resource.data.tipo in ['renovacao', 'troca', 'novo']
+        && request.resource.data.codigo is string
+        && request.resource.data.codigo.matches('^MT-[2-9A-HJKMNP-Z]{6}$')
+        && request.resource.data.valorCentavos is int
+        && request.resource.data.valorCentavos >= 0
+        && request.resource.data.valorCentavos <= 10000000
+        && request.resource.data.empresaNome is string
+        && request.resource.data.empresaNome.size() <= 100
+        && request.resource.data.emailAdmin is string
+        && request.resource.data.emailAdmin.size() <= 120
+        && request.resource.data.planoNome is string
+        && request.resource.data.planoNome.size() <= 40
+        && request.resource.data.planoId is string
+        && request.resource.data.planoId != 'gratis'
+        && exists(/databases/$(database)/documents/planos/$(request.resource.data.planoId));
+
+      allow update:
+        // o dono do app confirma ou recusa um pedido que ainda está aberto
+        if (ehDonoApp()
+              && resource.data.status == 'aberto'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'decididoEm', 'motivo', 'ativoAte'])
+              && request.resource.data.status in ['ativado', 'recusado']
+              && request.resource.data.decididoEm == request.time
+              && (!('motivo' in request.resource.data) || (request.resource.data.motivo is string && request.resource.data.motivo.size() <= 60))
+              && (!('ativoAte' in request.resource.data) || request.resource.data.ativoAte is timestamp))
+        // o administrador cancela o pedido aberto da própria empresa
+        || (ehAdmin(resource.data.empresaId)
+              && resource.data.status == 'aberto'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'decididoEm'])
+              && request.resource.data.status == 'cancelado'
+              && request.resource.data.decididoEm == request.time);
+
+      allow delete: if false;
     }
 
     match /planos/{planoId} {
