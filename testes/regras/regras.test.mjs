@@ -746,3 +746,97 @@ test('pacote 40: o link da calculadora é lido por quem tem o código, até venc
   await assertFails(deleteDoc(doc(anonimo(), 'linksCurtos/btu0000001')));
   await assertSucceeds(deleteDoc(doc(como(ADMIN), 'linksCurtos/btu0000001')));
 });
+
+// ---- Pacote 50: pedidos de plano (Pix conferido à mão pelo dono do app) ----
+const pedidoDoc = (extra = {}) => ({
+  empresaId: E, empresaNome: 'Frio', emailAdmin: 'a@b.com', planoId: 'medio', planoNome: 'Médio', valorCentavos: 2490,
+  tipo: 'renovacao', codigo: 'MT-7K3Q9X', status: 'aberto', criadoEm: serverTimestamp(), ...extra,
+});
+async function semearPedido(id = 'p1', extra = {}) {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), `pedidosPlano/${id}`), pedidoDoc({ criadoEm: dia(-1), ...extra }));
+  });
+}
+
+test('pacote 50: só o administrador da empresa cria o pedido dela (técnico, outra empresa, dono e anônimo não)', async () => {
+  await assertSucceeds(setDoc(doc(como(ADMIN), 'pedidosPlano/p1'), pedidoDoc()));
+  await assertFails(setDoc(doc(como(TEC), 'pedidosPlano/p2'), pedidoDoc()));
+  await assertFails(setDoc(doc(como(OUTRO), 'pedidosPlano/p3'), pedidoDoc())); // admin de OUTRA empresa
+  await assertFails(setDoc(doc(como(DONO), 'pedidosPlano/p4'), pedidoDoc()));
+  await assertFails(setDoc(doc(anonimo(), 'pedidosPlano/p5'), pedidoDoc()));
+});
+
+test('pacote 50: o pedido só nasce aberto, com plano pago existente, código no formato e valor válido', async () => {
+  const falha = (extra, id) => assertFails(setDoc(doc(como(ADMIN), `pedidosPlano/${id}`), pedidoDoc(extra)));
+  await falha({ status: 'ativado' }, 'v1');
+  await falha({ planoId: 'gratis' }, 'v2');
+  await falha({ planoId: 'nao-existe' }, 'v3');
+  await falha({ codigo: 'MT-ABC' }, 'v4');
+  await falha({ codigo: 'MT-ABCDE0' }, 'v5'); // 0 não faz parte do alfabeto
+  await falha({ valorCentavos: -1 }, 'v6');
+  await falha({ valorCentavos: 12.5 }, 'v7');
+  await falha({ tipo: 'outro' }, 'v8');
+  await falha({ extra: 'x' }, 'v9'); // campo que não existe
+  await falha({ criadoEm: dia(-5) }, 'v10'); // data precisa ser a do servidor
+  await falha({ empresaNome: 'x'.repeat(101) }, 'v11');
+});
+
+test('pacote 50: leitura — o administrador lê os pedidos da própria empresa, o dono lê todos, ninguém mais', async () => {
+  await semearPedido('p1');
+  await assertSucceeds(getDoc(doc(como(ADMIN), 'pedidosPlano/p1')));
+  await assertSucceeds(getDocs(query(collection(como(ADMIN), 'pedidosPlano'), where('empresaId', '==', E))));
+  await assertSucceeds(getDoc(doc(como(DONO), 'pedidosPlano/p1')));
+  await assertSucceeds(getDocs(collection(como(DONO), 'pedidosPlano')));
+  await assertFails(getDoc(doc(como(OUTRO), 'pedidosPlano/p1')));
+  await assertFails(getDocs(query(collection(como(OUTRO), 'pedidosPlano'), where('empresaId', '==', E))));
+  await assertFails(getDoc(doc(como(TEC), 'pedidosPlano/p1')));
+  await assertFails(getDoc(doc(anonimo(), 'pedidosPlano/p1')));
+  await assertFails(getDocs(collection(como(ADMIN), 'pedidosPlano'))); // sem filtrar pela própria empresa
+});
+
+test('pacote 50: o administrador só cancela o pedido aberto da própria empresa', async () => {
+  await semearPedido('p1');
+  await assertFails(updateDoc(doc(como(ADMIN), 'pedidosPlano/p1'), { status: 'ativado', decididoEm: serverTimestamp() }));
+  await assertFails(updateDoc(doc(como(ADMIN), 'pedidosPlano/p1'), { status: 'cancelado', decididoEm: serverTimestamp(), valorCentavos: 1 }));
+  await assertFails(updateDoc(doc(como(OUTRO), 'pedidosPlano/p1'), { status: 'cancelado', decididoEm: serverTimestamp() }));
+  await assertFails(updateDoc(doc(como(TEC), 'pedidosPlano/p1'), { status: 'cancelado', decididoEm: serverTimestamp() }));
+  await assertSucceeds(updateDoc(doc(como(ADMIN), 'pedidosPlano/p1'), { status: 'cancelado', decididoEm: serverTimestamp() }));
+  await assertFails(updateDoc(doc(como(ADMIN), 'pedidosPlano/p1'), { status: 'cancelado', decididoEm: serverTimestamp() })); // já encerrado
+});
+
+test('pacote 50: só o dono confirma ou recusa, uma vez, sem mexer no valor', async () => {
+  await semearPedido('p1');
+  await semearPedido('p2');
+  await assertFails(updateDoc(doc(como(DONO), 'pedidosPlano/p1'), { status: 'ativado', decididoEm: serverTimestamp(), valorCentavos: 1, ativoAte: dia(30) }));
+  await assertFails(updateDoc(doc(como(DONO), 'pedidosPlano/p1'), { status: 'cancelado', decididoEm: serverTimestamp() })); // dono não "cancela"
+  await assertFails(updateDoc(doc(como(DONO), 'pedidosPlano/p1'), { status: 'recusado', decididoEm: serverTimestamp(), motivo: 'x'.repeat(61) }));
+  await assertSucceeds(updateDoc(doc(como(DONO), 'pedidosPlano/p1'), { status: 'ativado', decididoEm: serverTimestamp(), ativoAte: dia(30) }));
+  await assertFails(updateDoc(doc(como(DONO), 'pedidosPlano/p1'), { status: 'recusado', decididoEm: serverTimestamp() })); // já ativado
+  await assertSucceeds(updateDoc(doc(como(DONO), 'pedidosPlano/p2'), { status: 'recusado', decididoEm: serverTimestamp(), motivo: 'Pix não localizado' }));
+});
+
+test('pacote 50: ninguém apaga pedidos', async () => {
+  await semearPedido('p1');
+  await assertFails(deleteDoc(doc(como(DONO), 'pedidosPlano/p1')));
+  await assertFails(deleteDoc(doc(como(ADMIN), 'pedidosPlano/p1')));
+});
+
+test('pacote 50: ativar = lote com a empresa e o pedido juntos; repetir o lote falha inteiro (não soma 30 dias de novo)', async () => {
+  await semearPedido('p1');
+  const ativar = () => {
+    const db = como(DONO);
+    const lote = writeBatch(db);
+    lote.update(doc(db, `empresas/${E}`), { planoId: 'medio', planoAte: dia(40) });
+    lote.update(doc(db, 'pedidosPlano/p1'), { status: 'ativado', decididoEm: serverTimestamp(), ativoAte: dia(40) });
+    return lote.commit();
+  };
+  await assertSucceeds(ativar());
+  await assertFails(ativar());
+});
+
+test('pacote 50: o dono guarda a chave Pix nas regras gerais (até 100 letras)', async () => {
+  const regras = (extra) => ({ diasTeste: 7, descontoLancamentoAtivo: false, descontoLancamentoPercentual: 0, ...extra });
+  await assertSucceeds(setDoc(doc(como(DONO), 'config/regras'), regras({ chavePix: '12.345.678/0001-90' })));
+  await assertFails(setDoc(doc(como(DONO), 'config/regras'), regras({ chavePix: 'x'.repeat(101) })));
+  await assertFails(setDoc(doc(como(ADMIN), 'config/regras'), regras({ chavePix: 'abc' })));
+});

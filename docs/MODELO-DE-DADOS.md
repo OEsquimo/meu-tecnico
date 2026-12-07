@@ -5,7 +5,8 @@ Datas "de dia" são texto `AAAA-MM-DD`; momentos são `Timestamp`; dinheiro é *
 | Caminho | Quem lê | Quem grava | Campos principais |
 |---|---|---|---|
 | `donosApp/{uid}` | o próprio uid | **ninguém** (só no Console) | marca quem é dono do app |
-| `config/regras` | logados | dono do app | diasTeste, descontoLancamentoAtivo/Percentual, whatsappVendas, instrucoesPagamento |
+| `config/regras` | logados | dono do app | diasTeste, descontoLancamentoAtivo/Percentual, whatsappVendas, instrucoesPagamento, chavePix (Pacote 50) |
+| `pedidosPlano/{id}` | dono do app; o administrador da própria empresa | administrador cria/cancela o da própria empresa; só o dono confirma/recusa; ninguém apaga | Pacote 50. empresaId, empresaNome, emailAdmin, planoId, planoNome, valorCentavos (valor da hora do pedido), tipo (renovacao/troca/novo), codigo (MT-XXXXXX), status (aberto/ativado/recusado/cancelado), criadoEm, decididoEm, motivo (recusa, até 60), ativoAte. Um aberto por empresa (conferido no app) |
 | `planos/{id}` | logados | dono | nome, precoCentavos, limiteClientes (999999 = ilimitado), financeiroCompleto, ativo, ordem, descricao |
 | `usuarios/{uid}` | o próprio | cria o próprio (cadastro/convite); admin bloqueia técnico | empresaId, papel `admin`\|`tecnico`, ativo, nome, equipeId? |
 | `empresas/{empresaId}` (id = uid do admin) | membros ativos e dono | admin (config), contador (acoplado ao cliente), dono (plano/validade/bloqueio) | nome, donoUid, emailAdmin, nomeAdmin, planoId, planoAte, testeEstendidoAte, bloqueada, contadorClientes, ultimoClienteId, permiteTecnicoCliente, diasAvisoRetorno, mensagemWhatsapp, criadoEm |

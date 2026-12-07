@@ -22,6 +22,7 @@ import { DIAS_AVISO_RETORNO_PADRAO } from '../nucleo/constantes.js';
 import { listarAgendados, listarAtrasados, contarRetornos, contarAReceber, listarAguardandoReagendamento, listarIncluidosNaoVistos, listarReatribuidosNaoVistos, conferirAtrasosDoDia, cancelarAgendamentoCompleto, excluirAgendamentoCompleto } from '../servicos/servicos.js';
 import { inicioDoDia, inicioDoDiaSeguinte, formatarDiaExtenso, formatarDataBR, hojeISO, diasEntre, paraISO } from '../dominio/datas.js';
 import { fimDoTeste } from '../dominio/planos.js';
+import { textoDeDias } from '../dominio/pedidos-plano.js';
 import { estaAtrasado, agruparAgendamentos, chaveDoAgendamento, nomesDosTecnicos } from '../dominio/servicos.js';
 import { acoesDeTempo, visitaQuePrecisaDeResposta } from './tempo-comum.js';
 import { carregarEstilos, contextoDoUsuario, primeiroNome, mostrarErroComTentar, cartaoDaVisita, abrirNavegacao, tituloSecao, oferecerAvisoDasLinhas } from './servicos-comum.js';
@@ -171,7 +172,7 @@ export default async function montar(ctx) {
     } else if (situacao === 'ativa' && empresa.planoAte instanceof Date) {
       const dias = diasEntre(paraISO(agora), paraISO(empresa.planoAte));
       if (dias <= DIAS_AVISO_PLANO) {
-        avisos.push(avisoLink('#/plano', 'amarelo', `Seu plano ${resumo?.plano?.nome || ''} vence em breve`, `Vence em ${formatarDataBR(empresa.planoAte)}. Toque para renovar.`));
+        avisos.push(avisoLink('#/plano', 'amarelo', `Seu plano ${resumo?.plano?.nome || ''} vence ${textoDeDias(dias)}`, `Válido até ${formatarDataBR(empresa.planoAte)}. Toque para renovar.`));
       }
     }
     if (incluidos.length > 0) {

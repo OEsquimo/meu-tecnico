@@ -10,6 +10,7 @@ import { cabecalho, esqueletos, estadoVazio, botao, aviso } from '../nucleo/comp
 import { mostrarFalha } from './_auxiliar-admin.js';
 import { listarEmpresas, listarPlanos, lerRegras } from '../servicos/planos.js';
 import { situacaoConta, rotuloSituacao } from '../dominio/planos.js';
+import { listarPedidos } from '../servicos/pedidos-plano.js';
 import { REGRAS_PADRAO } from '../nucleo/constantes.js';
 
 export default async function montar(ctx) {
@@ -17,7 +18,8 @@ export default async function montar(ctx) {
   const topo = cabecalho({ titulo: 'Painel do dono', subtitulo: 'Visão geral do aplicativo' });
   mostrar(raiz, html`${topo}${esqueletos(3)}`);
   try {
-    const [empresas, planos, regras] = await Promise.all([listarEmpresas(), listarPlanos(), lerRegras().catch(() => null)]);
+    const [empresas, planos, regras, pedidos] = await Promise.all([listarEmpresas(), listarPlanos(), lerRegras().catch(() => null), listarPedidos().catch(() => [])]);
+    const pedidosAbertos = pedidos.filter((p) => p.status === 'aberto').length;
     if (!ctx.ativo()) return;
     const r = regras || REGRAS_PADRAO;
     const porSituacao = {};
@@ -30,6 +32,7 @@ export default async function montar(ctx) {
     mostrar(raiz, html`
       ${topo}
       <div class="pilha">
+        ${pedidosAbertos > 0 && html`<a class="aviso-link" href="#/dono/pedidos">${aviso({ tom: 'amarelo', titulo: pedidosAbertos === 1 ? '1 pedido de plano aguardando' : `${pedidosAbertos} pedidos de plano aguardando`, texto: 'Confira o Pix e ative o plano. Toque para abrir.' })}</a>`}
         ${planos.length === 0 ? aviso({ tom: 'amarelo', titulo: 'Planos não criados', texto: html`Crie os planos e as regras padrão para o app funcionar direito. ${botao({ texto: 'Ir para Planos', href: '#/dono/planos', pequeno: true })}` }) : ''}
         <div class="cartao painel-numeros">
           <div><span class="numero-grande">${empresas.length}</span><div class="texto-suave">contas</div></div>
