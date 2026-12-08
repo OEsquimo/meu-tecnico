@@ -10,6 +10,7 @@
 // (sem acesso ao npm). Se algum teste falhar, pode ser erro do teste OU da regra:
 // leia a mensagem, compare com firestore.rules e corrija o lado errado.
 // =============================================================================
+import assert from 'node:assert/strict';
 import test, { before, after, beforeEach } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
@@ -922,4 +923,77 @@ test('pacote 52: ninguém apaga perfis (sair da rede só marca naRede=false)', a
   await semearPerfil();
   await assertFails(deleteDoc(doc(como(ADMIN), `prestadores/${E}`)));
   await assertFails(deleteDoc(doc(como(DONO), `prestadores/${E}`)));
+});
+
+// ---------------------------------------------------------------------------
+// Pacote 54 — Oportunidades (Beta): oportunidades/{codigo} e oportunidades/{codigo}/privado/contato
+// ---------------------------------------------------------------------------
+const COD = 'ABCD2345';
+const opDoc = (extra = {}) => ({
+  servico: 'Instalação de split', cidade: 'Campinas', bairro: 'Centro', resumo: 'Split 12000 BTU', valorCentavos: 4000,
+  destinatarios: [E], status: 'aberta', criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ...extra,
+});
+const contatoDoc = (extra = {}) => ({ nome: 'Maria', whatsapp: '5519999990000', criadoEm: serverTimestamp(), ...extra });
+async function semearOportunidade(extra = {}) {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, `oportunidades/${COD}`), opDoc({ criadoEm: dia(-1), atualizadoEm: dia(-1), ...extra }));
+    await setDoc(doc(db, `oportunidades/${COD}/privado/contato`), contatoDoc({ criadoEm: dia(-1) }));
+  });
+}
+
+test('pacote 54: só o dono cria a oportunidade (com código válido e campos corretos)', async () => {
+  await assertSucceeds(setDoc(doc(como(DONO), `oportunidades/${COD}`), opDoc()));
+  await assertFails(setDoc(doc(como(ADMIN), `oportunidades/${COD}`), opDoc()));
+  await assertFails(setDoc(doc(como(TEC), `oportunidades/${COD}`), opDoc()));
+  await assertFails(setDoc(doc(como(DONO), 'oportunidades/abc'), opDoc()), 'código fora do formato');
+  await assertFails(setDoc(doc(como(DONO), `oportunidades/${COD}`), opDoc({ valorCentavos: 0 })));
+  await assertFails(setDoc(doc(como(DONO), `oportunidades/${COD}`), opDoc({ valorCentavos: 40.5 })));
+  await assertFails(setDoc(doc(como(DONO), `oportunidades/${COD}`), opDoc({ destinatarios: [] })));
+  await assertFails(setDoc(doc(como(DONO), `oportunidades/${COD}`), opDoc({ status: 'cancelada' })));
+  await assertFails(setDoc(doc(como(DONO), `oportunidades/${COD}`), opDoc({ servico: 'x' })));
+  await assertFails(setDoc(doc(como(DONO), `oportunidades/${COD}`), opDoc({ resumo: 'x'.repeat(201) })));
+  await assertFails(setDoc(doc(como(DONO), `oportunidades/${COD}`), opDoc({ nomeCliente: 'Maria' })), 'dado do cliente não vai aqui');
+});
+
+test('pacote 54: só o administrador de uma empresa escolhida lê a oportunidade', async () => {
+  await semearOportunidade();
+  await assertSucceeds(getDoc(doc(como(DONO), `oportunidades/${COD}`)));
+  await assertSucceeds(getDoc(doc(como(ADMIN), `oportunidades/${COD}`)));
+  await assertFails(getDoc(doc(como(OUTRO), `oportunidades/${COD}`)), 'admin de empresa não escolhida');
+  await assertFails(getDoc(doc(como(TEC), `oportunidades/${COD}`)), 'técnico não lê');
+});
+
+test('pacote 54: o prestador lista só as oportunidades enviadas à empresa dele', async () => {
+  await semearOportunidade();
+  const q = (emp) => query(collection(como(emp === E ? ADMIN : OUTRO), 'oportunidades'), where('destinatarios', 'array-contains', emp));
+  const r = await assertSucceeds(getDocs(q(E)));
+  assert.equal(r.size, 1);
+  assert.equal((await assertSucceeds(getDocs(q('emp2')))).size, 0);
+  await assertFails(getDocs(collection(como(ADMIN), 'oportunidades')), 'lista sem filtro não é permitida');
+});
+
+test('pacote 54: o dono só cancela; ninguém apaga', async () => {
+  await semearOportunidade();
+  const ref = (u) => doc(como(u), `oportunidades/${COD}`);
+  await assertFails(updateDoc(ref(ADMIN), { status: 'cancelada', atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(ref(DONO), { valorCentavos: 1, atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(ref(DONO), { destinatarios: [E, 'emp2'], atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(ref(DONO), { status: 'paga', atualizadoEm: serverTimestamp() }));
+  await assertSucceeds(updateDoc(ref(DONO), { status: 'cancelada', atualizadoEm: serverTimestamp() }));
+  await assertFails(deleteDoc(ref(DONO)));
+  await assertFails(deleteDoc(ref(ADMIN)));
+});
+
+test('pacote 54: o contato do cliente é só do dono (criar e ler)', async () => {
+  await assertSucceeds(setDoc(doc(como(DONO), `oportunidades/${COD}`), opDoc()));
+  await assertSucceeds(setDoc(doc(como(DONO), `oportunidades/${COD}/privado/contato`), contatoDoc()));
+  await assertFails(setDoc(doc(como(ADMIN), `oportunidades/${COD}/privado/contato`), contatoDoc()));
+  await assertFails(setDoc(doc(como(DONO), `oportunidades/${COD}/privado/outro`), contatoDoc()));
+  await assertFails(setDoc(doc(como(DONO), `oportunidades/${COD}/privado/contato`), contatoDoc({ whatsapp: 'abc' })));
+  await assertSucceeds(getDoc(doc(como(DONO), `oportunidades/${COD}/privado/contato`)));
+  await assertFails(getDoc(doc(como(ADMIN), `oportunidades/${COD}/privado/contato`)), 'nem o prestador escolhido lê antes de pagar');
+  await assertFails(getDoc(doc(como(OUTRO), `oportunidades/${COD}/privado/contato`)));
+  await assertFails(updateDoc(doc(como(DONO), `oportunidades/${COD}/privado/contato`), { nome: 'Outro' }));
+  await assertFails(deleteDoc(doc(como(DONO), `oportunidades/${COD}/privado/contato`)));
 });

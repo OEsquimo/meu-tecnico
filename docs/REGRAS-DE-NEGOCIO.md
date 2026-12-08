@@ -447,3 +447,14 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 
 - Se a MESMA conta é administradora de uma empresa e dona do aplicativo (documento `donosApp/{uid}`), o app abre como administrador. Antes, o painel do dono só abria digitando o endereço.
 - **Administrativa** ganha a linha **"Painel do dono"** (só para quem é dono do app). No painel do dono, o menu ganha **"Meu app"** (só para quem também tem empresa) para voltar ao Início. Quem é só dono não vê "Meu app"; administrador comum não vê "Painel do dono". Nenhuma regra do Firestore muda.
+
+## Pacote 54 — Prestadores (Beta), etapa 2: oportunidades
+
+- **Fluxo:** o cliente pede o serviço ao dono do app (fora do app, por WhatsApp). O **dono** abre *Prestadores → Oportunidades → Nova oportunidade*, informa serviço, cidade, bairro (opcional), resumo (opcional, até 200 letras), **valor da indicação (definido pelo dono em cada oportunidade)** e o contato do cliente (nome e WhatsApp).
+- **Sugestão automática:** o app lista só prestadores **Ligados** (na rede, não pausados por si nem pelo dono). Vêm **marcados** os que fazem o serviço (algum serviço do perfil contém o pedido ou o contrário, sem acento nem maiúsculas) **e** atendem a cidade (o texto "atende" contém a cidade). Os demais vêm desmarcados, com o motivo. O dono ajusta e confirma; mínimo 1, máximo 30 prestadores.
+- **Envio:** a oportunidade recebe um **código de 8 caracteres** e um link curto `#/o/CÓDIGO`. Na tela da oportunidade, cada prestador escolhido tem o botão "Enviar no WhatsApp" (mensagem curta, sem dado do cliente).
+- **O prestador** (administrador) vê a lista em *Prestadores → Oportunidades* e abre o detalhe: serviço, local, resumo e valor. O **contato do cliente não aparece** — só depois do pagamento (etapa 55). Quem não foi escolhido (ou técnico) recebe "Oportunidade não encontrada".
+- **Cancelar:** só o dono; a oportunidade fica "Cancelada" e some o envio. Ninguém apaga.
+- **Dados do cliente:** ficam em `oportunidades/{código}/privado/contato`, lido só pelo dono (nesta etapa).
+- **Regras do Firestore:** novas coleções; precisa publicar as regras (`regras`) depois do merge.
+- **Ainda não existe:** reserva, Pix, liberação do contato e avaliações (etapas 55 e 56).

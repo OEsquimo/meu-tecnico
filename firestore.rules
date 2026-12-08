@@ -13,6 +13,8 @@ rules_version = '2';
 //   planos/{planoId}                    -> planos (preço, limite de clientes...) editáveis pelo dono
 //   pedidosPlano/{id}                   -> pedidos de plano pagos por Pix, confirmados à mão pelo dono (Pacote 50)
 //   prestadores/{empresaId}             -> perfil da empresa na rede de prestadores (Beta, Pacote 52)
+//   oportunidades/{codigo}              -> pedidos de clientes enviados a prestadores escolhidos (Beta, Pacote 54)
+//     privado/contato                   -> nome e WhatsApp do cliente (só o dono do app)
 //   usuarios/{uid}                      -> a quem cada login pertence (empresa + papel)
 //   linksCurtos/{codigo}                -> links curtos de horários, pedidos, mapa e calculadora de BTUs (pacotes 25, 30 e 40)
 //   empresas/{empresaId}                -> uma empresa/técnico autônomo (o "inquilino")
@@ -208,6 +210,53 @@ service cloud.firestore {
               && request.resource.data.atualizadoEm == request.time);
 
       allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // OPORTUNIDADES (Beta, Pacote 54): o dono cria/cancela; só os prestadores escolhidos leem.
+    // O contato do cliente fica em privado/contato e só o dono lê (o comprador, na próxima etapa).
+    // -------------------------------------------------------------------------
+
+    match /oportunidades/{codigo} {
+      allow read: if ehDonoApp()
+        || (temUsuario()
+            && dadosUsuario().papel == 'admin'
+            && dadosUsuario().ativo == true
+            && dadosUsuario().empresaId in resource.data.destinatarios);
+
+      allow create: if ehDonoApp()
+        && codigo.matches('^[2-9A-HJKMNP-Z]{8}$')
+        && request.resource.data.keys().hasOnly(['servico', 'cidade', 'bairro', 'resumo', 'valorCentavos', 'destinatarios', 'status', 'criadoEm', 'atualizadoEm'])
+        && request.resource.data.servico is string && request.resource.data.servico.matches('^.{2,60}$')
+        && request.resource.data.cidade is string && request.resource.data.cidade.matches('^.{2,60}$')
+        && request.resource.data.bairro is string && request.resource.data.bairro.matches('^.{0,60}$')
+        && request.resource.data.resumo is string && request.resource.data.resumo.matches('^[\\s\\S]{0,200}$')
+        && request.resource.data.valorCentavos is int
+        && request.resource.data.valorCentavos > 0 && request.resource.data.valorCentavos <= 100000000
+        && request.resource.data.destinatarios is list
+        && request.resource.data.destinatarios.size() >= 1 && request.resource.data.destinatarios.size() <= 30
+        && request.resource.data.status == 'aberta'
+        && request.resource.data.criadoEm == request.time
+        && request.resource.data.atualizadoEm == request.time;
+
+      // só o dono cancela (nada mais muda)
+      allow update: if ehDonoApp()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'atualizadoEm'])
+        && request.resource.data.status in ['aberta', 'cancelada']
+        && request.resource.data.atualizadoEm == request.time;
+
+      allow delete: if false;
+
+      match /privado/{doc} {
+        allow read: if ehDonoApp();
+        allow create: if ehDonoApp()
+          && doc == 'contato'
+          && request.resource.data.keys().hasOnly(['nome', 'whatsapp', 'criadoEm'])
+          && request.resource.data.nome is string && request.resource.data.nome.matches('^.{2,60}$')
+          && request.resource.data.whatsapp is string && request.resource.data.whatsapp.matches('^55[0-9]{10,11}$')
+          && request.resource.data.criadoEm == request.time;
+        allow update, delete: if false;
+      }
     }
 
     // -------------------------------------------------------------------------
