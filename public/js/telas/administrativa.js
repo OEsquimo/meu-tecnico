@@ -10,6 +10,7 @@ import { cabecalho, itemLista } from '../nucleo/componentes.js';
 import { resumoDoPlano } from '../nucleo/sessao.js';
 import { rotuloSituacao } from '../dominio/planos.js';
 import { seta } from './_auxiliar-admin.js';
+import { ehDonoDoApp } from '../nucleo/permissoes.js';
 
 export default async function montar({ raiz, sessao }) {
   const resumo = resumoDoPlano();
@@ -24,6 +25,8 @@ export default async function montar({ raiz, sessao }) {
     { titulo: 'Configurações', sub: 'Empresa, aviso de retorno e mensagem', href: '#/configuracoes' },
     { titulo: 'Meu plano', sub: textoPlano || 'Plano, limite e pagamento', href: '#/plano' },
     { titulo: 'Backup', sub: 'Salvar ou restaurar seus dados', href: '#/backup' },
+    // Pacote 53: quem é administrador E dono do aplicativo (mesma conta) chega ao painel do dono por aqui.
+    ...(ehDonoDoApp(sessao) ? [{ titulo: 'Painel do dono', sub: 'Planos, contas, pedidos e prestadores', href: '#/dono' }] : []),
     { titulo: 'Minha conta', sub: 'Login, senha e exclusão da conta', href: '#/conta' },
   ];
 
