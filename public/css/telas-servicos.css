@@ -807,3 +807,8 @@
 .folgas-faixa { background: var(--cor-neutra-fundo); border-radius: var(--raio-pequeno); padding: 12px 14px; }
 .folgas-faixa__titulo { font-weight: 800; }
 .janela--folga { max-height: 90vh; overflow-y: auto; }
+
+/* Pacote 52: passos da rede de prestadores */
+.lista-passos { margin: 0; padding-left: 22px; list-style: decimal; display: flex; flex-direction: column; gap: 6px; color: var(--cor-texto-suave, #5b6f7e); }
+.lista-passos li { display: list-item; }
+.item-lista .selo { white-space: nowrap; flex: none; }

@@ -12,6 +12,7 @@ rules_version = '2';
 //   config/regras                       -> regras globais editáveis pelo dono (dias de teste...)
 //   planos/{planoId}                    -> planos (preço, limite de clientes...) editáveis pelo dono
 //   pedidosPlano/{id}                   -> pedidos de plano pagos por Pix, confirmados à mão pelo dono (Pacote 50)
+//   prestadores/{empresaId}             -> perfil da empresa na rede de prestadores (Beta, Pacote 52)
 //   usuarios/{uid}                      -> a quem cada login pertence (empresa + papel)
 //   linksCurtos/{codigo}                -> links curtos de horários, pedidos, mapa e calculadora de BTUs (pacotes 25, 30 e 40)
 //   empresas/{empresaId}                -> uma empresa/técnico autônomo (o "inquilino")
@@ -164,6 +165,49 @@ service cloud.firestore {
     function podeGerirClientes(emp) {
       return ehAdmin(emp)
         || (ehTecnico(emp) && empresaAntes(emp).permiteTecnicoCliente == true);
+    }
+
+    // -------------------------------------------------------------------------
+    // PRESTADORES (Beta, Pacote 52) — um perfil por empresa; o id do documento É o id da empresa.
+    // -------------------------------------------------------------------------
+    // O administrador cria, edita e "sai da rede" (naRede=false; o documento nunca é apagado, para guardar o histórico).
+    // O dono do app lê todos e só pausa/liga (pausadoPeloDono). O administrador não mexe na pausa do dono.
+    function perfilPrestadorValido(d) {
+      return d.nome is string && d.nome.size() >= 2 && d.nome.size() <= 60
+        && d.servicos is list && d.servicos.size() >= 1 && d.servicos.size() <= 10
+        && d.atende is string && d.atende.size() >= 2 && d.atende.size() <= 120
+        && d.whatsapp is string && d.whatsapp.matches('^55[0-9]{10,11}$')
+        && d.sobre is string && d.sobre.size() <= 200
+        && d.ativo is bool && d.naRede is bool && d.pausadoPeloDono is bool;
+    }
+
+    match /prestadores/{pid} {
+      allow read: if ehDonoApp() || ehAdmin(pid);
+
+      allow create: if ehAdmin(pid)
+        && request.resource.data.keys().hasOnly(['empresaId', 'empresaNome', 'emailAdmin', 'nome', 'servicos', 'atende', 'whatsapp', 'sobre', 'ativo', 'naRede', 'pausadoPeloDono', 'criadoEm', 'atualizadoEm'])
+        && request.resource.data.empresaId == pid
+        && request.resource.data.empresaNome is string && request.resource.data.empresaNome.size() <= 100
+        && request.resource.data.emailAdmin is string && request.resource.data.emailAdmin.size() <= 120
+        && request.resource.data.naRede == true
+        && request.resource.data.pausadoPeloDono == false
+        && request.resource.data.criadoEm == request.time
+        && request.resource.data.atualizadoEm == request.time
+        && perfilPrestadorValido(request.resource.data);
+
+      allow update:
+        // o administrador edita o perfil, liga/pausa e entra/sai da rede
+        if (ehAdmin(pid)
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome', 'servicos', 'atende', 'whatsapp', 'sobre', 'ativo', 'naRede', 'atualizadoEm'])
+              && request.resource.data.atualizadoEm == request.time
+              && perfilPrestadorValido(request.resource.data))
+        // o dono do app só pausa ou liga
+        || (ehDonoApp()
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pausadoPeloDono', 'atualizadoEm'])
+              && request.resource.data.pausadoPeloDono is bool
+              && request.resource.data.atualizadoEm == request.time);
+
+      allow delete: if false;
     }
 
     // -------------------------------------------------------------------------

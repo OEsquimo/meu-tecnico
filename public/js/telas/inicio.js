@@ -149,6 +149,7 @@ export default async function montar(ctx) {
           ${atalho('#/historico', 'relogio', 'Concluídos', 'Serviços concluídos')}
           ${atalho('#/financeiro', 'grafico', 'Financeiro', 'Quanto você ganhou')}
           ${atalho('#/servicos?status=a-receber', 'dinheiro', 'A receber', 'Quem ainda deve', visitasAReceber)}
+          ${atalho('#/prestadores', 'estrela', 'Prestadores', 'Rede de indicações (Beta)')}
           ${atalho('#/administrativa', 'ajustes', 'Administrativa', 'Equipe, plano e mais')}
           ${ferramentasDoUsuario(sessao).length > 0 ? atalho('#/ferramentas', 'ferramenta', 'Ferramentas', 'Horários ao cliente e mais') : ''}
         </div>
