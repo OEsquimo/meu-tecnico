@@ -8,6 +8,19 @@ BASE = "http://localhost:5173/?demo=1"
 falhas = []
 
 
+def lancar(pag, tipo, descricao="", valor="", servico=None):
+    """Pacote 51: lança um item pelo botão único "+ Serviços / materiais / descontos"."""
+    pag.click("#botao-lancamento"); pag.wait_for_timeout(200)
+    pag.click(f"[data-acao=tipo-lancamento][data-tipo={tipo}]"); pag.wait_for_timeout(100)
+    if servico:
+        pag.select_option("#lanc-servico", label=servico)
+    if descricao:
+        pag.fill("#lanc-descricao", descricao)
+    if valor:
+        pag.fill("#lanc-valor", valor)
+    pag.click("[data-acao=adicionar-lancamento]"); pag.wait_for_timeout(250)
+
+
 def ok(c, m):
     print(("  ok  " if c else "  ERRO ") + m)
     if not c:
@@ -53,8 +66,7 @@ with sync_playwright() as p:
     ok("Concluído a receber: R$ 600,00" in texto(a), "padrão 'Ainda não pagou': mostra o total todo a receber")  # Pacote 49: aviso novo
 
     # extra altera o total
-    a.click("[data-acao=adicionar-extra]"); a.wait_for_timeout(200)
-    a.fill("input[name=extraDescricao]", "Peça"); a.fill("input[name=extraValor]", "20,00"); a.wait_for_timeout(200)
+    lancar(a, "outro", "Peça", "20,00")  # Pacote 51: botão único "+ Serviços / materiais / descontos"
     a.click("label.chip:has-text('Pagou tudo')"); a.wait_for_timeout(200)  # Pacote 49: o botão virou a opção "Pagou tudo"
     ok("Nada a receber" in texto(a) and "Cliente fica devendo" not in texto(a), "'Pagou tudo': mostra 'Nada a receber'")
 

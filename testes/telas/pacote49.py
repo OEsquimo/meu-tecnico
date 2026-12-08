@@ -1,5 +1,5 @@
 """
-PACOTE 49 (modo demonstração): concluir serviço — Valor pago em 3 opções (Ainda não pagou / Pagou tudo / Outro valor),
+PACOTE 49 (modo demonstração): concluir serviço — Valor pago em 3 opções (Não pagou / Pagou tudo / Outro valor),
 valor maior vira o extra "Ajuste de valor", e extras em cartão com atalhos (Material, Deslocamento, Outro).
 Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote49.py
 """
@@ -7,6 +7,19 @@ from playwright.sync_api import sync_playwright
 
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
+
+
+def lancar(pag, tipo, descricao="", valor="", servico=None):
+    """Pacote 51: lança um item pelo botão único "+ Serviços / materiais / descontos"."""
+    pag.click("#botao-lancamento"); pag.wait_for_timeout(200)
+    pag.click(f"[data-acao=tipo-lancamento][data-tipo={tipo}]"); pag.wait_for_timeout(100)
+    if servico:
+        pag.select_option("#lanc-servico", label=servico)
+    if descricao:
+        pag.fill("#lanc-descricao", descricao)
+    if valor:
+        pag.fill("#lanc-valor", valor)
+    pag.click("[data-acao=adicionar-lancamento]"); pag.wait_for_timeout(250)
 
 
 def ok(c, m):
@@ -44,22 +57,14 @@ with sync_playwright() as p:
     a, erros = entrar(nav, "demo@meutecnico.app")
     ir(a, "/concluir/s-amanha")
 
-    # --- extras: atalhos e cartão ---
-    ok(a.locator("[data-atalhos-extra] [data-acao=adicionar-extra]").count() == 3, "3 atalhos de extra (Material, Deslocamento, Outro)")
+    # --- extras: (Pacote 51) o botão único substituiu os atalhos; o resto do pacote 49 continua igual ---
+    ok(a.locator("[data-atalhos-extra]").count() == 0, "atalhos antigos saíram (Pacote 51: um botão só)")
     ok(a.locator("[data-acao=pagou-tudo]").count() == 0, "botão 'Pagou tudo' saiu (sem redundância)")
-    a.click("[data-atalhos-extra] [data-descricao=Material]"); a.wait_for_timeout(250)
-    ok(a.input_value("input[name=extraDescricao]") == "Material", "atalho Material cria a linha já com o nome")
-    ok(a.evaluate("document.activeElement.name") == "extraValor", "o cursor vai direto ao valor do extra")
-    a.fill("input[name=extraValor]", "50,00"); a.wait_for_timeout(250)
-    ok("Extras" in a.inner_text("[data-extras-subtotal]") and "50,00" in a.inner_text("[data-extras-subtotal]"), "subtotal dos extras aparece")
-    a.click("[data-atalhos-extra] button:has-text('Outro')"); a.wait_for_timeout(250)
-    ok(a.locator("input[name=extraDescricao]").count() == 2 and a.locator("input[name=extraDescricao]").nth(1).input_value() == "", "atalho Outro cria linha com descrição em branco")
-    a.locator("[data-acao=remover-extra]").nth(1).click(); a.wait_for_timeout(250)
-    ok(a.locator("input[name=extraDescricao]").count() == 1, "× remove a linha")
+    lancar(a, "material", "capacitor", "50,00")
     total_txt = a.inner_text("#total-valores").replace("\xa0", " ")
 
     # --- valor pago em 3 opções ---
-    ok(a.locator("input[name=formaPagamento]").count() == 3 and a.locator("input[name=formaPagamento]:checked").get_attribute("value") == "nao", "3 opções, padrão 'Ainda não pagou'")
+    ok(a.locator("input[name=formaPagamento]").count() == 3 and a.locator("input[name=formaPagamento]:checked").get_attribute("value") == "nao", "3 opções, padrão 'Não pagou'")
     ok(not a.locator("[data-bloco=valor-pago]").is_visible(), "campo do valor só aparece em 'Outro valor'")
     ok("Concluído a receber" in texto(a), "padrão: aviso 'Concluído a receber'")
     chip(a, "Pagou tudo")

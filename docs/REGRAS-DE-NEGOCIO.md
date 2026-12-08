@@ -423,3 +423,12 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Aviso de vencimento** (já existia, 7 dias antes): o texto agora diz "vence hoje / amanhã / em N dias"; Meu plano mostra o mesmo aviso.
 - **Redundância eliminada:** o cartão "Como pagar" de Meu plano e o botão "Contato de vendas indisponível" saíram (o pedido concentra tudo); "Trocar plano" + "Renovar +30 dias" em Contas ficam só para ajustes manuais e cortesias.
 - **Chave Pix** é um campo novo em Regras gerais; "Instruções de pagamento" continua (texto livre). Muda as regras do Firestore (coleção `pedidosPlano`, campo `chavePix` em `config/regras`).
+
+## Pacote 51 — Concluir serviço: um botão só para serviços, materiais e descontos
+
+- **Tela limpa.** Em Concluir serviço (e em Corrigir valor) o bloco de valores mostra só o valor do serviço, os lançamentos já feitos (linhas pequenas com ×), o botão **"+ Serviços / materiais / descontos"** e o total. Saíram: a legenda "Toque para adicionar:", os atalhos Material/Deslocamento/Outro, os cartões de extra com dois campos, o campo "Desconto" separado e o subtotal "Extras". É opcional: o cartão só abre ao tocar.
+- **Cartão do lançamento** (campos vazios): tipo **Serviço | Material | Desconto | Outro**. Serviço = lista dos serviços cadastrados; ao escolher, o valor do cadastro entra (dá para mudar). Material = descrição opcional (sem texto vira "Material"; com texto, "Material: capacitor"). Outro = descrição obrigatória (ex.: Deslocamento). Desconto = só o valor; vários descontos somam numa linha só. Valor maior que zero. Cartão aberto com valor digitado e não adicionado bloqueia o envio com aviso.
+- **A lista de serviços não traz os que já estão no agendamento** (qualquer serviço do mesmo agendamento que não foi cancelado, concluído ou ainda aberto): o valor deles já está no total e um serviço feito não se repete. Também não repete um serviço já lançado no mesmo cartão. Em Corrigir valor não há lista de serviços (sem o contexto do agendamento): ficam Material, Desconto e Outro.
+- **Dados gravados não mudam:** serviços, materiais e outros continuam sendo "extras" (descrição + valor, até 20) e os descontos somam no desconto único. As regras do Firestore não mudam.
+- **Valor pago:** os três botões cabem numa linha ("Não pagou" | "Pagou tudo" | "Outro valor").
+- **Aguardando reagendamento:** o botão "Editar" passou a **"Reagendar"** (a tela já se chamava Reagendar agendamento).

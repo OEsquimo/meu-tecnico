@@ -73,8 +73,9 @@ with sync_playwright() as p:
     ir("/")
     ok("reagend" in texto().lower(), "início avisa (lembrete de reagendamento)")
     ir("/reagendamentos")
-    ok(pag.locator("a:has-text('Reagendar'), button:has-text('Reagendar')").count() == 0, "não há botão Reagendar")
-    pag.locator("a:has-text('Editar')").first.click(); pag.wait_for_timeout(1200)
+    # Pacote 51 (mudança pedida pelo usuário): o botão "Editar" desta lista passou a se chamar "Reagendar".
+    ok(pag.locator("#conteudo a:has-text('Reagendar')").count() >= 1 and pag.locator("#conteudo a:has-text('Editar')").count() == 0, "Aguardando reagendamento tem 'Reagendar' (e não mais 'Editar')")
+    pag.locator("#conteudo a:has-text('Reagendar')").first.click(); pag.wait_for_timeout(1200)
     ok("/editar" in pag.url, "Reagendar abre a edição")
     ok("está cancelado" in texto() and "volta para" not in texto(), "edição avisa que o agendamento está cancelado")
     escolher_quando(pag, "2031-06-10", "10:00")

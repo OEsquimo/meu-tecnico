@@ -12,6 +12,19 @@ def ok(c, m):
     print(("  ok  " if c else "  ERRO ") + m)
     if not c: falhas.append(m)
 
+def lancar(pag, tipo, descricao="", valor="", servico=None):
+    """Pacote 51: lança um item pelo botão único "+ Serviços / materiais / descontos"."""
+    pag.click("#botao-lancamento"); pag.wait_for_timeout(200)
+    pag.click(f"[data-acao=tipo-lancamento][data-tipo={tipo}]"); pag.wait_for_timeout(100)
+    if servico:
+        pag.select_option("#lanc-servico", label=servico)
+    if descricao:
+        pag.fill("#lanc-descricao", descricao)
+    if valor:
+        pag.fill("#lanc-valor", valor)
+    pag.click("[data-acao=adicionar-lancamento]"); pag.wait_for_timeout(250)
+
+
 def entrar(p, email):
     nav = p.chromium.launch(); pag = nav.new_page(viewport={"width": 390, "height": 844}); pag.add_init_script(path='testes/telas/sem-aviso.js')
     erros = []
@@ -194,14 +207,15 @@ with sync_playwright() as p:
     ok(pag.locator("textarea[name=descricao]").count() == 1 and pag.evaluate("(() => { const f = document.querySelector('#form-concluir'); const d = f.querySelector('[name=descricao]'); const v = f.querySelector('[name=valor]'); return !!(d.compareDocumentPosition(v) & Node.DOCUMENT_POSITION_PRECEDING); })()"), "'O que foi feito?' fica abaixo do valor")
     ok(pag.input_value("input[name=valor]") != "", "valor padrão do tipo já vem preenchido")
     base = pag.input_value("input[name=valor]")
-    pag.click("[data-acao=adicionar-extra]"); pag.wait_for_timeout(200)
-    pag.fill("input[name=extraDescricao]", "Peça"); pag.fill("input[name=extraValor]", "50,00")
-    pag.fill("input[name=desconto]", "20,00"); pag.wait_for_timeout(200)
+    # Pacote 51: um botão só abre o cartão (Serviço | Material | Desconto | Outro)
+    lancar(pag, "outro", "Peça", "50,00")
+    lancar(pag, "desconto", "", "20,00")
     total = pag.inner_text("#total-valores")
     ok("R$" in total, f"total aparece na hora ({total})")
-    pag.fill("input[name=extraValor]", "abc"); pag.click("#form-concluir [type=submit]"); pag.wait_for_timeout(500)
-    ok("#/concluir/" in pag.url and "extras" in pag.inner_text("#conteudo").lower(), "extra inválido bloqueia e avisa")
-    pag.fill("input[name=extraValor]", "50,00")
+    pag.click("#botao-lancamento"); pag.click("[data-acao=tipo-lancamento][data-tipo=outro]")
+    pag.fill("#lanc-descricao", "Fio"); pag.fill("#lanc-valor", "abc"); pag.click("[data-acao=adicionar-lancamento]"); pag.wait_for_timeout(300)
+    ok(pag.locator("[data-lanc-erro]").is_visible() and pag.locator(".lancamento").count() == 2, "valor inválido no cartão não entra e avisa")
+    pag.click("[data-acao=fechar-lancamento]"); pag.wait_for_timeout(200)
     if pag.locator("select[name=aparelhoId]").count() and pag.locator("select[name=aparelhoId]").input_value() == "":
         pag.locator("select[name=aparelhoId]").select_option(index=1)
     pag.click("#form-concluir [type=submit]"); pag.wait_for_timeout(1200)
@@ -212,8 +226,9 @@ with sync_playwright() as p:
     txt = pag.inner_text("#conteudo")
     ok("Extra: Peça" in txt and "Desconto" in txt and "Valor" in txt, "detalhe mostra extra, desconto e valor")
     pag.click("[data-acao=editar-menu]"); pag.wait_for_selector("dialog[open]"); pag.click("dialog[open] [data-escolha=valor]"); pag.wait_for_timeout(800)  # Pacote 39: valor fica no menu Editar
-    ok(pag.input_value("input[name=desconto]") == "20,00" and pag.locator("input[name=extraDescricao]").count() == 1, "corrigir valor abre com os dados gravados")
-    pag.fill("input[name=desconto]", "30,00"); pag.click("#form-valor [type=submit]"); pag.wait_for_timeout(900)
+    ok(pag.locator(".lancamento--desconto").get_attribute("data-valor") == "20,00" and pag.locator(".lancamento:not(.lancamento--desconto)").count() == 1, "corrigir valor abre com os dados gravados")
+    pag.locator(".lancamento--desconto [data-acao=remover-extra]").click(); pag.wait_for_timeout(200)
+    lancar(pag, "desconto", "", "30,00"); pag.click("#form-valor [type=submit]"); pag.wait_for_timeout(900)
     pag.locator("summary").first.click(); pag.wait_for_timeout(300)
     ok("30,00" in pag.inner_text("#conteudo"), "administrador corrige o desconto de serviço concluído")
 

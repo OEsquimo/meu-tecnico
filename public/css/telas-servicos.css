@@ -402,12 +402,21 @@
 
 /* Editor de valores (concluir serviço / corrigir valor) */
 .editor-valores { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--cor-borda, #d0d5dd); border-radius: 12px; background: var(--cor-superficie, #fff); }
-/* Pacote 49: cada extra é um cartão de duas linhas (descrição em cima; valor com R$ embaixo; × para remover) */
-.extra-linha { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--cor-borda-campo, #cbdae3); border-radius: 12px; background: var(--cor-cartao, #fff); }
-.extra-linha__descricao { margin-right: 34px; }
-.extra-linha__valor { display: flex; align-items: center; gap: 8px; color: var(--cor-texto-suave, #5b6f7e); font-weight: 700; }
-.extra-linha__valor .campo__entrada { flex: 1; }
-.extra-linha__x { position: absolute; top: 4px; right: 6px; width: 40px; height: 40px; border: 0; background: transparent; color: var(--cor-texto-suave, #5b6f7e); font-size: 26px; line-height: 1; cursor: pointer; }
+/* Pacote 51: tela limpa. Um botão só abre o cartão; cada lançamento é uma linha pequena (nome, valor, ×). */
+.lancamentos { display: flex; flex-direction: column; gap: 10px; }
+.lancamentos__lista { display: flex; flex-direction: column; }
+.lancamentos__lista:empty { display: none; }
+[data-campo="desconto"]:empty { display: none; }
+.lancamento { display: flex; align-items: center; gap: 8px; padding: 6px 0 6px 2px; border-top: 1px solid var(--cor-borda, #e1ebf1); font-size: .95rem; }
+.lancamento:first-child { border-top: 0; }
+.lancamento__nome { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.lancamento__valor { color: var(--cor-texto-suave, #5b6f7e); white-space: nowrap; }
+.lancamento--desconto .lancamento__valor { color: var(--cor-sucesso, #1f7a4d); }
+.lancamento__x { width: 40px; height: 40px; border: 0; background: transparent; color: var(--cor-texto-suave, #5b6f7e); font-size: 24px; line-height: 1; cursor: pointer; }
+.lancamento-cartao { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.lancamento-cartao [hidden] { display: none; }
+[data-tipos-lancamento] { flex-wrap: nowrap; gap: 6px; }
+[data-tipos-lancamento] .botao { flex: 1 1 0; min-width: 0; padding-inline: 4px; }
 .editor-valores__linha { display: flex; justify-content: space-between; align-items: center; font-size: .95rem; }
 .aviso-pagamento { margin: 0; }
 .editor-valores__total { display: flex; justify-content: space-between; align-items: center; font-size: 1.15rem; padding-top: 8px; border-top: 1px dashed var(--cor-borda, #d0d5dd); }
