@@ -7,12 +7,15 @@
 // =============================================================================
 
 import { html, mostrar, aoClicar, confirmar, comCarregando, toast, mostrarErro } from '../nucleo/ui.js';
-import { cabecalho, botao, aviso, selo, listaDeDados, esqueletos } from '../nucleo/componentes.js';
+import { cabecalho, botao, aviso, selo, listaDeDados, esqueletos, itemLista } from '../nucleo/componentes.js';
 import { empresaId } from '../nucleo/sessao.js';
 import { lerPerfil, sairDaRede } from '../servicos/prestadores.js';
 import { situacaoDoPerfil, ROTULOS_DA_SITUACAO, TONS_DA_SITUACAO } from '../dominio/prestadores.js';
 import { formatarTelefone } from '../dominio/telefone.js';
-import { mostrarFalha } from './_auxiliar-admin.js';
+import { mostrarFalha, seta } from './_auxiliar-admin.js';
+import { listarDaEmpresa } from '../servicos/oportunidades.js';
+import { ROTULOS_STATUS, TONS_STATUS, localDaOportunidade } from '../dominio/oportunidades.js';
+import { formatarReais } from '../dominio/dinheiro.js';
 
 export default async function montar(ctx) {
   const { raiz } = ctx;
@@ -46,6 +49,10 @@ export default async function montar(ctx) {
     return;
   }
 
+  let oportunidades = [];
+  try { oportunidades = await listarDaEmpresa(empresaId()); } catch { oportunidades = []; }
+  if (!ctx.ativo()) return;
+
   mostrar(raiz, html`
     ${cabecalho({ titulo: 'Prestadores (Beta)', voltarPara: '#/' })}
     <div class="pilha">
@@ -62,10 +69,19 @@ export default async function montar(ctx) {
         ${botao({ texto: 'Editar perfil', variante: 'secundario', href: '#/prestadores/perfil', bloco: true })}
         ${botao({ texto: 'Sair da rede', variante: 'perigo', acao: 'sair', bloco: true })}
       </section>
+      <section class="pilha pilha--pequena">
+        <h3>Oportunidades</h3>
+        ${oportunidades.length === 0 ? html`<p class="texto-suave">Nenhuma oportunidade enviada para você ainda.</p>` : oportunidades.map((o) => itemLista({
+          acao: 'abrir-op', dados: { id: o.id }, avatarNome: o.servico, titulo: o.servico,
+          sub: `${localDaOportunidade(o)} · ${formatarReais(o.valorCentavos)}`,
+          direita: html`${selo(ROTULOS_STATUS[o.status] || o.status, TONS_STATUS[o.status] || '')}${seta}`,
+        }))}
+      </section>
       <p class="texto-pequeno texto-suave">Ao sair da rede você deixa de receber indicações. O perfil e o histórico ficam guardados.</p>
     </div>`);
 
   aoClicar(raiz, {
+    'abrir-op': (el) => { location.hash = `#/o/${el.dataset.id}`; },
     sair: async (el) => {
       const sim = await confirmar({
         titulo: 'Sair da rede de prestadores?', mensagem: 'Você deixa de receber indicações. Compras e avaliações já feitas ficam guardadas, e você pode voltar quando quiser.',

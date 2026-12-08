@@ -90,6 +90,7 @@ export const ROTAS = [
 
   // ---- Prestadores (Beta, Pacote 52): só o administrador; liberado para todos os planos ----
   { padrao: '/prestadores', carregar: () => import('../telas/prestadores.js'), acesso: 'admin', menu: null, titulo: 'Prestadores' },
+  { padrao: '/o/:id', carregar: () => import('../telas/oportunidade.js'), acesso: 'admin', menu: null, titulo: 'Oportunidade' },
   { padrao: '/prestadores/perfil', carregar: () => import('../telas/prestador-perfil.js'), acesso: 'admin', menu: null, titulo: 'Meu perfil de prestador' },
 
   // ---- Painel do dono do aplicativo ----
@@ -99,6 +100,9 @@ export const ROTAS = [
   { padrao: '/dono/pedidos', carregar: () => import('../telas/dono-pedidos.js'), acesso: 'dono', menu: 'pedidos', menuTipo: 'dono', titulo: 'Pedidos de plano' },
   { padrao: '/dono/pedidos/:id', carregar: () => import('../telas/dono-pedido.js'), acesso: 'dono', menu: 'pedidos', menuTipo: 'dono', titulo: 'Pedido de plano' },
   { padrao: '/dono/prestadores', carregar: () => import('../telas/dono-prestadores.js'), acesso: 'dono', menu: 'prestadores', menuTipo: 'dono', titulo: 'Prestadores' },
+  { padrao: '/dono/oportunidades', carregar: () => import('../telas/dono-oportunidades.js'), acesso: 'dono', menu: 'prestadores', menuTipo: 'dono', titulo: 'Oportunidades' },
+  { padrao: '/dono/oportunidades/nova', carregar: () => import('../telas/dono-oportunidade-nova.js'), acesso: 'dono', menu: 'prestadores', menuTipo: 'dono', titulo: 'Nova oportunidade' },
+  { padrao: '/dono/oportunidades/:id', carregar: () => import('../telas/dono-oportunidade.js'), acesso: 'dono', menu: 'prestadores', menuTipo: 'dono', titulo: 'Oportunidade' },
   { padrao: '/dono/prestadores/:id', carregar: () => import('../telas/dono-prestador.js'), acesso: 'dono', menu: 'prestadores', menuTipo: 'dono', titulo: 'Prestador' },
 ];
 
