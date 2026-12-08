@@ -442,3 +442,8 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Dono:** lista (Todos | Ligados | Pausados, busca por nome ou cidade), detalhe com WhatsApp do prestador e **Pausar / Ligar de novo**. O dono não edita o perfil do prestador.
 - **Fora desta etapa (próximas):** oportunidades e link curto, reserva de 10 minutos, Pix com confirmação do dono, liberação do contato, avaliações e nota. Nenhum contador dessas etapas aparece ainda.
 - **Regras do Firestore:** nova coleção `prestadores/{empresaId}` (WhatsApp validado por formato `55` + 10 ou 11 dígitos; ninguém apaga). Precisa publicar as regras (`regras`) depois do merge.
+
+## Pacote 53 — Conta que é administrador e dono do aplicativo
+
+- Se a MESMA conta é administradora de uma empresa e dona do aplicativo (documento `donosApp/{uid}`), o app abre como administrador. Antes, o painel do dono só abria digitando o endereço.
+- **Administrativa** ganha a linha **"Painel do dono"** (só para quem é dono do app). No painel do dono, o menu ganha **"Meu app"** (só para quem também tem empresa) para voltar ao Início. Quem é só dono não vê "Meu app"; administrador comum não vê "Painel do dono". Nenhuma regra do Firestore muda.

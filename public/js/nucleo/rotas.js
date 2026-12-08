@@ -190,6 +190,8 @@ export function itensDoMenu(s, tipo = 'principal') {
       { id: 'contas', rotulo: 'Contas', href: '#/dono/contas' },
       { id: 'pedidos', rotulo: 'Pedidos', href: '#/dono/pedidos' },
       { id: 'prestadores', rotulo: 'Prestadores', href: '#/dono/prestadores' },
+      // Pacote 53: conta que também tem empresa (administrador e dono) volta ao app dela por aqui.
+      ...(s?.papel ? [{ id: 'meu-app', rotulo: 'Meu app', href: '#/' }] : []),
     ];
   }
   if (ehAdmin(s)) {
