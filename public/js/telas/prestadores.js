@@ -1,0 +1,84 @@
+// =============================================================================
+// TELA: Prestadores (Beta) — só administrador (#/prestadores) — Pacote 52
+// =============================================================================
+// Sem perfil (ou que saiu da rede): explica como a rede funciona e leva ao cadastro.
+// Com perfil: mostra o perfil e deixa Editar ou Sair da rede (o perfil fica guardado).
+// Liberado para todos os planos. O técnico comum não vê.
+// =============================================================================
+
+import { html, mostrar, aoClicar, confirmar, comCarregando, toast, mostrarErro } from '../nucleo/ui.js';
+import { cabecalho, botao, aviso, selo, listaDeDados, esqueletos } from '../nucleo/componentes.js';
+import { empresaId } from '../nucleo/sessao.js';
+import { lerPerfil, sairDaRede } from '../servicos/prestadores.js';
+import { situacaoDoPerfil, ROTULOS_DA_SITUACAO, TONS_DA_SITUACAO } from '../dominio/prestadores.js';
+import { formatarTelefone } from '../dominio/telefone.js';
+import { mostrarFalha } from './_auxiliar-admin.js';
+
+export default async function montar(ctx) {
+  const { raiz } = ctx;
+  mostrar(raiz, html`${cabecalho({ titulo: 'Prestadores', voltarPara: '#/' })}${esqueletos(2)}`);
+  let perfil;
+  try {
+    perfil = await lerPerfil(empresaId());
+  } catch (erro) {
+    if (ctx.ativo()) mostrarFalha(raiz, erro, ctx.recarregar);
+    return;
+  }
+  if (!ctx.ativo()) return;
+  const situacao = situacaoDoPerfil(perfil);
+
+  if (situacao === 'sem' || situacao === 'saiu') {
+    mostrar(raiz, html`
+      ${cabecalho({ titulo: 'Prestadores (Beta)', voltarPara: '#/' })}
+      <div class="pilha">
+        <section class="cartao pilha pilha--pequena">
+          <h2>${situacao === 'saiu' ? 'Você saiu da rede' : 'Entre na rede de prestadores'}</h2>
+          ${situacao === 'saiu' ? html`<p class="texto-suave">Seus dados ficam guardados. Quando quiser, volte para a rede.</p>` : html`
+            <ol class="lista-passos">
+              <li>O dono do aplicativo recebe pedidos de clientes.</li>
+              <li>Você vê a oportunidade, sem o contato do cliente.</li>
+              <li>Quem paga a indicação primeiro recebe o contato.</li>
+              <li>Você negocia o serviço direto com o cliente.</li>
+            </ol>`}
+          ${botao({ texto: situacao === 'saiu' ? 'Voltar para a rede' : 'Criar meu perfil', href: '#/prestadores/perfil', bloco: true })}
+        </section>
+      </div>`);
+    return;
+  }
+
+  mostrar(raiz, html`
+    ${cabecalho({ titulo: 'Prestadores (Beta)', voltarPara: '#/' })}
+    <div class="pilha">
+      ${situacao === 'pausado-dono' && aviso({ tom: 'vermelho', titulo: 'Seu perfil foi pausado pelo dono do aplicativo', texto: 'Você não recebe indicações por enquanto. Fale com ele para voltar.' })}
+      ${situacao === 'pausado' && aviso({ tom: 'amarelo', titulo: 'Você pausou as indicações', texto: 'Em "Editar perfil" você liga de novo.' })}
+      <section class="cartao pilha pilha--pequena">
+        <div class="linha linha--entre"><h2>${perfil.nome}</h2>${selo(ROTULOS_DA_SITUACAO[situacao], TONS_DA_SITUACAO[situacao])}</div>
+        ${listaDeDados([
+          ['Serviços', perfil.servicos.join(', ')],
+          ['Atende', perfil.atende],
+          ['WhatsApp', formatarTelefone(perfil.whatsapp)],
+          ...(perfil.sobre ? [['Sobre', perfil.sobre]] : []),
+        ])}
+        ${botao({ texto: 'Editar perfil', variante: 'secundario', href: '#/prestadores/perfil', bloco: true })}
+        ${botao({ texto: 'Sair da rede', variante: 'perigo', acao: 'sair', bloco: true })}
+      </section>
+      <p class="texto-pequeno texto-suave">Ao sair da rede você deixa de receber indicações. O perfil e o histórico ficam guardados.</p>
+    </div>`);
+
+  aoClicar(raiz, {
+    sair: async (el) => {
+      const sim = await confirmar({
+        titulo: 'Sair da rede de prestadores?', mensagem: 'Você deixa de receber indicações. Compras e avaliações já feitas ficam guardadas, e você pode voltar quando quiser.',
+        confirmar: 'Sim, sair', cancelar: 'Voltar', perigo: true,
+      });
+      if (!sim) return;
+      await comCarregando(el, async () => {
+        try {
+          await sairDaRede(empresaId());
+          toast('Você saiu da rede.', 'sucesso');
+          ctx.recarregar();
+        } catch (erro) { mostrarErro(erro); }
+      });
+    },
+  });
+}

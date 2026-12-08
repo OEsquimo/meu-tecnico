@@ -840,3 +840,86 @@ test('pacote 50: o dono guarda a chave Pix nas regras gerais (até 100 letras)',
   await assertFails(setDoc(doc(como(DONO), 'config/regras'), regras({ chavePix: 'x'.repeat(101) })));
   await assertFails(setDoc(doc(como(ADMIN), 'config/regras'), regras({ chavePix: 'abc' })));
 });
+
+// ---------------------------------------------------------------------------
+// Pacote 52 — Prestadores (Beta): prestadores/{empresaId}
+// ---------------------------------------------------------------------------
+const perfilDoc = (extra = {}) => ({
+  empresaId: E, empresaNome: 'Frio Certo', emailAdmin: 'admin@x.com', nome: 'Frio Certo', servicos: ['Limpeza'], atende: 'Campinas',
+  whatsapp: '5519999990000', sobre: '', ativo: true, naRede: true, pausadoPeloDono: false, criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ...extra,
+});
+async function semearPerfil(extra = {}) {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), `prestadores/${E}`), perfilDoc({ criadoEm: dia(-1), atualizadoEm: dia(-1), ...extra }));
+  });
+}
+
+test('pacote 52: só o administrador cria o perfil da PRÓPRIA empresa (id do documento = id da empresa)', async () => {
+  await assertSucceeds(setDoc(doc(como(ADMIN), `prestadores/${E}`), perfilDoc()));
+});
+test('pacote 52: técnico, administrador de outra empresa, dono e anônimo não criam', async () => {
+  await assertFails(setDoc(doc(como(TEC), `prestadores/${E}`), perfilDoc()));
+  await assertFails(setDoc(doc(como(OUTRO), `prestadores/${E}`), perfilDoc()));
+  await assertFails(setDoc(doc(como(DONO), `prestadores/${E}`), perfilDoc()));
+  await assertFails(setDoc(doc(anonimo(), `prestadores/${E}`), perfilDoc()));
+  await assertFails(setDoc(doc(como(ADMIN), 'prestadores/outra-empresa'), perfilDoc({ empresaId: 'outra-empresa' }))); // id que não é o da empresa dele
+  await assertFails(setDoc(doc(como(ADMIN), `prestadores/${E}`), perfilDoc({ empresaId: 'outra-empresa' })));
+});
+test('pacote 52: formato do perfil (nome, serviços, WhatsApp, tamanhos, campos extras, nasce na rede e sem pausa do dono)', async () => {
+  const falha = (extra, i) => assertFails(setDoc(doc(como(ADMIN), `prestadores/${E}`), perfilDoc(extra)));
+  await falha({ nome: 'A' });
+  await falha({ nome: 'x'.repeat(61) });
+  await falha({ servicos: [] });
+  await falha({ servicos: Array.from({ length: 11 }, (_, i) => `S${i}`) });
+  await falha({ servicos: 'Limpeza' });
+  await falha({ atende: '' });
+  await falha({ whatsapp: '14/04/2031' }); // formato, não só tamanho
+  await falha({ whatsapp: '5519999' });
+  await falha({ whatsapp: '(19) 99999-0000' });
+  await falha({ sobre: 'x'.repeat(201) });
+  await falha({ ativo: 'sim' });
+  await falha({ naRede: false });
+  await falha({ pausadoPeloDono: true });
+  await falha({ extra: 'x' });
+  await falha({ criadoEm: dia(-5) });
+  await falha({ empresaNome: 'x'.repeat(101) });
+});
+test('pacote 52: leitura — administrador da empresa e dono; técnico, outra empresa e anônimo não', async () => {
+  await semearPerfil();
+  await assertSucceeds(getDoc(doc(como(ADMIN), `prestadores/${E}`)));
+  await assertSucceeds(getDoc(doc(como(DONO), `prestadores/${E}`)));
+  await assertSucceeds(getDocs(collection(como(DONO), 'prestadores')));
+  await assertFails(getDoc(doc(como(OUTRO), `prestadores/${E}`)));
+  await assertFails(getDoc(doc(como(TEC), `prestadores/${E}`)));
+  await assertFails(getDoc(doc(anonimo(), `prestadores/${E}`)));
+  await assertFails(getDocs(collection(como(ADMIN), 'prestadores'))); // administrador não lista a rede
+});
+test('pacote 52: o administrador edita o perfil, pausa, sai e volta da rede; não mexe na pausa do dono nem na identidade', async () => {
+  await semearPerfil();
+  const ref = () => doc(como(ADMIN), `prestadores/${E}`);
+  await assertSucceeds(updateDoc(ref(), { nome: 'Novo nome', sobre: 'Oi', ativo: false, atualizadoEm: serverTimestamp() }));
+  await assertSucceeds(updateDoc(ref(), { naRede: false, atualizadoEm: serverTimestamp() }));
+  await assertSucceeds(updateDoc(ref(), { naRede: true, atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(ref(), { pausadoPeloDono: true, atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(ref(), { empresaId: 'outra', atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(ref(), { emailAdmin: 'x@y.com', atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(ref(), { whatsapp: 'abc', atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(ref(), { servicos: [], atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(ref(), { nome: 'Sem data' })); // atualizadoEm precisa ser a hora do servidor
+  await assertFails(updateDoc(doc(como(OUTRO), `prestadores/${E}`), { nome: 'Invasor', atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(doc(como(TEC), `prestadores/${E}`), { nome: 'Invasor', atualizadoEm: serverTimestamp() }));
+});
+test('pacote 52: o dono só pausa/liga (não edita o perfil) e o administrador não desfaz a pausa', async () => {
+  await semearPerfil();
+  await assertSucceeds(updateDoc(doc(como(DONO), `prestadores/${E}`), { pausadoPeloDono: true, atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(doc(como(DONO), `prestadores/${E}`), { nome: 'Mudou', atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(doc(como(DONO), `prestadores/${E}`), { pausadoPeloDono: 'sim', atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(doc(como(ADMIN), `prestadores/${E}`), { pausadoPeloDono: false, atualizadoEm: serverTimestamp() }));
+  await assertSucceeds(updateDoc(doc(como(ADMIN), `prestadores/${E}`), { sobre: 'Editar não desfaz a pausa', atualizadoEm: serverTimestamp() }));
+  await assertSucceeds(updateDoc(doc(como(DONO), `prestadores/${E}`), { pausadoPeloDono: false, atualizadoEm: serverTimestamp() }));
+});
+test('pacote 52: ninguém apaga perfis (sair da rede só marca naRede=false)', async () => {
+  await semearPerfil();
+  await assertFails(deleteDoc(doc(como(ADMIN), `prestadores/${E}`)));
+  await assertFails(deleteDoc(doc(como(DONO), `prestadores/${E}`)));
+});

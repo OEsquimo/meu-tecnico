@@ -432,3 +432,13 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Dados gravados não mudam:** serviços, materiais e outros continuam sendo "extras" (descrição + valor, até 20) e os descontos somam no desconto único. As regras do Firestore não mudam.
 - **Valor pago:** os três botões cabem numa linha ("Não pagou" | "Pagou tudo" | "Outro valor").
 - **Aguardando reagendamento:** o botão "Editar" passou a **"Reagendar"** (a tela já se chamava Reagendar agendamento).
+
+## Pacote 52 — Prestadores (Beta), etapa 1: perfil e lista do dono
+
+- **Quem usa:** o administrador de qualquer empresa, em **todos os planos** (inclusive o Grátis). Técnico comum não vê (nem o atalho do Início, nem a tela por endereço). O dono do aplicativo tem o item **Prestadores** no menu dele.
+- **Um perfil por empresa** (o administrador é o prestador). Dados: nome na rede, serviços (escolhidos entre os **tipos de serviço da própria empresa**, até 10, sem outro cadastro), cidade e bairros atendidos, WhatsApp (obrigatório, com DDD), "Sobre você" (opcional, até 200 letras) e **Ligado/Pausado**. Sem fotos.
+- **Situações:** Ligado (recebe indicações), Pausado (o administrador pausou), Pausado pelo dono (só o dono desfaz; o administrador pode editar o perfil, mas a pausa do dono continua) e Saiu da rede.
+- **Sair da rede** pede confirmação e **não apaga nada**: o perfil fica guardado (compras e avaliações das próximas etapas) e some da lista do dono. "Voltar para a rede" reabre o formulário com os dados guardados.
+- **Dono:** lista (Todos | Ligados | Pausados, busca por nome ou cidade), detalhe com WhatsApp do prestador e **Pausar / Ligar de novo**. O dono não edita o perfil do prestador.
+- **Fora desta etapa (próximas):** oportunidades e link curto, reserva de 10 minutos, Pix com confirmação do dono, liberação do contato, avaliações e nota. Nenhum contador dessas etapas aparece ainda.
+- **Regras do Firestore:** nova coleção `prestadores/{empresaId}` (WhatsApp validado por formato `55` + 10 ou 11 dígitos; ninguém apaga). Precisa publicar as regras (`regras`) depois do merge.
