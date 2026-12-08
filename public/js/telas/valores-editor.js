@@ -2,30 +2,49 @@
 // EDITOR DE VALORES (não é uma tela: não tem rota)
 // =============================================================================
 // Bloco usado ao concluir o serviço e ao corrigir o valor depois:
-//   Valor do serviço  +  Extras (descrição + valor, quantos precisar)  -  Desconto  =  Total
-// O total aparece na hora, enquanto digita. Tudo em centavos por baixo (dominio/valores.js).
+//   Valor do serviço  +  Serviços/materiais (um botão só)  -  Desconto  =  Total
+// Pacote 51: tela limpa. Só aparece o botão "+ Serviços / materiais / descontos"; ao tocar, abre um cartão
+// (tipo: Serviço | Material | Desconto | Outro, descrição, valor). Cada lançamento vira uma linha pequena com ×.
+// "Serviço" lista os serviços cadastrados, SEM os que já estão no agendamento (o valor deles já está no total).
+// O total aparece na hora. Tudo em centavos por baixo (dominio/valores.js). Os dados gravados não mudam:
+// serviços/materiais/outros continuam sendo "extras" (descrição + valor) e os descontos somam em um desconto só.
 //
 // Uso:  html`${editorDeValores({ base, extras, desconto })}`   (dentro do <form>)
-//       const editor = ligarEditorDeValores(form);            // depois de mostrar a tela
-//       aoClicar(raiz, { ...editor.acoes })                    // botões + Adicionar / Remover
+//       const editor = ligarEditorDeValores(form, { catalogo }); // depois de mostrar a tela
+//       aoClicar(raiz, { ...editor.acoes })                    // abrir/adicionar/cancelar/remover
 //       const lido = editor.ler();                             // { base, extras, desconto } (textos)
+//   catalogo (opcional): () => [{ id, nome, centavos|null }] serviços que ainda podem ser lançados.
 // =============================================================================
 
 import { html, bruto, mostrar } from '../nucleo/ui.js';
 import { botao } from '../nucleo/componentes.js';
 import { reaisParaCentavos, formatarReais, centavosParaCampo } from '../dominio/dinheiro.js';
-import { calcularTotal, MAXIMO_EXTRAS } from '../dominio/valores.js';
+import { calcularTotal, MAXIMO_EXTRAS, MAXIMO_CENTAVOS } from '../dominio/valores.js';
 
-/** Pacote 49: atalhos de um toque para os extras mais comuns ("Outro" deixa a descrição em branco). */
-const ATALHOS_DE_EXTRA = ['Material', 'Deslocamento'];
+const TIPOS_DE_LANCAMENTO = [
+  { id: 'servico', rotulo: 'Serviço' },
+  { id: 'material', rotulo: 'Material' },
+  { id: 'desconto', rotulo: 'Desconto' },
+  { id: 'outro', rotulo: 'Outro' },
+];
+const SEM_FORMULARIO = 'sem-formulario'; // controles do cartão ficam fora do <form>: não entram em lerCampos nem no Enter-para-o-próximo
 
-function linhaDeExtra({ descricao = '', valor = '' }, i) {
+function linhaDeLancamento({ tipo = 'extra', descricao = '', valor = '', tipoId = '' }, i) {
+  const desconto = tipo === 'desconto';
+  const cent = reaisParaCentavos(String(valor)) ?? 0;
   return html`
-    <div class="extra-linha" data-extra="${i}">
-      <button type="button" class="extra-linha__x" data-acao="remover-extra" data-indice="${i}" aria-label="Remover extra">×</button>
-      <input class="campo__entrada extra-linha__descricao" name="extraDescricao" type="text" maxlength="60" value="${descricao}" placeholder="Ex.: Material, deslocamento" aria-label="Descrição do extra" />
-      <div class="extra-linha__valor"><span aria-hidden="true">R$</span><input class="campo__entrada" name="extraValor" type="text" inputmode="decimal" maxlength="12" value="${valor}" placeholder="0,00" aria-label="Valor do extra (R$)" /></div>
+    <div class="lancamento ${desconto ? 'lancamento--desconto' : ''}" data-lancamento data-indice="${i}" data-tipo="${tipo}" data-descricao="${descricao}" data-valor="${valor}" data-tipoid="${tipoId}">
+      <span class="lancamento__nome">${desconto ? 'Desconto' : descricao}</span>
+      <span class="lancamento__valor">${desconto ? '− ' : ''}${formatarReais(cent)}</span>
+      <button type="button" class="lancamento__x" data-acao="remover-extra" data-indice="${i}" aria-label="Remover ${desconto ? 'desconto' : descricao}">×</button>
     </div>`;
+}
+
+/** Linhas guardadas -> lançamentos da tela (cada extra vira uma linha; o desconto, uma só). */
+function lancamentosIniciais(extras, desconto) {
+  const itens = (extras || []).map((e) => ({ tipo: 'extra', descricao: e.descricao, valor: e.valor, tipoId: e.tipoId || '' }));
+  if (String(desconto || '').trim() !== '' && (reaisParaCentavos(String(desconto)) ?? 0) > 0) itens.push({ tipo: 'desconto', descricao: 'Desconto', valor: String(desconto), tipoId: '' });
+  return itens;
 }
 
 /** Converte centavos guardados em textos para preencher o editor. */
@@ -47,19 +66,33 @@ export function editorDeValores({ base = '', extras = [], desconto = '', ajudaVa
         <input class="campo__entrada" id="campo-valor" name="valor" type="text" inputmode="decimal" maxlength="12" value="${base}" placeholder="150,00" ${travarBase ? bruto('hidden readonly aria-readonly="true"') : ''} />
         ${ajudaValor && html`<p class="campo__ajuda">${ajudaValor}</p>`}
       </div>
-      <div class="campo" data-campo="extras">
-        <span class="campo__rotulo">Extras <span class="campo__opcional">(opcional)</span></span>
-        <div id="lista-extras" class="pilha pilha--pequena">${extras.map((e, i) => linhaDeExtra(e, i))}</div>
-        <p class="campo__ajuda">Toque para adicionar:</p>
-        <div class="chips" data-atalhos-extra>
-          ${ATALHOS_DE_EXTRA.map((a) => botao({ texto: '+ ' + a, variante: 'secundario', pequeno: true, acao: 'adicionar-extra', dados: { descricao: a } }))}
-          ${botao({ texto: '+ Outro', variante: 'secundario', pequeno: true, acao: 'adicionar-extra' })}
+      <div class="campo lancamentos" data-campo="extras">
+        <div id="lista-extras" class="lancamentos__lista">${lancamentosIniciais(extras, desconto).map((e, i) => linhaDeLancamento(e, i))}</div>
+        <div data-campo="desconto"></div>
+        ${botao({ texto: '+ Serviços / materiais / descontos', variante: 'secundario', bloco: true, acao: 'abrir-lancamento', id: 'botao-lancamento' })}
+        <div class="cartao lancamento-cartao" id="cartao-lancamento" hidden>
+          <span class="campo__rotulo">O que você quer lançar?</span>
+          <div class="chips" data-tipos-lancamento>
+            ${TIPOS_DE_LANCAMENTO.map((t) => botao({ texto: t.rotulo, variante: 'secundario', pequeno: true, acao: 'tipo-lancamento', dados: { tipo: t.id } }))}
+          </div>
+          <div data-lanc-campo="servico" hidden>
+            <label class="campo__rotulo" for="lanc-servico">Serviço</label>
+            <select class="campo__entrada" id="lanc-servico" form="${SEM_FORMULARIO}"></select>
+          </div>
+          <div data-lanc-campo="descricao" hidden>
+            <label class="campo__rotulo" for="lanc-descricao" data-lanc-rotulo-descricao>Descrição</label>
+            <input class="campo__entrada" id="lanc-descricao" form="${SEM_FORMULARIO}" type="text" maxlength="50" autocomplete="off" />
+          </div>
+          <div data-lanc-campo="valor" hidden>
+            <label class="campo__rotulo" for="lanc-valor">Valor (R$)</label>
+            <input class="campo__entrada" id="lanc-valor" form="${SEM_FORMULARIO}" type="text" inputmode="decimal" maxlength="12" placeholder="0,00" autocomplete="off" />
+          </div>
+          <p class="campo__erro" data-lanc-erro role="alert" hidden></p>
+          <div class="acoes-cartao">
+            ${botao({ texto: 'Adicionar', acao: 'adicionar-lancamento', pequeno: true })}
+            ${botao({ texto: 'Cancelar', variante: 'secundario', acao: 'fechar-lancamento', pequeno: true })}
+          </div>
         </div>
-        <div class="editor-valores__linha" data-extras-subtotal hidden><span>Extras</span><strong></strong></div>
-      </div>
-      <div class="campo" data-campo="desconto">
-        <label class="campo__rotulo" for="campo-desconto">Desconto (R$) <span class="campo__opcional">(opcional)</span></label>
-        <input class="campo__entrada" id="campo-desconto" name="desconto" type="text" inputmode="decimal" maxlength="12" value="${desconto}" placeholder="0,00" />
       </div>
       <div class="editor-valores__total" aria-live="polite">
         <span>Total</span><strong id="total-valores">R$ 0,00</strong>
@@ -86,52 +119,150 @@ export function travarValor(form, centavos) {
   form.querySelector('[data-valor-info-texto]').textContent = travar ? formatarReais(centavos) : '';
 }
 
-export function ligarEditorDeValores(form) {
+export function ligarEditorDeValores(form, { catalogo = () => [] } = {}) {
   const lista = form.querySelector('#lista-extras');
   const total = form.querySelector('#total-valores');
+  const cartao = form.querySelector('#cartao-lancamento');
+  const botaoAbrir = form.querySelector('#botao-lancamento');
+  const campoServico = cartao.querySelector('#lanc-servico');
+  const campoDescricao = cartao.querySelector('#lanc-descricao');
+  const campoValor = cartao.querySelector('#lanc-valor');
+  const erroDoCartao = cartao.querySelector('[data-lanc-erro]');
+  const cent = (t) => (String(t).trim() === '' ? 0 : reaisParaCentavos(String(t)) ?? 0);
+  let tipoAtual = '';
 
-  const lerLinhas = () => [...lista.querySelectorAll('[data-extra]')].map((l) => ({
-    descricao: l.querySelector('[name="extraDescricao"]').value,
-    valor: l.querySelector('[name="extraValor"]').value,
+  // Estado: lido das linhas que a tela já desenhou (valores guardados ou rascunho).
+  let itens = [...lista.querySelectorAll('[data-lancamento]')].map((l) => ({
+    tipo: l.dataset.tipo, descricao: l.dataset.descricao, valor: l.dataset.valor, tipoId: l.dataset.tipoid || '',
   }));
-  const ler = () => ({ base: form.elements.valor.value, extras: lerLinhas(), desconto: form.elements.desconto.value });
+
+  const somaDeDescontos = () => itens.filter((x) => x.tipo === 'desconto').reduce((t, x) => t + cent(x.valor), 0);
+  const ler = () => {
+    const desconto = somaDeDescontos();
+    return {
+      base: form.elements.valor.value,
+      extras: itens.filter((x) => x.tipo !== 'desconto').map((x) => ({ descricao: x.descricao, valor: x.valor, tipoId: x.tipoId })),
+      desconto: desconto > 0 ? centavosParaCampo(desconto) : '',
+    };
+  };
 
   function atualizarTotal() {
     const v = ler();
-    const cent = (t) => (String(t).trim() === '' ? 0 : reaisParaCentavos(String(t)) ?? 0);
     const extras = v.extras.map((e) => ({ valorCentavos: cent(e.valor) }));
     total.textContent = formatarReais(calcularTotal({ baseCentavos: cent(v.base), extras, descontoCentavos: cent(v.desconto) }));
-    const sub = form.querySelector('[data-extras-subtotal]');
-    if (sub) {
-      const soma = extras.reduce((t, e) => t + e.valorCentavos, 0);
-      sub.hidden = v.extras.length === 0;
-      sub.querySelector('strong').textContent = formatarReais(soma);
-    }
   }
-  function desenharLinhas(linhas) {
-    mostrar(lista, html`${linhas.map((e, i) => linhaDeExtra(e, i))}`);
+  function desenharLinhas() {
+    mostrar(lista, html`${itens.map((e, i) => linhaDeLancamento(e, i))}`);
     atualizarTotal();
+    // O que mudou aqui também precisa avisar a tela (aviso de pagamento depende do total).
+    form.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
+  // ---- cartão ----
+  const mostrarCampos = () => {
+    const ver = (nome, sim) => { cartao.querySelector(`[data-lanc-campo="${nome}"]`).hidden = !sim; };
+    ver('servico', tipoAtual === 'servico');
+    ver('descricao', tipoAtual === 'material' || tipoAtual === 'outro');
+    ver('valor', tipoAtual !== '');
+    const rotulo = cartao.querySelector('[data-lanc-rotulo-descricao]');
+    rotulo.textContent = tipoAtual === 'material' ? 'Material (opcional)' : 'Descrição';
+    campoDescricao.placeholder = tipoAtual === 'material' ? 'Ex.: capacitor, tubo de cobre' : 'Ex.: deslocamento';
+    for (const b of cartao.querySelectorAll('[data-acao="tipo-lancamento"]')) {
+      const ativo = b.dataset.tipo === tipoAtual;
+      b.classList.toggle('botao--secundario', !ativo);
+      b.setAttribute('aria-pressed', String(ativo));
+    }
+  };
+  const servicosLivres = () => {
+    const jaLancados = new Set(itens.map((x) => x.tipoId).filter(Boolean));
+    return catalogo().filter((t) => !jaLancados.has(t.id));
+  };
+  const erroNoCartao = (texto) => { erroDoCartao.textContent = texto; erroDoCartao.hidden = texto === ''; };
+  function escolherTipo(tipo) {
+    tipoAtual = tipo;
+    erroNoCartao('');
+    if (tipo === 'servico') {
+      const livres = servicosLivres();
+      mostrar(campoServico, html`<option value="">Toque para escolher</option>${livres.map((t) => html`<option value="${t.id}">${t.nome}${t.centavos === null || t.centavos === undefined ? '' : ` — ${formatarReais(t.centavos)}`}</option>`)}`);
+    }
+    mostrarCampos();
+    (tipo === 'servico' ? campoServico : tipo === 'desconto' ? campoValor : campoDescricao).focus();
+  }
+  function abrir() {
+    cartao.hidden = false;
+    botaoAbrir.hidden = true;
+    campoDescricao.value = ''; campoValor.value = '';
+    // "Serviço" só aparece se ainda houver serviço cadastrado que não esteja no agendamento.
+    cartao.querySelector('[data-acao="tipo-lancamento"][data-tipo="servico"]').hidden = servicosLivres().length === 0;
+    escolherTipo(servicosLivres().length > 0 ? 'servico' : 'material');
+  }
+  function fechar() {
+    cartao.hidden = true;
+    botaoAbrir.hidden = false;
+    tipoAtual = '';
+    erroNoCartao('');
+    campoDescricao.value = ''; campoValor.value = '';
+  }
+  function adicionar() {
+    const valorTexto = campoValor.value.trim();
+    const centavos = reaisParaCentavos(valorTexto);
+    let descricao = campoDescricao.value.trim();
+    let tipoId = '';
+    if (tipoAtual === 'servico') {
+      const t = servicosLivres().find((x) => x.id === campoServico.value);
+      if (!t) return erroNoCartao('Escolha o serviço.');
+      descricao = t.nome; tipoId = t.id;
+    } else if (tipoAtual === 'outro' && descricao === '') return erroNoCartao('Escreva o que é. Exemplo: deslocamento.');
+    else if (tipoAtual === 'material') descricao = descricao ? `Material: ${descricao}` : 'Material';
+    if (valorTexto === '' || centavos === null) return erroNoCartao('Informe o valor. Exemplo: 50 ou 50,50');
+    if (centavos <= 0) return erroNoCartao('O valor precisa ser maior que zero.');
+    if (centavos > MAXIMO_CENTAVOS) return erroNoCartao('Esse valor é alto demais. Confira.');
+    if (tipoAtual === 'desconto') {
+      const atual = itens.find((x) => x.tipo === 'desconto');
+      if (atual) atual.valor = centavosParaCampo(cent(atual.valor) + centavos);
+      else itens.push({ tipo: 'desconto', descricao: 'Desconto', valor: centavosParaCampo(centavos), tipoId: '' });
+    } else {
+      if (itens.filter((x) => x.tipo !== 'desconto').length >= MAXIMO_EXTRAS) return erroNoCartao(`Use no máximo ${MAXIMO_EXTRAS} lançamentos de serviço/material.`);
+      itens.push({ tipo: 'extra', descricao, valor: centavosParaCampo(centavos), tipoId });
+    }
+    fechar();
+    desenharLinhas();
+  }
+
+  // Preencher o valor com o preço cadastrado ao escolher o serviço (dá para mudar).
+  cartao.addEventListener('change', (e) => {
+    if (e.target !== campoServico) return;
+    const t = servicosLivres().find((x) => x.id === campoServico.value);
+    if (t && Number.isInteger(t.centavos)) campoValor.value = centavosParaCampo(t.centavos);
+    erroNoCartao('');
+  });
+  cartao.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); adicionar(); }
+  });
+  // Cartão aberto com valor digitado e nada adicionado: não deixa gravar sem perceber.
+  form.addEventListener('submit', (e) => {
+    if (cartao.hidden || (campoValor.value.trim() === '' && campoDescricao.value.trim() === '')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    erroNoCartao('Toque em Adicionar para lançar, ou em Cancelar.');
+    cartao.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, true);
+
   form.addEventListener('input', (e) => {
-    if (['valor', 'desconto', 'extraValor'].includes(e.target.name)) atualizarTotal();
+    if (e.target.name === 'valor') atualizarTotal();
   });
   atualizarTotal();
 
   return {
     ler,
     acoes: {
-      'adicionar-extra': (el) => {
-        const linhas = lerLinhas();
-        if (linhas.length >= MAXIMO_EXTRAS) return;
-        const descricao = el?.dataset?.descricao || '';
-        desenharLinhas([...linhas, { descricao, valor: '' }]);
-        // Com o nome já preenchido (atalho), o cursor vai direto ao valor.
-        lista.querySelector(`[data-extra]:last-child [name="${descricao ? 'extraValor' : 'extraDescricao'}"]`)?.focus();
-      },
+      'abrir-lancamento': abrir,
+      'fechar-lancamento': fechar,
+      'tipo-lancamento': (el) => escolherTipo(el.dataset.tipo),
+      'adicionar-lancamento': adicionar,
       'remover-extra': (el) => {
         const i = Number(el.dataset.indice);
-        desenharLinhas(lerLinhas().filter((_, n) => n !== i));
+        itens = itens.filter((_, n) => n !== i);
+        desenharLinhas();
       },
     },
   };

@@ -1,8 +1,8 @@
 // =============================================================================
 // TELA: Concluir serviço (/concluir/:id)
 // =============================================================================
-//   * O valor já vem preenchido com o valor padrão do tipo de serviço. Dá para mudar,
-//     acrescentar extras (descrição + valor) e dar desconto; o total aparece na hora.
+//   * O valor já vem preenchido com o valor padrão do tipo de serviço. Dá para mudar; serviços, materiais e
+//     descontos entram pelo botão "+ Serviços / materiais / descontos" (Pacote 51); o total aparece na hora.
 //   * ADMINISTRADOR: sempre vê e altera o valor; "Mais opções" troca o aparelho e a data.
 //   * TÉCNICO: só vê o valor se o administrador liberou ("Pode ver valores"); só altera
 //     valor e extras com "Pode alterar valor e extras". Sem permissão, o administrador
@@ -101,7 +101,13 @@ export default async function montar(ctx) {
       // Pacote 27: quando o serviço anterior do mesmo técnico terminou (ajuda a sugerir o início e a avisar de sobreposição).
       const fimAnterior = await fimDoServicoAnterior(servico);
       if (!ctx.ativo()) return;
-      desenhar(servico, aparelhos, precos, fimAnterior);
+      // Pacote 51: serviços que já estão neste agendamento não voltam na lista de "+ Serviços / materiais / descontos"
+      // (o valor deles já está no total, e um serviço concluído não se repete).
+      const jaNoAgendamento = await listarLinhasDoAgendamento(usuario.empresaId, servico, { tecnicoUid: usuario.admin ? null : usuario.uid })
+        .then((linhas) => linhas.filter((l) => l.status !== STATUS.CANCELADO).map((l) => l.tipoServicoId).filter(Boolean))
+        .catch(() => (servico.tipoServicoId ? [servico.tipoServicoId] : []));
+      if (!ctx.ativo()) return;
+      desenhar(servico, aparelhos, precos, fimAnterior, new Set(jaNoAgendamento));
     } catch (erro) {
       if (ctx.ativo()) mostrarErroComTentar(raiz, erro, carregar, cabecalho({ titulo: 'Concluir serviço', voltarPara }));
     }
@@ -116,7 +122,7 @@ export default async function montar(ctx) {
     } catch { return null; }
   }
 
-  function desenhar(s, aparelhos, precos, fimAnterior = null) {
+  function desenhar(s, aparelhos, precos, fimAnterior = null, tiposDoAgendamento = new Set()) {
     const editaValores = podeAlterarValores(sessao);
     const veValores = podeVerValores(sessao);
     const precoDe = (t) => (Number.isInteger(precos[t?.id]) ? precos[t.id] : null);
@@ -185,7 +191,7 @@ export default async function montar(ctx) {
           <div class="pilha pilha--pequena" data-bloco="pagamento">
             ${campoPilulas({
               nome: 'formaPagamento', rotulo: 'Valor pago',
-              opcoes: [{ valor: 'nao', rotulo: 'Ainda não pagou' }, { valor: 'tudo', rotulo: 'Pagou tudo' }, { valor: 'outro', rotulo: 'Outro valor' }],
+              opcoes: [{ valor: 'nao', rotulo: 'Não pagou' }, { valor: 'tudo', rotulo: 'Pagou tudo' }, { valor: 'outro', rotulo: 'Outro valor' }],
               valor: formaInicial,
             })}
             <div class="campo" data-campo="valorPago" data-bloco="valor-pago" ${formaInicial === 'outro' ? '' : bruto('hidden')}>
@@ -232,7 +238,13 @@ export default async function montar(ctx) {
 
     const form = raiz.querySelector('#form-concluir');
     avancarEntreCampos(form); // Enter vai ao próximo campo
-    const editor = editaValores ? ligarEditorDeValores(form) : null;
+    const catalogo = () => {
+      const escolhido = form.elements.tipoServicoId?.value || '';
+      return tiposAtivos()
+        .filter((t) => !tiposDoAgendamento.has(t.id) && t.id !== s.tipoServicoId && t.id !== escolhido)
+        .map((t) => ({ id: t.id, nome: t.nome, centavos: precoDe(t) }));
+    };
+    const editor = editaValores ? ligarEditorDeValores(form, { catalogo }) : null;
     // Pacote 34: total (valor do serviço + extras - desconto) e "Valor a pagar" na hora.
     const cent = (t) => (String(t).trim() === '' ? 0 : reaisParaCentavos(String(t)));
     const totalAtual = () => {
@@ -283,7 +295,7 @@ export default async function montar(ctx) {
       'novo-aparelho': () => {
         const c = lerCampos(form);
         rascunho = {
-          ...(editor ? { valor: c.valor, extras: editor.ler().extras, desconto: c.desconto, valorPago: c.valorPago || '', formaPagamento: c.formaPagamento || 'nao' } : {}),
+          ...(editor ? { valor: c.valor, extras: editor.ler().extras, desconto: editor.ler().desconto, valorPago: c.valorPago || '', formaPagamento: c.formaPagamento || 'nao' } : {}),
           id: s.id, descricao: c.descricao || '', tipoServicoId: c.tipoServicoId || '', aparelhoId: c.aparelhoId || '',
           aparelhosAntes: aparelhos.map((a) => a.id),
         };
