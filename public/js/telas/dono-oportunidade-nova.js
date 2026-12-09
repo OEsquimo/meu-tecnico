@@ -7,6 +7,7 @@
 import { html, mostrar, aoClicar, aoEnviar, lerCampos, mostrarErrosNosCampos, limparErrosGerais, comCarregando } from '../nucleo/ui.js';
 import { cabecalho, campoTexto, campoTextoLongo, botao, aviso, esqueletos, selo } from '../nucleo/componentes.js';
 import { mostrarFalha } from './_auxiliar-admin.js';
+import { campoListaComBusca, ligarListaComBusca } from './_lista-com-busca.js';
 import { listarPrestadores } from '../servicos/prestadores.js';
 import { criarOportunidade } from '../servicos/oportunidades.js';
 import { validarOportunidade, sugerirPrestadores, localDaOportunidade, MAXIMO_SERVICO, MAXIMO_CIDADE, MAXIMO_BAIRRO, MAXIMO_RESUMO, MAXIMO_DESTINATARIOS } from '../dominio/oportunidades.js';
@@ -28,11 +29,7 @@ export default async function montar(ctx) {
       ${cabecalho({ titulo: 'Nova oportunidade', voltarPara: '#/dono/oportunidades' })}
       <form id="form-op" class="formulario" novalidate>
         <div data-erros-gerais></div>
-        <div class="campo" data-campo="servico">
-          <label class="campo__rotulo" for="campo-servico">Serviço pedido</label>
-          <input class="campo__entrada" id="campo-servico" name="servico" list="lista-servicos-op" value="${ficha.servico}" maxlength="${MAXIMO_SERVICO}" autocomplete="off" placeholder="Instalação de split" />
-          <datalist id="lista-servicos-op">${servicosConhecidos.map((s) => html`<option value="${s}"></option>`)}</datalist>
-        </div>
+        ${campoListaComBusca({ nome: 'servico', rotulo: 'Serviço pedido', valor: ficha.servico, vazio: 'Escolha o serviço' })}
         ${campoTexto({ nome: 'cidade', rotulo: 'Cidade', valor: ficha.cidade, maximo: MAXIMO_CIDADE, autocompletar: 'off' })}
         ${campoTexto({ nome: 'bairro', rotulo: 'Bairro', opcional: true, valor: ficha.bairro, maximo: MAXIMO_BAIRRO, autocompletar: 'off' })}
         ${campoTextoLongo({ nome: 'resumo', rotulo: 'Resumo do pedido', opcional: true, valor: ficha.resumo, maximo: MAXIMO_RESUMO, linhas: 3, placeholder: 'Sem dados pessoais do cliente.' })}
@@ -43,6 +40,7 @@ export default async function montar(ctx) {
         ${botao({ texto: 'Ver prestadores sugeridos', tipo: 'submit', bloco: true })}
       </form>`);
     const form = raiz.querySelector('#form-op');
+    ligarListaComBusca(form, 'servico', { opcoes: servicosConhecidos, titulo: 'Serviço pedido', vazio: 'Escolha o serviço', maximo: MAXIMO_SERVICO, outro: 'Outro serviço (digitar)' });
     form.elements.clienteWhatsapp.addEventListener('input', (e) => { e.target.value = mascararTelefoneDigitando(e.target.value); });
     aoEnviar(form, async () => {
       limparErrosGerais(form);

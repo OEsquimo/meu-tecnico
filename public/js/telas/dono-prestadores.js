@@ -47,7 +47,7 @@ export default async function montar(ctx) {
       ${cabecalho({ titulo: 'Prestadores (Beta)' })}
       <div class="pilha">
         ${botao({ texto: 'Oportunidades', variante: 'secundario', href: '#/dono/oportunidades', bloco: true })}
-        <div class="chips" role="tablist">${chip('todos', `Todos (${naRede.length})`)}${chip('ligados', `Ligados (${ligados})`)}${chip('pausados', `Pausados (${naRede.length - ligados})`)}</div>
+        <div class="chips chips--linha" role="tablist">${chip('todos', `Todos (${naRede.length})`)}${chip('ligados', `Ligados (${ligados})`)}${chip('pausados', `Pausados (${naRede.length - ligados})`)}</div>
         <div class="campo"><input class="campo__entrada" id="busca-prestador" type="search" placeholder="Buscar nome ou cidade" value="${busca}" autocomplete="off" aria-label="Buscar prestador" /></div>
         <div id="lista-prestadores" class="pilha"></div>
       </div>`);

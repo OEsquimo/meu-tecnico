@@ -16,6 +16,12 @@ def ok(c, m):
         falhas.append(m)
 
 
+def escolher_servico(pag, texto):
+    """Serviço pedido agora é um campo que abre a lista por cima (Pacote 56)."""
+    pag.click("#campo-servico"); pag.wait_for_selector("dialog[open] [data-busca]")
+    pag.fill("dialog[open] [data-busca]", texto); pag.press("dialog[open] [data-busca]", "Enter"); pag.wait_for_timeout(300)
+
+
 def entrar(nav, email):
     pag = nav.new_page(viewport={"width": 390, "height": 844})
     pag.add_init_script(path='testes/telas/sem-aviso.js')
@@ -67,11 +73,13 @@ with sync_playwright() as p:
     ir(a, "/dono/oportunidades")
     ok("Nenhuma oportunidade ainda" in texto(a) and a.locator("a:has-text('Nova oportunidade')").count() == 1, "lista vazia com 'Nova oportunidade'")
     a.click("a:has-text('Nova oportunidade')"); a.wait_for_selector("#form-op"); a.wait_for_timeout(400)
-    ok(a.locator("#lista-servicos-op option").count() >= 1, "serviço sugere os serviços dos prestadores")
+    a.click("#campo-servico"); a.wait_for_selector("dialog[open] [data-busca]")
+    ok(a.locator("dialog[open] .lista-opcoes__item[data-valor]").count() >= 1, "serviço pedido lista os serviços dos prestadores")
+    a.keyboard.press("Escape"); a.wait_for_timeout(300)
     a.click("#form-op [type=submit]"); a.wait_for_timeout(500)
     t = texto(a)
     ok("Diga qual serviço" in t and "Informe a cidade" in t and "Informe o valor" in t and "Digite o nome do cliente" in t and "Informe o WhatsApp do cliente" in t, "campos obrigatórios avisam")
-    a.fill("input[name=servico]", "Limpeza")
+    escolher_servico(a, "Limpeza")
     a.fill("input[name=cidade]", "Campinas")
     a.fill("input[name=bairro]", "Centro")
     a.fill("textarea[name=resumo]", "Split 12000 BTU")

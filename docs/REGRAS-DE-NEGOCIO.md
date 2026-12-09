@@ -469,3 +469,11 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Pagamento informado trava a vaga** até o dono decidir. Se o dono devolve, a vaga fica livre. Se outro prestador já está com a indicação travada, o app não deixa confirmar um segundo.
 - **Ainda não existe:** avaliações (etapa 56).
 - **Regras do Firestore:** novas regras para `reservas/{MT-xxxxxx}`, `oportunidades/{id}/reserva/atual`, leitura do contato pelo comprador e o campo `minutosReserva` em `config/regras`. Precisa publicar as regras (`regras`).
+
+## Pacote 56 — Prestadores (Beta): ajustes de tela
+
+- **Painel do dono → Prestadores:** os filtros Todos, Ligados e Pausados ficam **numa linha só**, com a mesma largura.
+- **Detalhe do prestador** (dono e o próprio prestador): o nome do campo fica **acima** do valor, na largura toda. A linha "Empresa" só aparece quando o nome do prestador é **diferente** do nome da empresa.
+- **Serviço pedido** (Nova oportunidade): vira um campo de seleção. Ao tocar, a lista **sobe de baixo** com busca (sem acento nem maiúscula), o serviço escolhido marcado e a saída "+ Usar “texto”" (ou "+ Outro serviço (digitar)") para um serviço que não está na lista. A lista vem dos serviços dos prestadores na rede.
+- **Não há botão Excluir** para o prestador: o dono só pausa (decisão do dono do aplicativo).
+- Não muda regras do Firestore.
