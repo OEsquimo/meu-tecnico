@@ -191,8 +191,8 @@ export function itemLista({ href = '', avatarNome = '', avatarVariante = '', tit
 }
 
 /** Lista "rótulo: valor". pares: [['Plano', 'Médio'], ...]. Pares com valor vazio são omitidos. */
-export function listaDeDados(pares) {
-  return html`<dl class="dados">
+export function listaDeDados(pares, { empilhada = false } = {}) {
+  return html`<dl class="dados ${empilhada ? 'dados--empilhados' : ''}">
     ${pares.filter(([, v]) => v !== '' && v !== null && v !== undefined).map(([r, v]) => html`<dt>${r}</dt><dd>${v}</dd>`)}
   </dl>`;
 }

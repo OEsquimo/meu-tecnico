@@ -38,13 +38,13 @@ export default async function montar(ctx) {
       <section class="cartao pilha pilha--pequena">
         <div class="linha linha--entre"><h2>${p.nome}</h2>${selo(ROTULOS_DA_SITUACAO[sit], TONS_DA_SITUACAO[sit])}</div>
         ${listaDeDados([
-          ['Empresa', p.empresaNome],
+          ...(p.empresaNome && p.empresaNome !== p.nome ? [['Empresa', p.empresaNome]] : []),
           ['E-mail do administrador', p.emailAdmin],
           ['WhatsApp', formatarTelefone(p.whatsapp)],
           ['Atende', p.atende],
           ['Serviços', p.servicos.join(', ')],
           ...(p.sobre ? [['Sobre', p.sobre]] : []),
-        ])}
+        ], { empilhada: true })}
         ${botao({ texto: 'Abrir WhatsApp', href: linkWhatsapp(p.whatsapp, `Olá, ${p.nome}! Aqui é do Meu Técnico.`), externo: true, variante: 'whatsapp', iconeNome: 'whatsapp', bloco: true })}
         ${botao({ texto: pausado ? 'Ligar de novo' : 'Pausar prestador', variante: pausado ? 'primario' : 'perigo', acao: 'pausar', bloco: true })}
       </section>

@@ -14,6 +14,12 @@ def ok(c, m):
         falhas.append(m)
 
 
+def escolher_servico(pag, texto):
+    """Serviço pedido agora é um campo que abre a lista por cima (Pacote 56)."""
+    pag.click("#campo-servico"); pag.wait_for_selector("dialog[open] [data-busca]")
+    pag.fill("dialog[open] [data-busca]", texto); pag.press("dialog[open] [data-busca]", "Enter"); pag.wait_for_timeout(300)
+
+
 def entrar(nav, email):
     pag = nav.new_page(viewport={"width": 390, "height": 844})
     pag.add_init_script(path='testes/telas/sem-aviso.js')
@@ -70,7 +76,7 @@ with sync_playwright() as p:
     a.fill("#form-regras input[name=chavePix]", "pix@meutecnico.app")
     a.click("#form-regras [type=submit]"); a.wait_for_timeout(1200)
     ir(a, "/dono/oportunidades/nova"); a.wait_for_selector("#form-op")
-    a.fill("input[name=servico]", "Limpeza"); a.fill("input[name=cidade]", "Campinas"); a.fill("input[name=valor]", "40")
+    escolher_servico(a, "Limpeza"); a.fill("input[name=cidade]", "Campinas"); a.fill("input[name=valor]", "40")
     a.fill("input[name=clienteNome]", "Maria Cliente"); a.fill("input[name=clienteWhatsapp]", "19988887777")
     a.click("#form-op [type=submit]"); a.wait_for_selector("#form-dest"); a.wait_for_timeout(300)
     a.click("#form-dest [type=submit]"); a.wait_for_timeout(1500)
@@ -134,7 +140,7 @@ with sync_playwright() as p:
     # --- tempo acabou (reserva já vencida) ---
     trocar(a, "dono@meutecnico.app")
     ir(a, "/dono/oportunidades/nova"); a.wait_for_selector("#form-op")
-    a.fill("input[name=servico]", "Instalação"); a.fill("input[name=cidade]", "Campinas"); a.fill("input[name=valor]", "30")
+    escolher_servico(a, "Instalação"); a.fill("input[name=cidade]", "Campinas"); a.fill("input[name=valor]", "30")
     a.fill("input[name=clienteNome]", "Joao Cliente"); a.fill("input[name=clienteWhatsapp]", "19977776666")
     a.click("#form-op [type=submit]"); a.wait_for_selector("#form-dest"); a.locator("input[name=dest]").first.check()
     a.click("#form-dest [type=submit]"); a.wait_for_timeout(1500)

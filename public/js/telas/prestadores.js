@@ -65,7 +65,7 @@ export default async function montar(ctx) {
           ['Atende', perfil.atende],
           ['WhatsApp', formatarTelefone(perfil.whatsapp)],
           ...(perfil.sobre ? [['Sobre', perfil.sobre]] : []),
-        ])}
+        ], { empilhada: true })}
         ${botao({ texto: 'Editar perfil', variante: 'secundario', href: '#/prestadores/perfil', bloco: true })}
         ${botao({ texto: 'Sair da rede', variante: 'perigo', acao: 'sair', bloco: true })}
       </section>

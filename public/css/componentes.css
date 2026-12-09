@@ -1170,3 +1170,104 @@ body.com-barra-servico .conteudo { padding-bottom: 88px; }
 .barra-adicionar__espaco { height: 72px; }
 body.com-barra-servico .barra-adicionar { bottom: 68px; }
 body.com-barra-servico .barra-adicionar__espaco { height: 140px; }
+
+/* Lista de dados empilhada: nome do campo em cima, valor na largura toda (telas com texto longo, como Prestadores) */
+.dados--empilhados {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  margin-top: 6px;
+}
+.dados--empilhados dt {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--cor-borda);
+  font-size: 12.5px;
+}
+.dados--empilhados dt:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.dados--empilhados dd {
+  margin-top: 2px;
+  font-size: 15.5px;
+}
+
+/* Filtros em uma única linha, mesma largura (Todos | Ligados | Pausados) */
+.chips--linha {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.chips--linha .botao {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 4px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+/* Campo de seleção que abre a lista por cima (sobe de baixo) */
+.seletor-campo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  background: var(--cor-cartao);
+}
+.seletor-campo__texto--vazio {
+  color: var(--cor-texto-suave);
+}
+.seletor-campo__seta {
+  flex: none;
+  color: var(--cor-texto-suave);
+}
+.janela--lista {
+  width: 100vw;
+  max-width: 100vw;
+  max-height: 82dvh;
+  margin: auto 0 0;
+  padding: 16px 16px 24px;
+  border-radius: var(--raio-grande) var(--raio-grande) 0 0;
+}
+.janela--lista[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.janela--lista h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.lista-opcoes {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  margin: 0 -4px;
+}
+.lista-opcoes__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--toque-minimo);
+  padding: 8px 4px;
+  border: 0;
+  border-top: 1px solid var(--cor-borda);
+  background: transparent;
+  font: inherit;
+  font-size: 16px;
+  text-align: left;
+  color: var(--cor-texto);
+  cursor: pointer;
+}
+.lista-opcoes__item--marcada {
+  font-weight: 800;
+  color: var(--cor-primaria);
+}
+.lista-opcoes__item--extra {
+  font-weight: 800;
+  color: var(--cor-primaria);
+}
