@@ -997,3 +997,129 @@ test('pacote 54: o contato do cliente é só do dono (criar e ler)', async () =>
   await assertFails(updateDoc(doc(como(DONO), `oportunidades/${COD}/privado/contato`), { nome: 'Outro' }));
   await assertFails(deleteDoc(doc(como(DONO), `oportunidades/${COD}/privado/contato`)));
 });
+
+// ---------------------------------------------------------------------------
+// Pacote 55 — Reservas de oportunidade: oportunidades/{id}/reserva/atual e reservas/{MT-xxxxxx}
+// ---------------------------------------------------------------------------
+const MT1 = 'MT-AAAAAA';
+const MT2 = 'MT-BBBBBB';
+const emMin = (m) => Timestamp.fromMillis(Date.now() + m * 60000);
+const vagaDoc = (extra = {}) => ({ empresaId: E, codigo: MT1, expiraEm: emMin(10), informado: false, criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ...extra });
+const reservaDoc = (extra = {}) => ({
+  oportunidadeId: COD, empresaId: E, empresaNome: 'Frio', valorCentavos: 4000, status: 'reservada',
+  expiraEm: emMin(10), criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ...extra,
+});
+const vagaRef = (u) => doc(como(u), `oportunidades/${COD}/reserva/atual`);
+const loteReserva = (u, { cod = MT1, empresa = E, vaga = {}, reserva = {}, existente = false } = {}) => {
+  const b = writeBatch(como(u));
+  if (existente) b.update(vagaRef(u), { empresaId: empresa, codigo: cod, expiraEm: emMin(10), informado: false, atualizadoEm: serverTimestamp(), ...vaga });
+  else b.set(vagaRef(u), vagaDoc({ empresaId: empresa, codigo: cod, ...vaga }));
+  b.set(doc(como(u), `reservas/${cod}`), reservaDoc({ empresaId: empresa, ...reserva }));
+  return b.commit();
+};
+async function semearVaga({ vaga = {}, reserva = {}, cod = MT1, empresa = E } = {}) {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, `oportunidades/${COD}/reserva/atual`), vagaDoc({ empresaId: empresa, codigo: cod, criadoEm: dia(-1), atualizadoEm: dia(-1), ...vaga }));
+    await setDoc(doc(db, `reservas/${cod}`), reservaDoc({ empresaId: empresa, criadoEm: dia(-1), atualizadoEm: dia(-1), ...reserva }));
+  });
+}
+
+test('pacote 55: o prestador escolhido reserva (vaga + reserva no mesmo lote); outros não', async () => {
+  await semearOportunidade({ destinatarios: [E, 'emp2'] });
+  await assertSucceeds(loteReserva(ADMIN));
+  await env.clearFirestore(); await semear(); await semearOportunidade({ destinatarios: ['emp2'] });
+  await assertFails(loteReserva(ADMIN), 'empresa não escolhida');
+  await assertFails(loteReserva(TEC), 'técnico não reserva');
+});
+
+test('pacote 55: a reserva recusa dados fora do padrão', async () => {
+  await semearOportunidade();
+  await assertFails(loteReserva(ADMIN, { vaga: { expiraEm: emMin(60) } }), 'prazo maior que o permitido');
+  await assertFails(loteReserva(ADMIN, { vaga: { expiraEm: emMin(-1) } }), 'prazo no passado');
+  await assertFails(loteReserva(ADMIN, { reserva: { valorCentavos: 1 } }), 'valor diferente da oportunidade');
+  await assertFails(loteReserva(ADMIN, { cod: 'MT-123' }), 'código inválido');
+  await assertFails(loteReserva(ADMIN, { empresa: 'emp2' }), 'em nome de outra empresa');
+  await assertFails(loteReserva(ADMIN, { reserva: { status: 'confirmado' } }), 'nasce reservada');
+  await assertFails(loteReserva(ADMIN, { reserva: { extra: 1 } }), 'campo a mais');
+});
+
+test('pacote 55: o prazo da reserva segue os minutos definidos pelo dono', async () => {
+  await semearOportunidade();
+  await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'config/regras'), { diasTeste: 7, descontoLancamentoAtivo: false, descontoLancamentoPercentual: 0, minutosReserva: 30 }); });
+  await assertSucceeds(loteReserva(ADMIN, { vaga: { expiraEm: emMin(30) }, reserva: { expiraEm: emMin(30) } }));
+});
+
+test('pacote 55: com a reserva valendo, outro prestador não assume; depois de acabar, assume', async () => {
+  await semearOportunidade({ destinatarios: [E, 'emp2'] });
+  await semearVaga();
+  await assertFails(loteReserva(OUTRO, { cod: MT2, empresa: 'emp2', existente: true, reserva: { empresaId: 'emp2' } }), 'reserva ainda vale');
+  await env.clearFirestore(); await semear(); await semearOportunidade({ destinatarios: [E, 'emp2'] });
+  await semearVaga({ vaga: { expiraEm: Timestamp.fromMillis(Date.now() - 60000) } });
+  await assertSucceeds(loteReserva(OUTRO, { cod: MT2, empresa: 'emp2', existente: true }));
+});
+
+test('pacote 55: com pagamento informado a vaga fica travada mesmo vencida', async () => {
+  await semearOportunidade({ destinatarios: [E, 'emp2'] });
+  await semearVaga({ vaga: { expiraEm: Timestamp.fromMillis(Date.now() - 60000), informado: true } });
+  await assertFails(loteReserva(OUTRO, { cod: MT2, empresa: 'emp2', existente: true }));
+});
+
+test('pacote 55: "já paguei" é só de quem tem a reserva e só uma vez', async () => {
+  await semearOportunidade({ destinatarios: [E, 'emp2'] });
+  await semearVaga();
+  const lote = (u) => { const b = writeBatch(como(u)); b.update(doc(como(u), `reservas/${MT1}`), { status: 'informado', informadoEm: serverTimestamp(), atualizadoEm: serverTimestamp() }); b.update(vagaRef(u), { informado: true, atualizadoEm: serverTimestamp() }); return b.commit(); };
+  await assertFails(lote(OUTRO));
+  await assertSucceeds(lote(ADMIN));
+  await assertFails(updateDoc(doc(como(ADMIN), `reservas/${MT1}`), { status: 'confirmado', atualizadoEm: serverTimestamp() }), 'prestador não se confirma');
+  await assertFails(updateDoc(doc(como(ADMIN), `reservas/${MT1}`), { status: 'informado', informadoEm: serverTimestamp(), atualizadoEm: serverTimestamp() }), 'já informado');
+});
+
+test('pacote 55: o dono confirma e só então o prestador lê o contato do cliente', async () => {
+  await semearOportunidade({ destinatarios: [E, 'emp2'] });
+  await semearVaga({ vaga: { informado: true }, reserva: { status: 'informado' } });
+  const contato = (u) => getDoc(doc(como(u), `oportunidades/${COD}/privado/contato`));
+  await assertFails(contato(ADMIN), 'antes da confirmação');
+  const b = writeBatch(como(DONO));
+  b.update(doc(como(DONO), `reservas/${MT1}`), { status: 'confirmado', atualizadoEm: serverTimestamp() });
+  b.update(vagaRef(DONO), { empresaId: E, codigo: MT1, informado: true, atualizadoEm: serverTimestamp() });
+  await assertSucceeds(b.commit());
+  await assertSucceeds(contato(ADMIN));
+  await assertFails(contato(OUTRO), 'outro prestador continua sem ver');
+  await assertFails(contato(TEC));
+  await assertSucceeds(contato(DONO));
+});
+
+test('pacote 55: o dono devolve e a vaga fica livre; ninguém apaga', async () => {
+  await semearOportunidade({ destinatarios: [E, 'emp2'] });
+  await semearVaga({ vaga: { informado: true }, reserva: { status: 'informado' } });
+  const b = writeBatch(como(DONO));
+  b.update(doc(como(DONO), `reservas/${MT1}`), { status: 'devolvido', atualizadoEm: serverTimestamp() });
+  b.update(vagaRef(DONO), { informado: false, expiraEm: serverTimestamp(), atualizadoEm: serverTimestamp() });
+  await assertSucceeds(b.commit());
+  await assertFails(getDoc(doc(como(ADMIN), `oportunidades/${COD}/privado/contato`)));
+  await assertFails(updateDoc(doc(como(DONO), `reservas/${MT1}`), { status: 'confirmado', atualizadoEm: serverTimestamp() }), 'devolvida não volta');
+  await assertFails(deleteDoc(doc(como(DONO), `reservas/${MT1}`)));
+  await assertFails(deleteDoc(vagaRef(DONO)));
+});
+
+test('pacote 55: cada empresa lê só as próprias reservas; o dono lê todas', async () => {
+  await semearOportunidade({ destinatarios: [E, 'emp2'] });
+  await semearVaga();
+  await assertSucceeds(getDoc(doc(como(ADMIN), `reservas/${MT1}`)));
+  await assertFails(getDoc(doc(como(OUTRO), `reservas/${MT1}`)));
+  await assertSucceeds(getDoc(doc(como(DONO), `reservas/${MT1}`)));
+  const q = (u, emp) => getDocs(query(collection(como(u), 'reservas'), where('empresaId', '==', emp), where('oportunidadeId', '==', COD)));
+  assert.equal((await assertSucceeds(q(ADMIN, E))).size, 1);
+  await assertSucceeds(getDocs(query(collection(como(DONO), 'reservas'), where('status', '==', 'informado'))));
+  await assertSucceeds(getDoc(vagaRef(OUTRO)), 'destinatário vê quem está com a vaga');
+  await assertFails(getDoc(vagaRef(TEC)));
+});
+
+test('pacote 55: o dono altera os minutos de reserva nas regras gerais (1 a 60)', async () => {
+  const base = { diasTeste: 7, descontoLancamentoAtivo: false, descontoLancamentoPercentual: 0, atualizadoEm: serverTimestamp() };
+  await assertSucceeds(setDoc(doc(como(DONO), 'config/regras'), { ...base, minutosReserva: 15 }));
+  await assertFails(setDoc(doc(como(DONO), 'config/regras'), { ...base, minutosReserva: 0 }));
+  await assertFails(setDoc(doc(como(DONO), 'config/regras'), { ...base, minutosReserva: 61 }));
+  await assertFails(setDoc(doc(como(ADMIN), 'config/regras'), { ...base, minutosReserva: 15 }));
+});

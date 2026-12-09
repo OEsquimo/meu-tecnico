@@ -458,3 +458,14 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Dados do cliente:** ficam em `oportunidades/{código}/privado/contato`, lido só pelo dono (nesta etapa).
 - **Regras do Firestore:** novas coleções; precisa publicar as regras (`regras`) depois do merge.
 - **Ainda não existe:** reserva, Pix, liberação do contato e avaliações (etapas 55 e 56).
+
+## Pacote 55 — Prestadores (Beta), etapa 3: reserva, Pix e liberação do contato
+
+- **Reservar:** na oportunidade, o prestador toca em "Reservar por N minutos". Só **uma** reserva vale por vez; enquanto vale, os outros prestadores veem "Outro prestador está com esta oportunidade". **N é definido pelo dono** em Planos → Regras gerais ("Minutos de reserva", de 1 a 60; padrão 10).
+- **Pagar:** o app mostra o valor, um código **MT-xxxxxx** e a **chave Pix do dono** (a mesma de Regras gerais, usada nos planos), com "Copiar chave Pix". O prestador escreve o código na mensagem do Pix e toca em **"Já paguei"**.
+- **Conferir:** a oportunidade aparece no Painel do dono com o selo "Conferir pagamento". Na tela dela há a lista de reservas; o dono confere o Pix no banco e escolhe **"Confirmar pagamento e liberar contato"** ou **"Devolver / não confirmar"**. Não há verificação automática de Pix.
+- **Contato:** só depois de confirmado o prestador vê nome e WhatsApp do cliente e o botão "Abrir WhatsApp" (mensagem pronta). Quem não pagou nunca vê.
+- **Tempo acabou:** sem "Já paguei", a vaga volta a ficar livre e outro prestador pode reservar. Quem perdeu a vaga mas já pagou toca em "Já paguei" mesmo assim: o dono vê **"pagou fora do prazo"** e decide (confirmar, se a vaga estiver livre, ou devolver o Pix por fora do app).
+- **Pagamento informado trava a vaga** até o dono decidir. Se o dono devolve, a vaga fica livre. Se outro prestador já está com a indicação travada, o app não deixa confirmar um segundo.
+- **Ainda não existe:** avaliações (etapa 56).
+- **Regras do Firestore:** novas regras para `reservas/{MT-xxxxxx}`, `oportunidades/{id}/reserva/atual`, leitura do contato pelo comprador e o campo `minutosReserva` em `config/regras`. Precisa publicar as regras (`regras`).
