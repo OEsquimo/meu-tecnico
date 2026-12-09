@@ -14,7 +14,9 @@ rules_version = '2';
 //   pedidosPlano/{id}                   -> pedidos de plano pagos por Pix, confirmados à mão pelo dono (Pacote 50)
 //   prestadores/{empresaId}             -> perfil da empresa na rede de prestadores (Beta, Pacote 52)
 //   oportunidades/{codigo}              -> pedidos de clientes enviados a prestadores escolhidos (Beta, Pacote 54)
-//     privado/contato                   -> nome e WhatsApp do cliente (só o dono do app)
+//     privado/contato                   -> nome e WhatsApp do cliente (dono; e o prestador depois da confirmação do pagamento)
+//     reserva/atual                     -> a vaga: quem está com a oportunidade agora (Pacote 55)
+//   reservas/{MT-xxxxxx}                -> tentativa de cada prestador: reservada, informado, confirmado, devolvido (Pacote 55)
 //   usuarios/{uid}                      -> a quem cada login pertence (empresa + papel)
 //   linksCurtos/{codigo}                -> links curtos de horários, pedidos, mapa e calculadora de BTUs (pacotes 25, 30 e 40)
 //   empresas/{empresaId}                -> uma empresa/técnico autônomo (o "inquilino")
@@ -217,6 +219,32 @@ service cloud.firestore {
     // O contato do cliente fica em privado/contato e só o dono lê (o comprador, na próxima etapa).
     // -------------------------------------------------------------------------
 
+    // Pacote 55 — funções das reservas de oportunidade
+    function opPath(cod) { return /databases/$(database)/documents/oportunidades/$(cod); }
+    function eDestinatario(cod) {
+      return temUsuario() && dadosUsuario().papel == 'admin' && dadosUsuario().ativo == true
+        && dadosUsuario().empresaId in get(opPath(cod)).data.destinatarios;
+    }
+    function oportunidadeAberta(cod) { return get(opPath(cod)).data.status == 'aberta'; }
+    function minutosReserva() {
+      return exists(/databases/$(database)/documents/config/regras)
+        ? get(/databases/$(database)/documents/config/regras).data.get('minutosReserva', 10) : 10;
+    }
+    // o prazo da reserva: no futuro e no máximo "minutos + 5" (folga para o relógio do celular)
+    function prazoValido(exp) {
+      return exp is timestamp && exp > request.time && exp <= request.time + duration.time(0, minutosReserva() + 5, 0, 0);
+    }
+    function vagaPath(cod) { return /databases/$(database)/documents/oportunidades/$(cod)/reserva/atual; }
+    function codigoMT(c) { return c is string && c.matches('^MT-[2-9A-HJKMNP-Z]{6}$'); }
+    function reservaPath(c) { return /databases/$(database)/documents/reservas/$(c); }
+    // contato do cliente liberado: a vaga é desta empresa e a reserva dela foi confirmada pelo dono
+    function contatoLiberado(cod) {
+      return exists(vagaPath(cod))
+        && get(vagaPath(cod)).data.empresaId == dadosUsuario().empresaId
+        && get(reservaPath(get(vagaPath(cod)).data.codigo)).data.status == 'confirmado'
+        && get(reservaPath(get(vagaPath(cod)).data.codigo)).data.empresaId == dadosUsuario().empresaId;
+    }
+
     match /oportunidades/{codigo} {
       allow read: if ehDonoApp()
         || (temUsuario()
@@ -247,8 +275,48 @@ service cloud.firestore {
 
       allow delete: if false;
 
+      // A "vaga": quem está com a oportunidade agora (uma só por oportunidade).
+      match /reserva/{doc} {
+        allow read: if ehDonoApp() || eDestinatario(codigo);
+
+        // reservar quando não há vaga
+        allow create: if doc == 'atual' && eDestinatario(codigo) && oportunidadeAberta(codigo)
+          && request.resource.data.keys().hasOnly(['empresaId', 'codigo', 'expiraEm', 'informado', 'criadoEm', 'atualizadoEm'])
+          && request.resource.data.empresaId == dadosUsuario().empresaId
+          && codigoMT(request.resource.data.codigo)
+          && request.resource.data.informado == false
+          && request.resource.data.criadoEm == request.time
+          && request.resource.data.atualizadoEm == request.time
+          && prazoValido(request.resource.data.expiraEm)
+          && getAfter(reservaPath(request.resource.data.codigo)).data.empresaId == dadosUsuario().empresaId;
+
+        allow update: if doc == 'atual' && (
+          // outro prestador (ou o mesmo) assume a vaga quando a reserva anterior acabou sem pagamento informado
+          (eDestinatario(codigo) && oportunidadeAberta(codigo)
+            && resource.data.informado == false && resource.data.expiraEm < request.time
+            && request.resource.data.keys().hasOnly(['empresaId', 'codigo', 'expiraEm', 'informado', 'criadoEm', 'atualizadoEm'])
+            && request.resource.data.empresaId == dadosUsuario().empresaId
+            && codigoMT(request.resource.data.codigo)
+            && request.resource.data.informado == false
+            && request.resource.data.criadoEm == resource.data.criadoEm
+            && request.resource.data.atualizadoEm == request.time
+            && prazoValido(request.resource.data.expiraEm)
+            && getAfter(reservaPath(request.resource.data.codigo)).data.empresaId == dadosUsuario().empresaId)
+          // quem está com a vaga avisa "já paguei" (trava a vaga até o dono decidir)
+          || (ehAdmin(resource.data.empresaId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['informado', 'atualizadoEm'])
+            && request.resource.data.informado == true
+            && request.resource.data.atualizadoEm == request.time)
+          // o dono confirma (vaga passa a ser do pagador) ou devolve (vaga livre)
+          || (ehDonoApp()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['empresaId', 'codigo', 'informado', 'expiraEm', 'atualizadoEm'])
+            && request.resource.data.atualizadoEm == request.time));
+
+        allow delete: if false;
+      }
+
       match /privado/{doc} {
-        allow read: if ehDonoApp();
+        allow read: if ehDonoApp() || (eDestinatario(codigo) && contatoLiberado(codigo));
         allow create: if ehDonoApp()
           && doc == 'contato'
           && request.resource.data.keys().hasOnly(['nome', 'whatsapp', 'criadoEm'])
@@ -257,6 +325,47 @@ service cloud.firestore {
           && request.resource.data.criadoEm == request.time;
         allow update, delete: if false;
       }
+    }
+
+    // -------------------------------------------------------------------------
+    // RESERVAS DE OPORTUNIDADE (Beta, Pacote 55): reservas/{MT-xxxxxx}
+    // O prestador reserva e avisa "já paguei"; o dono confere o Pix e confirma ou devolve. Ninguém apaga.
+    // -------------------------------------------------------------------------
+
+    match /reservas/{rid} {
+      allow read: if ehDonoApp() || ehAdmin(resource.data.empresaId);
+
+      allow create: if codigoMT(rid)
+        && ehAdmin(request.resource.data.empresaId)
+        && request.resource.data.keys().hasOnly(['oportunidadeId', 'empresaId', 'empresaNome', 'valorCentavos', 'status', 'expiraEm', 'criadoEm', 'atualizadoEm'])
+        && request.resource.data.oportunidadeId is string && request.resource.data.oportunidadeId.matches('^[2-9A-HJKMNP-Z]{8}$')
+        && eDestinatario(request.resource.data.oportunidadeId)
+        && oportunidadeAberta(request.resource.data.oportunidadeId)
+        && request.resource.data.empresaNome is string && request.resource.data.empresaNome.size() <= 100
+        && request.resource.data.valorCentavos == get(opPath(request.resource.data.oportunidadeId)).data.valorCentavos
+        && request.resource.data.status == 'reservada'
+        && request.resource.data.criadoEm == request.time
+        && request.resource.data.atualizadoEm == request.time
+        && prazoValido(request.resource.data.expiraEm)
+        && getAfter(vagaPath(request.resource.data.oportunidadeId)).data.codigo == rid
+        && getAfter(vagaPath(request.resource.data.oportunidadeId)).data.empresaId == request.resource.data.empresaId;
+
+      allow update:
+        // o prestador avisa que pagou
+        if (ehAdmin(resource.data.empresaId)
+              && resource.data.status == 'reservada'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'informadoEm', 'atualizadoEm'])
+              && request.resource.data.status == 'informado'
+              && request.resource.data.informadoEm == request.time
+              && request.resource.data.atualizadoEm == request.time)
+        // o dono confere o Pix: confirma (libera o contato) ou devolve
+        || (ehDonoApp()
+              && resource.data.status in ['reservada', 'informado']
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'atualizadoEm'])
+              && request.resource.data.status in ['confirmado', 'devolvido']
+              && request.resource.data.atualizadoEm == request.time);
+
+      allow delete: if false;
     }
 
     // -------------------------------------------------------------------------
@@ -272,7 +381,7 @@ service cloud.firestore {
     match /config/regras {
       allow read: if logado();
       allow write: if ehDonoApp()
-        && request.resource.data.keys().hasOnly(['diasTeste', 'descontoLancamentoAtivo', 'descontoLancamentoPercentual', 'whatsappVendas', 'instrucoesPagamento', 'chavePix', 'atualizadoEm'])
+        && request.resource.data.keys().hasOnly(['diasTeste', 'descontoLancamentoAtivo', 'descontoLancamentoPercentual', 'whatsappVendas', 'instrucoesPagamento', 'chavePix', 'minutosReserva', 'atualizadoEm'])
         && request.resource.data.diasTeste is int
         && request.resource.data.diasTeste >= 0
         && request.resource.data.diasTeste <= 90
@@ -282,7 +391,8 @@ service cloud.firestore {
         && request.resource.data.descontoLancamentoPercentual <= 100
         && (!('whatsappVendas' in request.resource.data) || (request.resource.data.whatsappVendas is string && request.resource.data.whatsappVendas.size() <= 20))
         && (!('instrucoesPagamento' in request.resource.data) || (request.resource.data.instrucoesPagamento is string && request.resource.data.instrucoesPagamento.size() <= 500))
-        && (!('chavePix' in request.resource.data) || (request.resource.data.chavePix is string && request.resource.data.chavePix.size() <= 100));
+        && (!('chavePix' in request.resource.data) || (request.resource.data.chavePix is string && request.resource.data.chavePix.size() <= 100))
+        && (!('minutosReserva' in request.resource.data) || (request.resource.data.minutosReserva is int && request.resource.data.minutosReserva >= 1 && request.resource.data.minutosReserva <= 60));
     }
 
     // Pacote 50 — pedidos de plano (pagamento por Pix conferido à mão pelo dono do app).

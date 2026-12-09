@@ -45,6 +45,7 @@ export async function salvarRegras(dados) {
     whatsappVendas: dados.whatsappVendas ?? '',
     instrucoesPagamento: dados.instrucoesPagamento ?? '',
     chavePix: dados.chavePix ?? '',
+    minutosReserva: dados.minutosReserva ?? 10,
     atualizadoEm: AGORA,
   })]);
 }

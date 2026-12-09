@@ -103,6 +103,7 @@ export const REGRAS_PADRAO = {
   diasTeste: 7,
   descontoLancamentoAtivo: false,
   descontoLancamentoPercentual: 0,
+  minutosReserva: 10, // Prestadores (Pacote 55): tempo da reserva de uma oportunidade
 };
 
 /** Endereços das APIs públicas usadas (gratuitas, sem chave). */
