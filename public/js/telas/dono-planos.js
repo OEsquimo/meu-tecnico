@@ -69,6 +69,7 @@ export default async function montar(ctx) {
           ${campoTexto({ nome: 'whatsappVendas', rotulo: 'WhatsApp para contratar plano', tipo: 'tel', modo: 'tel', valor: regras.whatsappVendas ? formatarTelefone(regras.whatsappVendas) : '', opcional: true })}
           ${campoTexto({ nome: 'chavePix', rotulo: 'Chave Pix', valor: regras.chavePix ?? '', opcional: true, maximo: 100 })}
           ${campoTextoLongo({ nome: 'instrucoesPagamento', rotulo: 'Instruções de pagamento (opcional, ex.: pagar em nome de…)', valor: regras.instrucoesPagamento ?? '', opcional: true, maximo: 500, linhas: 3 })}
+          ${campoTexto({ nome: 'minutosReserva', rotulo: 'Minutos de reserva da oportunidade (prestadores)', tipo: 'number', modo: 'numeric', valor: regras.minutosReserva ?? 10, minimo: 1, ajuda: 'Tempo que o prestador tem para pagar a indicação depois de reservar.' })}
           ${botao({ texto: 'Salvar regras', tipo: 'submit', bloco: true })}
         </form>
       </div>`);
