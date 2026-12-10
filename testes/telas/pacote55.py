@@ -15,9 +15,25 @@ def ok(c, m):
 
 
 def escolher_servico(pag, texto):
-    """Serviço pedido agora é um campo que abre a lista por cima (Pacote 56)."""
+    """Serviços pedidos: campo que abre a lista por cima (Pacotes 56 e 57)."""
     pag.click("#campo-servico"); pag.wait_for_selector("dialog[open] [data-busca]")
     pag.fill("dialog[open] [data-busca]", texto); pag.press("dialog[open] [data-busca]", "Enter"); pag.wait_for_timeout(300)
+
+
+def criar_oportunidade(pag, servico, valor, nome, zap, cidade="Campinas", vagas=None):
+    """Passos 1 a 3 da nova oportunidade (Pacote 57); marca o primeiro prestador da lista."""
+    pag.evaluate("location.hash='#/dono/oportunidades/nova'"); pag.wait_for_selector("#form-op")
+    escolher_servico(pag, servico)
+    pag.click("#form-op [type=submit]"); pag.wait_for_selector("input[name=clienteNome]")
+    pag.fill("input[name=clienteNome]", nome); pag.fill("input[name=clienteWhatsapp]", zap)
+    pag.fill("input[name=cidade]", cidade); pag.fill("input[name=bairro]", "Centro")
+    pag.fill("input[name=rua]", "Rua das Flores"); pag.fill("input[name=numero]", "10")
+    pag.locator("input[name=consentimento]").check(force=True)
+    pag.click("#form-op [type=submit]"); pag.wait_for_selector("#form-dest"); pag.wait_for_timeout(300)
+    pag.fill("input[name=valor]", valor)
+    if vagas: pag.select_option("select[name=vagas]", str(vagas))
+    pag.locator("input[name=dest]").first.check()
+    pag.click("#form-dest [type=submit]"); pag.wait_for_timeout(1500)
 
 
 def entrar(nav, email):
@@ -58,6 +74,7 @@ with sync_playwright() as p:
     ir(a, "/prestadores/perfil"); a.wait_for_selector("#form-prestador")
     a.fill("input[name=nome]", "Esquimó Refrigeração")
     a.locator("label.chip:has-text('Limpeza')").first.click()
+    a.locator("label.chip:has-text('Instalação')").first.click()  # a lista de serviços da oportunidade vem dos prestadores Ligados (Pacote 57)
     a.fill("input[name=atende]", "Campinas")
     a.fill("input[name=whatsapp]", "19999990000")
     a.click("#form-prestador [type=submit]"); a.wait_for_timeout(1500)
@@ -75,11 +92,7 @@ with sync_playwright() as p:
     a.fill("#form-regras input[name=minutosReserva]", "15")
     a.fill("#form-regras input[name=chavePix]", "pix@meutecnico.app")
     a.click("#form-regras [type=submit]"); a.wait_for_timeout(1200)
-    ir(a, "/dono/oportunidades/nova"); a.wait_for_selector("#form-op")
-    escolher_servico(a, "Limpeza"); a.fill("input[name=cidade]", "Campinas"); a.fill("input[name=valor]", "40")
-    a.fill("input[name=clienteNome]", "Maria Cliente"); a.fill("input[name=clienteWhatsapp]", "19988887777")
-    a.click("#form-op [type=submit]"); a.wait_for_selector("#form-dest"); a.wait_for_timeout(300)
-    a.click("#form-dest [type=submit]"); a.wait_for_timeout(1500)
+    criar_oportunidade(a, "Limpeza", "40", "Maria Cliente", "19988887777")
     codigo = a.url.split("/dono/oportunidades/")[1]
     ok("Nenhum prestador reservou ainda" in texto(a), "dono: detalhe sem reservas")
 
@@ -127,7 +140,7 @@ with sync_playwright() as p:
     ir(a, "/dono/oportunidades/" + codigo)
     a.locator(f"[data-reserva='{novo_mt}'] button:has-text('Confirmar pagamento')").click(); a.wait_for_timeout(500)
     dialogo(a, "Sim, confirmar")
-    ok("Confirmado" in texto(a) and a.locator(f"[data-reserva='{novo_mt}'] button").count() == 0, "dono confirma: reserva fica Confirmada e sem botões")
+    ok("Confirmado" in texto(a) and a.locator(f"[data-reserva='{novo_mt}'] button:has-text('Confirmar pagamento'), [data-reserva='{novo_mt}'] button:has-text('Devolver')").count() == 0 and "Confirmado por" in texto(a), "dono confirma: reserva fica Confirmada, sem Confirmar/Devolver, com quem confirmou (Pacote 57)")
 
     # --- contato liberado ---
     trocar(a, "demo@meutecnico.app")
@@ -139,11 +152,7 @@ with sync_playwright() as p:
 
     # --- tempo acabou (reserva já vencida) ---
     trocar(a, "dono@meutecnico.app")
-    ir(a, "/dono/oportunidades/nova"); a.wait_for_selector("#form-op")
-    escolher_servico(a, "Instalação"); a.fill("input[name=cidade]", "Campinas"); a.fill("input[name=valor]", "30")
-    a.fill("input[name=clienteNome]", "Joao Cliente"); a.fill("input[name=clienteWhatsapp]", "19977776666")
-    a.click("#form-op [type=submit]"); a.wait_for_selector("#form-dest"); a.locator("input[name=dest]").first.check()
-    a.click("#form-dest [type=submit]"); a.wait_for_timeout(1500)
+    criar_oportunidade(a, "Instalação", "30", "Joao Cliente", "19977776666")
     cod2 = a.url.split("/dono/oportunidades/")[1]
     trocar(a, "demo@meutecnico.app")
     a.evaluate("""async (c) => {

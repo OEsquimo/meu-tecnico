@@ -24,16 +24,18 @@ export function campoListaComBusca({ nome, rotulo, valor = '', vazio = 'Escolha'
 }
 
 /**
- * Liga o campo: opcoes = lista de textos. maximo = tamanho do texto livre.
- * Devolve nada; o valor escolhido fica em form.elements[nome].
+ * Liga o campo: opcoes = lista de textos (ou função que devolve a lista no momento de abrir). maximo = tamanho do texto livre.
+ * O valor escolhido fica em form.elements[nome]. Com `aoEscolher`, o campo vira um "adicionar": cada escolha é entregue
+ * à função e o campo não guarda valor (usado para escolher vários serviços). Com `livre: false`, só vale o que está na lista.
  */
-export function ligarListaComBusca(form, nome, { opcoes, titulo, vazio = 'Escolha', maximo = 60, outro = 'Outro (digitar)' }) {
+export function ligarListaComBusca(form, nome, { opcoes, titulo, vazio = 'Escolha', maximo = 60, outro = 'Outro (digitar)', livre = true, aoEscolher = null }) {
   const campo = form.querySelector(`[data-campo="${nome}"]`);
   const botao = campo.querySelector('.seletor-campo');
   const escondido = campo.querySelector(`input[name="${nome}"]`);
   const texto = campo.querySelector('.seletor-campo__texto');
 
   function escolher(valor) {
+    if (aoEscolher) { aoEscolher(valor); return; }
     escondido.value = valor;
     texto.textContent = valor || vazio;
     texto.classList.toggle('seletor-campo__texto--vazio', !valor);
@@ -50,16 +52,17 @@ export function ligarListaComBusca(form, nome, { opcoes, titulo, vazio = 'Escolh
       <input class="campo__entrada" type="search" data-busca placeholder="Buscar ou digitar" maxlength="${maximo}" autocomplete="off" aria-label="Buscar" />
       <div class="lista-opcoes" data-lista></div>`);
     const lista = janela.querySelector('[data-lista]');
+    const todas = typeof opcoes === 'function' ? opcoes() : opcoes;
     const busca = janela.querySelector('[data-busca]');
 
     function desenhar() {
       const termo = busca.value.trim();
       const n = normalizar(termo);
-      const filtradas = opcoes.filter((o) => n === '' || normalizar(o).includes(n));
-      const igual = opcoes.some((o) => normalizar(o) === n);
+      const filtradas = todas.filter((o) => n === '' || normalizar(o).includes(n));
+      const igual = todas.some((o) => normalizar(o) === n);
       lista.innerHTML = String(html`
         ${filtradas.map((o) => html`<button type="button" class="lista-opcoes__item ${o === escondido.value ? 'lista-opcoes__item--marcada' : ''}" data-valor="${o}">${o}${o === escondido.value ? html`<span aria-hidden="true">✓</span>` : ''}</button>`)}
-        ${termo && !igual
+        ${!livre ? (filtradas.length === 0 ? html`<p class="texto-suave">Nenhum serviço encontrado.</p>` : '') : termo && !igual
           ? html`<button type="button" class="lista-opcoes__item lista-opcoes__item--extra" data-valor="${termo}">+ Usar “${termo}”</button>`
           : (termo === '' ? html`<button type="button" class="lista-opcoes__item lista-opcoes__item--extra" data-digitar>+ ${outro}</button>` : '')}`);
     }
@@ -74,7 +77,8 @@ export function ligarListaComBusca(form, nome, { opcoes, titulo, vazio = 'Escolh
       if (e.key !== 'Enter') return;
       e.preventDefault();
       const termo = busca.value.trim();
-      if (termo) { escolher(opcoes.find((o) => normalizar(o) === normalizar(termo)) || termo); janela.close(); }
+      const achada = todas.find((o) => normalizar(o) === normalizar(termo)) || (livre ? null : todas.find((o) => normalizar(o).includes(normalizar(termo))));
+      if (termo && (achada || livre)) { escolher(achada || termo); janela.close(); }
     });
     janela.addEventListener('close', () => { janela.remove(); botao.focus(); });
     desenhar();

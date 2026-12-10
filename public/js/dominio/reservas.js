@@ -12,6 +12,7 @@
 // =============================================================================
 
 import { formatarTelefone } from './telefone.js';
+import { situacaoDaOportunidade, vagasDaOportunidade } from './oportunidades.js';
 
 export const MINUTOS_PADRAO_RESERVA = 10;
 export const MINUTOS_MAXIMO_RESERVA = 60;
@@ -41,13 +42,22 @@ export const pagouForaDoPrazo = (reserva) => Boolean(reserva?.informadoEm) && ms
  *  - cancelada | confirmado (contato liberado) | informado (aguardando o dono)
  *  - ativa (reserva valendo: pague e avise) | expirada (acabou o tempo; ainda pode avisar que pagou ou reservar de novo)
  *  - ocupada (outro prestador está com ela) | reservar (livre)
+ *  - vencida (passou do prazo da oportunidade) | esgotada (todas as vagas já foram confirmadas) — Pacote 57
  * "minhas" = reservas desta empresa nesta oportunidade (qualquer ordem).
  */
 export function estadoDoPrestador({ oportunidade, vaga, minhas, empresaId, agora = new Date() }) {
   const ultima = [...(minhas || [])].sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm))[0] || null;
   if (ultima?.status === 'confirmado') return { tipo: 'confirmado', reserva: ultima };
-  if (oportunidade.status !== 'aberta') return { tipo: 'cancelada', reserva: ultima };
+  const situacao = situacaoDaOportunidade(oportunidade, agora);
+  if (situacao === 'cancelada') return { tipo: 'cancelada', reserva: ultima };
   if (ultima?.status === 'informado') return { tipo: 'informado', reserva: ultima };
+  if (situacao === 'esgotada') return { tipo: 'esgotada', reserva: ultima };
+  if (situacao === 'expirada') return { tipo: 'vencida', reserva: ultima };
+  if (vagasDaOportunidade(oportunidade) > 1) {
+    // várias vagas: sem trava; a reserva só marca o prazo para pagar
+    if (ultima?.status === 'reservada') return { tipo: ms(ultima.expiraEm) > agora.getTime() ? 'ativa' : 'expirada', reserva: ultima };
+    return { tipo: 'reservar', reserva: ultima };
+  }
   const comAVaga = ultima?.status === 'reservada' && vaga?.empresaId === empresaId && vaga.codigo === ultima.id;
   if (comAVaga) return { tipo: ms(ultima.expiraEm) > agora.getTime() ? 'ativa' : 'expirada', reserva: ultima };
   return { tipo: vagaOcupada(vaga, agora) ? 'ocupada' : 'reservar', reserva: ultima };

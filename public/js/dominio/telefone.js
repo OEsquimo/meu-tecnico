@@ -47,3 +47,12 @@ export function mascararTelefoneDigitando(texto) {
   if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
   return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
 }
+
+/** Telefone com o meio escondido para a 1ª mensagem (Pacote 57): "5581988774321" -> "(81) 9****-**21". */
+export function mascararTelefoneParcial(texto) {
+  let d = somenteDigitos(texto);
+  if (d.startsWith('55') && (d.length === 12 || d.length === 13)) d = d.slice(2);
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d[2]}****-**${d.slice(9)}`;
+  if (d.length === 10) return `(${d.slice(0, 2)}) ****-**${d.slice(8)}`;
+  return '';
+}

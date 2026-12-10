@@ -17,9 +17,17 @@ def ok(c, m):
 
 
 def escolher_servico(pag, texto):
-    """Serviço pedido agora é um campo que abre a lista por cima (Pacote 56)."""
+    """Serviços pedidos: campo que abre a lista por cima; cada escolha entra como etiqueta (Pacote 57)."""
     pag.click("#campo-servico"); pag.wait_for_selector("dialog[open] [data-busca]")
     pag.fill("dialog[open] [data-busca]", texto); pag.press("dialog[open] [data-busca]", "Enter"); pag.wait_for_timeout(300)
+
+
+def preencher_cliente(pag, nome="Maria Cliente", zap="19988887777", cidade="Campinas"):
+    pag.wait_for_selector("input[name=clienteNome]")
+    pag.fill("input[name=clienteNome]", nome); pag.fill("input[name=clienteWhatsapp]", zap)
+    pag.fill("input[name=cidade]", cidade); pag.fill("input[name=bairro]", "Centro")
+    pag.fill("input[name=rua]", "Rua das Flores"); pag.fill("input[name=numero]", "10")
+    pag.locator("input[name=consentimento]").check(force=True)
 
 
 def entrar(nav, email):
@@ -74,37 +82,42 @@ with sync_playwright() as p:
     ok("Nenhuma oportunidade ainda" in texto(a) and a.locator("a:has-text('Nova oportunidade')").count() == 1, "lista vazia com 'Nova oportunidade'")
     a.click("a:has-text('Nova oportunidade')"); a.wait_for_selector("#form-op"); a.wait_for_timeout(400)
     a.click("#campo-servico"); a.wait_for_selector("dialog[open] [data-busca]")
-    ok(a.locator("dialog[open] .lista-opcoes__item[data-valor]").count() >= 1, "serviço pedido lista os serviços dos prestadores")
+    ok(a.locator("dialog[open] .lista-opcoes__item[data-valor]").count() >= 1, "serviço pedido lista os serviços dos prestadores Ligados")
     a.keyboard.press("Escape"); a.wait_for_timeout(300)
     a.click("#form-op [type=submit]"); a.wait_for_timeout(500)
-    t = texto(a)
-    ok("Diga qual serviço" in t and "Informe a cidade" in t and "Informe o valor" in t and "Digite o nome do cliente" in t and "Informe o WhatsApp do cliente" in t, "campos obrigatórios avisam")
+    ok("Escolha pelo menos um serviço" in texto(a), "passo 1: sem serviço avisa")
     escolher_servico(a, "Limpeza")
-    a.fill("input[name=cidade]", "Campinas")
-    a.fill("input[name=bairro]", "Centro")
-    a.fill("textarea[name=resumo]", "Split 12000 BTU")
-    a.fill("input[name=valor]", "40")
-    a.fill("input[name=clienteNome]", "Maria Cliente")
-    a.fill("input[name=clienteWhatsapp]", "19988887777")
+    ok(a.locator("[data-servicos-escolhidos] button:has-text('Limpeza')").count() == 1 and "1 prestador faz estes serviços" in texto(a), "serviço escolhido vira etiqueta e mostra quantos prestadores fazem")
+    a.fill("textarea[name=descricao]", "Split 12000 BTU")
+    a.click("#form-op [type=submit]"); a.wait_for_selector("input[name=clienteNome]"); a.wait_for_timeout(300)
+    a.click("#form-op [type=submit]"); a.wait_for_timeout(500)
+    t = texto(a)
+    ok("Digite o nome do cliente" in t and "Informe o WhatsApp do cliente" in t and "Informe a cidade" in t and "Informe a rua" in t and "Informe o número" in t and "autorizou" in t, "passo 2: campos obrigatórios e a autorização avisam")
+    preencher_cliente(a)
     ok(a.input_value("input[name=clienteWhatsapp]") == "(19) 98888-7777", "WhatsApp do cliente ganha máscara")
     a.click("#form-op [type=submit]"); a.wait_for_selector("#form-dest"); a.wait_for_timeout(400)
     t = texto(a)
-    ok("Esquimó Refrigeração" in t and "Sugerido" in t, "passo 2 sugere o prestador que faz Limpeza e atende Campinas")
-    ok(a.locator("input[name=dest]:checked").count() == 1, "sugerido já vem marcado")
-    a.click("button:has-text('Voltar e editar')"); a.wait_for_selector("#form-op"); a.wait_for_timeout(300)
-    ok(a.input_value("input[name=servico]") == "Limpeza" and a.input_value("input[name=valor]") == "40", "voltar mantém o que foi digitado")
-    a.fill("input[name=cidade]", "Sorocaba")
-    a.click("#form-op [type=submit]"); a.wait_for_selector("#form-dest"); a.wait_for_timeout(400)
-    ok(a.locator("input[name=dest]:checked").count() == 0 and "não atende" in texto(a), "outra cidade: não sugere e diz o motivo")
+    ok("Esquimó Refrigeração" in t and "Faz os serviços pedidos" in t, "passo 3 lista o prestador que faz Limpeza")
+    ok(a.locator("input[name=dest]:checked").count() == 0, "ninguém vem marcado")
+    ok("Prévia da 1ª mensagem" in t and "(19) 9****-**77" in t and "Rua das Flores" not in a.inner_text("[data-previa]"), "prévia com telefone mascarado e sem a rua")
     a.click("#form-dest [type=submit]"); a.wait_for_timeout(500)
     ok("Marque pelo menos um prestador" in texto(a), "sem prestador marcado avisa")
-    a.locator("input[name=dest]").first.check()
+    a.click("button:has-text('Voltar e editar')"); a.wait_for_selector("input[name=clienteNome]"); a.wait_for_timeout(300)
+    ok(a.input_value("input[name=rua]") == "Rua das Flores" and a.locator("input[name=consentimento]").is_checked(), "voltar mantém o que foi digitado")
+    a.fill("input[name=cidade]", "Sorocaba")
+    a.click("#form-op [type=submit]"); a.wait_for_selector("#form-dest"); a.wait_for_timeout(400)
+    ok(a.locator("[data-regiao]").count() == 1 and a.locator("input[name=dest]:checked").count() == 0, "outra cidade: aparece 'Outra região', sem marcar")
+    a.locator("input[name=dest]").first.check(); a.fill("input[name=valor]", "40")
     a.click("#form-dest [type=submit]"); a.wait_for_timeout(1500)
     t = texto(a)
     ok("/dono/oportunidades/" in a.url and "Limpeza" in t and "Sorocaba — Centro" in t and "R$ 40,00" in t, "criada: abre o detalhe")
-    ok("Maria Cliente" in t and "(19) 98888-7777" in t, "dono vê o contato do cliente")
-    href = a.locator("a:has-text('Enviar no WhatsApp')").first.get_attribute("href")
-    ok(href is not None and "wa.me/5519999990000" in href and "%23%2Fo%2F" in href and "Maria" not in href, "link do WhatsApp vai ao prestador, leva o link curto e não leva o cliente")
+    ok("Maria Cliente" in t and "(19) 98888-7777" in t and "Rua das Flores, 10" in t and "autorizou" in t, "dono vê o contato completo e a autorização")
+    a.evaluate("window.__abertos = []; window.open = (u) => { window.__abertos.push(u); return null; }")
+    a.click("button:has-text('Abrir WhatsApp')"); a.wait_for_timeout(1200)
+    abertos = [u for u in a.evaluate("window.__abertos") if u]
+    ok(len(abertos) == 1, "um toque abre o WhatsApp uma vez")
+    href = abertos[0] if abertos else ""
+    ok("wa.me/5519999990000" in href and "%23%2Fo%2F" in href and "Maria%20Cliente" not in href and "Flores" not in href and "988887777" not in href and "9****-**77" in href, "WhatsApp vai ao prestador com o link curto, o primeiro nome e o telefone mascarado; nunca o cliente completo")
     codigo = a.url.split("/dono/oportunidades/")[1]
     ok(len(codigo) == 8, "código curto de 8 caracteres")
     ir(a, "/dono/oportunidades")
@@ -133,7 +146,7 @@ with sync_playwright() as p:
     a.click("button:has-text('Cancelar oportunidade')"); a.wait_for_timeout(600)
     dialogo(a, "Sim, cancelar")
     t = texto(a)
-    ok("Cancelada" in t and a.locator("a:has-text('Enviar no WhatsApp')").count() == 0 and a.locator("button:has-text('Cancelar oportunidade')").count() == 0, "cancelada: selo, sem envio e sem novo cancelar")
+    ok("Cancelada" in t and a.locator("button:has-text('Abrir WhatsApp')").count() == 0 and a.locator("button:has-text('Cancelar oportunidade')").count() == 0, "cancelada: selo, sem envio e sem novo cancelar")
 
     ok(not erros, f"sem erros no console: {erros[:3]}")
     nav.close()

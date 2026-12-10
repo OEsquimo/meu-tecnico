@@ -9,11 +9,12 @@
 // =============================================================================
 
 import { html, mostrar, aoClicar, aoEnviar, lerCampos, mostrarErrosNosCampos, limparErrosGerais, comCarregando, toast, confirmar, mostrarErro, avancarEntreCampos } from '../nucleo/ui.js';
-import { cabecalho, botao, campoTexto, campoTextoLongo, interruptor, itemLista, selo, estadoVazio, esqueletos } from '../nucleo/componentes.js';
+import { cabecalho, botao, campoTexto, campoTextoLongo, campoSelecao, interruptor, itemLista, selo, estadoVazio, esqueletos } from '../nucleo/componentes.js';
 import { listarPlanos, lerRegras, salvarPlano, excluirPlano, salvarRegras, criarPlanosEregrasPadrao } from '../servicos/planos.js';
 import { validarPlano, validarRegrasGlobais } from '../dominio/validacoes.js';
 import { formatarReais, centavosParaCampo } from '../dominio/dinheiro.js';
 import { formatarTelefone } from '../dominio/telefone.js';
+import { TIPOS_CHAVE_PIX } from '../dominio/oportunidades.js';
 import { textoLimite } from '../dominio/planos.js';
 import { REGRAS_PADRAO, LIMITE_ILIMITADO } from '../nucleo/constantes.js';
 import { recarregarSessao } from '../nucleo/sessao.js';
@@ -68,6 +69,10 @@ export default async function montar(ctx) {
           ${campoTexto({ nome: 'descontoPercentual', rotulo: 'Desconto (%)', tipo: 'number', modo: 'numeric', valor: regras.descontoLancamentoPercentual ?? 0, minimo: 0 })}
           ${campoTexto({ nome: 'whatsappVendas', rotulo: 'WhatsApp para contratar plano', tipo: 'tel', modo: 'tel', valor: regras.whatsappVendas ? formatarTelefone(regras.whatsappVendas) : '', opcional: true })}
           ${campoTexto({ nome: 'chavePix', rotulo: 'Chave Pix', valor: regras.chavePix ?? '', opcional: true, maximo: 100 })}
+          ${campoSelecao({ nome: 'tipoChavePix', rotulo: 'Tipo da chave Pix', opcoes: Object.entries(TIPOS_CHAVE_PIX).map(([valor, rotulo]) => ({ valor, rotulo })), valor: regras.tipoChavePix ?? '', vazio: 'Escolha', opcional: true })}
+          ${campoTexto({ nome: 'titularPix', rotulo: 'Nome do titular do Pix', valor: regras.titularPix ?? '', opcional: true, maximo: 100 })}
+          ${campoTexto({ nome: 'instituicaoPix', rotulo: 'Instituição (banco)', valor: regras.instituicaoPix ?? '', opcional: true, maximo: 60 })}
+          ${campoTexto({ nome: 'taxaPadrao', rotulo: 'Taxa padrão da indicação (R$)', modo: 'decimal', valor: regras.taxaPadraoCentavos ? centavosParaCampo(regras.taxaPadraoCentavos) : '', opcional: true, placeholder: '40,00', ajuda: 'Já vem preenchida ao criar uma oportunidade; dá para mudar em cada uma.' })}
           ${campoTextoLongo({ nome: 'instrucoesPagamento', rotulo: 'Instruções de pagamento (opcional, ex.: pagar em nome de…)', valor: regras.instrucoesPagamento ?? '', opcional: true, maximo: 500, linhas: 3 })}
           ${campoTexto({ nome: 'minutosReserva', rotulo: 'Minutos de reserva da oportunidade (prestadores)', tipo: 'number', modo: 'numeric', valor: regras.minutosReserva ?? 10, minimo: 1, ajuda: 'Tempo que o prestador tem para pagar a indicação depois de reservar.' })}
           ${botao({ texto: 'Salvar regras', tipo: 'submit', bloco: true })}

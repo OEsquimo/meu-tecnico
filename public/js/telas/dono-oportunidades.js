@@ -5,7 +5,7 @@ import { html, mostrar, aoClicar } from '../nucleo/ui.js';
 import { cabecalho, botao, esqueletos, estadoVazio, selo, itemLista } from '../nucleo/componentes.js';
 import { mostrarFalha, seta } from './_auxiliar-admin.js';
 import { listarOportunidades } from '../servicos/oportunidades.js';
-import { ROTULOS_STATUS, TONS_STATUS, localDaOportunidade } from '../dominio/oportunidades.js';
+import { ROTULOS_STATUS, TONS_STATUS, localDaOportunidade, situacaoDaOportunidade } from '../dominio/oportunidades.js';
 import { formatarReais } from '../dominio/dinheiro.js';
 import { listarReservasInformadas } from '../servicos/reservas.js';
 
@@ -26,7 +26,7 @@ export default async function montar(ctx) {
         : html`<div class="pilha">${lista.map((o) => itemLista({
           acao: 'abrir', dados: { id: o.id }, avatarNome: o.servico, titulo: o.servico,
           sub: `${localDaOportunidade(o)} · ${formatarReais(o.valorCentavos)} · ${o.destinatarios.length} prestador(es)`,
-          direita: html`${conferir.has(o.id) ? selo('Conferir pagamento', 'amarelo') : selo(ROTULOS_STATUS[o.status] || o.status, TONS_STATUS[o.status] || '')}${seta}`,
+          direita: html`${conferir.has(o.id) ? selo('Conferir pagamento', 'amarelo') : selo(ROTULOS_STATUS[situacaoDaOportunidade(o)], TONS_STATUS[situacaoDaOportunidade(o)] || '')}${seta}`,
         }))}</div>`}
     </div>`);
   aoClicar(raiz, { abrir: (el) => { location.hash = `#/dono/oportunidades/${el.dataset.id}`; } });

@@ -104,6 +104,7 @@ export const REGRAS_PADRAO = {
   descontoLancamentoAtivo: false,
   descontoLancamentoPercentual: 0,
   minutosReserva: 10, // Prestadores (Pacote 55): tempo da reserva de uma oportunidade
+  tipoChavePix: '', titularPix: '', instituicaoPix: '', taxaPadraoCentavos: 0, // Pacote 57: Pix das indicações
 };
 
 /** Endereços das APIs públicas usadas (gratuitas, sem chave). */

@@ -353,7 +353,7 @@ export function validarPlano({ id, nome, preco, limiteClientes, ilimitado, finan
   });
 }
 
-export function validarRegrasGlobais({ diasTeste, descontoAtivo, descontoPercentual, whatsappVendas, instrucoesPagamento, chavePix, minutosReserva }) {
+export function validarRegrasGlobais({ diasTeste, descontoAtivo, descontoPercentual, whatsappVendas, instrucoesPagamento, chavePix, minutosReserva, tipoChavePix, titularPix, instituicaoPix, taxaPadrao }) {
   const erros = {};
   const dias = Number(texto(diasTeste));
   if (!Number.isInteger(dias) || dias < 0 || dias > 90) erros.diasTeste = 'Use de 0 a 90 dias.';
@@ -371,7 +371,20 @@ export function validarRegrasGlobais({ diasTeste, descontoAtivo, descontoPercent
   if (pix.length > 100) erros.chavePix = 'A chave está muito longa (máximo 100 letras).';
   const minutos = minutosReserva === undefined || texto(minutosReserva) === '' ? 10 : Number(texto(minutosReserva));
   if (!Number.isInteger(minutos) || minutos < 1 || minutos > 60) erros.minutosReserva = 'Use de 1 a 60 minutos.';
+  const tipo = texto(tipoChavePix);
+  if (!['', 'cpf_cnpj', 'celular', 'email', 'aleatoria'].includes(tipo)) erros.tipoChavePix = 'Escolha o tipo da chave.';
+  const titular = texto(titularPix);
+  if (titular.length > 100) erros.titularPix = 'Máximo 100 letras.';
+  const instituicao = texto(instituicaoPix);
+  if (instituicao.length > 60) erros.instituicaoPix = 'Máximo 60 letras.';
+  let taxa = 0;
+  if (texto(taxaPadrao) !== '') {
+    const c = reaisParaCentavos(texto(taxaPadrao));
+    if (c === null || c < 0 || c > 100000000) erros.taxaPadrao = 'Valor inválido. Exemplo: 40 ou 40,50';
+    else taxa = c;
+  }
   return resultado(erros, {
+    tipoChavePix: tipo, titularPix: titular, instituicaoPix: instituicao, taxaPadraoCentavos: taxa,
     diasTeste: dias, descontoLancamentoAtivo: descontoAtivo === true, descontoLancamentoPercentual: Math.round(perc),
     whatsappVendas: whatsapp, instrucoesPagamento: instrucoes, chavePix: pix, minutosReserva: minutos,
   });
