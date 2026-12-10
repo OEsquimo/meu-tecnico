@@ -1249,6 +1249,10 @@ test('pacote 57: o acompanhamento do envio das mensagens é só do dono', async 
   const envio = (u, extra = {}) => setDoc(doc(como(u), `oportunidades/${COD}/envios/${E}`), { primeira: 'preparada', segunda: 'nenhuma', atualizadoEm: serverTimestamp(), ...extra });
   await assertSucceeds(envio(DONO));
   await assertSucceeds(envio(DONO, { primeira: 'enviada' }));
+  await assertSucceeds(envio(DONO, { contato: 'preparada' }));
+  await assertSucceeds(envio(DONO, { contato: 'enviada' }));
+  await assertFails(envio(DONO, { contato: 'talvez' }), 'estado do cartão inválido');
+  await assertFails(envio(ADMIN, { contato: 'enviada' }), 'prestador não grava o cartão');
   await assertFails(envio(DONO, { primeira: 'talvez' }), 'estado inválido');
   await assertFails(envio(DONO, { extra: 1 }), 'campo a mais');
   await assertFails(envio(ADMIN), 'prestador não grava');

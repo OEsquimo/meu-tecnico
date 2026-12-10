@@ -40,18 +40,18 @@ export async function cancelarOportunidade(id) {
 }
 
 // --- Acompanhamento do envio das mensagens (Pacote 57): oportunidades/{id}/envios/{empresaId}, só o dono ---
-const ENVIO_VAZIO = { primeira: 'nenhuma', segunda: 'nenhuma' };
+const ENVIO_VAZIO = { primeira: 'nenhuma', segunda: 'nenhuma', contato: 'nenhuma' };
 
 /** Dono: situação das mensagens por prestador. Devolve { [empresaId]: { primeira, segunda } }. */
 export async function lerEnvios(id) {
   const lista = await listar(`${COLECAO}/${id}/envios`, { limite: 50 });
-  return Object.fromEntries(lista.map((e) => [e.id, { primeira: e.primeira || 'nenhuma', segunda: e.segunda || 'nenhuma' }]));
+  return Object.fromEntries(lista.map((e) => [e.id, { primeira: e.primeira || 'nenhuma', segunda: e.segunda || 'nenhuma', contato: e.contato || 'nenhuma' }]));
 }
 
-/** Dono: marca a 1ª ou a 2ª mensagem como "preparada" (WhatsApp aberto com o texto) ou "enviada" (ele confirmou). */
+/** Dono: marca a 1ª mensagem, os dados completos (segunda) ou o cartão do cliente (contato) como "preparada" (WhatsApp aberto com o texto) ou "enviada" (ele confirmou). */
 export async function registrarEnvio(id, empresaId, qual, estado) {
   const atual = (await ler(`${COLECAO}/${id}/envios/${empresaId}`)) || ENVIO_VAZIO;
   // "enviada" nunca volta para "preparada": abrir o WhatsApp de novo não apaga o que o dono já confirmou.
   if (atual[qual] === 'enviada' && estado === 'preparada') return;
-  await gravar([op.mesclar(`${COLECAO}/${id}/envios/${empresaId}`, { primeira: atual.primeira || 'nenhuma', segunda: atual.segunda || 'nenhuma', [qual]: estado, atualizadoEm: AGORA })]);
+  await gravar([op.mesclar(`${COLECAO}/${id}/envios/${empresaId}`, { primeira: atual.primeira || 'nenhuma', segunda: atual.segunda || 'nenhuma', contato: atual.contato || 'nenhuma', [qual]: estado, atualizadoEm: AGORA })]);
 }

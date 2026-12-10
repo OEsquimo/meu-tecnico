@@ -496,3 +496,11 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Regras do Firestore:** mudam (oportunidade completa, contato com endereço e consentimento, `liberados`, `envios`, `vagasPreenchidas`, decisão registrada, Pix completo). Precisa publicar com `regras` depois do `pacote`.
 - **Fica para os próximos pacotes:** prestador só com WhatsApp (sem login) cadastrado pelo dono, acompanhamento dos 9 estados por prestador, lista de pagamentos, cartão de contato pela API oficial do WhatsApp.
 
+
+## Pacote 58 — Prestadores (Beta): cartão de contato do cliente
+- Depois de confirmar o pagamento, o dono vê "Enviar ao prestador" em 2 passos, cada um com o seu estado (Não enviada, Preparada, Enviada): "1. Dados completos" (texto pelo WhatsApp) e "2. Contato do cliente" (cartão).
+- "Compartilhar contato" monta um cartão vCard (.vcf) com nome e telefone (`waid`), para o WhatsApp mostrar o botão "Conversar" e o prestador não digitar o número. O celular abre o menu de compartilhar; o dono escolhe o WhatsApp e a conversa do prestador (o app não escolhe a conversa).
+- Plano B: se o aparelho não compartilha arquivos, o cartão é baixado e o app avisa para enviar em Anexar → Contato.
+- Compartilhar marca só "Preparada"; "Enviada" só quando o dono confirma em "Marcar enviado" (rótulo único em todos os envios).
+- Correção: oportunidade antiga sem rua/número não mostra mais "undefined" no endereço; só aparecem as partes que existem.
+- Envio automático do cartão pela API oficial do WhatsApp fica para o Pacote 60 (exige conta Meta).

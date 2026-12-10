@@ -209,17 +209,43 @@ export function mensagemParcial({ prestadorNome, oportunidade: o, clienteNome, c
   ].join('\n');
 }
 
-/** 2ª mensagem (WhatsApp, dados COMPLETOS): só depois de o dono confirmar o pagamento. */
+/** Linha do endereço só com o que existe (oportunidades antigas não têm rua nem número). */
+export function enderecoDoCliente(contato, o) {
+  const rua = [texto(contato.rua), texto(contato.numero)].filter(Boolean).join(', ');
+  const rua2 = [rua, texto(contato.complemento)].filter(Boolean).join(' — ');
+  return [rua2, localDaOportunidade(o)].filter(Boolean).join(' · ');
+}
+
+/** Mensagem de dados completos (WhatsApp): só depois de o dono confirmar o pagamento. */
 export function mensagemCompleta({ prestadorNome, oportunidade: o, contato }) {
-  const endereco = `${contato.rua}, ${contato.numero}${contato.complemento ? ` — ${contato.complemento}` : ''} · ${localDaOportunidade(o)}`;
   return [
     `${prestadorNome}, pagamento confirmado! Dados completos do cliente:`, '',
-    `👤 ${contato.nome}`, `📱 ${formatarTelefone(contato.whatsapp)}`, `📍 ${endereco}`,
+    `👤 ${contato.nome}`, `📱 ${formatarTelefone(contato.whatsapp)}`, `📍 ${enderecoDoCliente(contato, o)}`,
     ...(contato.referencia ? [`🧭 Referência: ${contato.referencia}`] : []),
     `🔧 ${o.servicos?.join(', ') || o.servico} · ${textoAparelhos(o.aparelhos || 1)} · ${TIPOS_ATENDIMENTO[o.tipoAtendimento] || 'Residencial'}`,
     ...(o.resumo ? [`📝 ${o.resumo}`] : []),
     ...(contato.observacoes ? [`ℹ️ ${contato.observacoes}`] : []),
   ].join('\n');
+}
+
+const vc = (t) => String(t ?? '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1');
+
+/**
+ * Cartão de contato (vCard 3.0) do cliente. O parâmetro `waid` é o que faz o WhatsApp mostrar o botão "Conversar".
+ * O nome do arquivo é o nome do cliente.
+ */
+export function cartaoDoCliente({ contato, oportunidade: o }) {
+  const partes = texto(contato.nome).split(/\s+/);
+  const sobrenome = partes.length > 1 ? partes.slice(1).join(' ') : '';
+  const nota = [`Cliente de ${o.servicos?.join(', ') || o.servico}`, enderecoDoCliente(contato, o)].filter(Boolean).join(' · ');
+  const linhas = [
+    'BEGIN:VCARD', 'VERSION:3.0',
+    `N:${vc(sobrenome)};${vc(partes[0] || '')};;;`, `FN:${vc(contato.nome)}`,
+    `TEL;type=CELL;waid=${contato.whatsapp}:+${contato.whatsapp}`,
+    `NOTE:${vc(nota)}`, 'END:VCARD',
+  ];
+  const nomeArquivo = `${texto(contato.nome).replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'cliente'}.vcf`;
+  return { texto: linhas.join('\r\n') + '\r\n', nomeArquivo };
 }
 
 export const ROTULOS_ENVIO = { nenhuma: 'Não enviada', preparada: 'Preparada, falta enviar', enviada: 'Enviada' };
