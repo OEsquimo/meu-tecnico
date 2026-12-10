@@ -477,3 +477,22 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Serviço pedido** (Nova oportunidade): vira um campo de seleção. Ao tocar, a lista **sobe de baixo** com busca (sem acento nem maiúscula), o serviço escolhido marcado e a saída "+ Usar “texto”" (ou "+ Outro serviço (digitar)") para um serviço que não está na lista. A lista vem dos serviços dos prestadores na rede.
 - **Não há botão Excluir** para o prestador: o dono só pausa (decisão do dono do aplicativo).
 - Não muda regras do Firestore.
+
+## Pacote 57 — Prestadores (Beta): oportunidade completa
+
+- **Quem cria:** só o dono do aplicativo cria oportunidade e cadastra o que vale para ela. O prestador (administrador com login) só recebe; não cria oportunidade nem cadastra outro prestador (as regras do Firestore garantem).
+- **Nova oportunidade em 3 passos:** (1) serviços, tipo de atendimento (residencial, comercial, urgente), quantidade de aparelhos e descrição; (2) cliente e local (nome, WhatsApp, cidade, bairro, rua, número, complemento, referência, observações) com a **autorização do cliente obrigatória** (LGPD); (3) taxa, vagas, prazo e quem recebe.
+- **Serviços:** vêm só dos prestadores **Ligados** (sem repetir). O dono escolhe um ou mais, só da lista (não existe mais "Outro serviço (digitar)"). Abaixo mostra quantos prestadores fazem os serviços; se nenhum, não continua.
+- **Quem recebe:** só aparecem prestadores Ligados que fazem **pelo menos um** dos serviços; cada um mostra o que cobre. **Ninguém vem marcado**; "Marcar todos" é um atalho (só com mais de um). Outra região só ganha a etiqueta "Outra região" (não esconde).
+- **Taxa:** a taxa padrão (Planos e regras) já vem preenchida; o dono muda em cada oportunidade.
+- **Vagas (1 a 5, padrão 1):** com 1 vaga vale a trava do Pacote 55 (reserva exclusiva por alguns minutos). Com mais vagas não há trava: todos podem pagar ao mesmo tempo e o dono confirma os primeiros; os demais ele devolve. O dono só consegue confirmar enquanto houver vaga (o app e as regras recusam além do limite). Quando todas estão confirmadas a oportunidade fica "Vagas preenchidas".
+- **Prazo (6 h, 24 h, 48 h, 7 dias; padrão 24 h):** depois dele ninguém reserva ("Expirada"). Quem já informou o pagamento continua aguardando o dono.
+- **Pix completo (Planos e regras):** tipo da chave, chave, titular, instituição e taxa padrão. A mesma chave serve aos pedidos de plano; não há campo duplicado.
+- **1ª mensagem de WhatsApp (dados parciais):** serviços, bairro e cidade, aparelhos, **primeiro nome** e **telefone com o meio escondido** `(81) 9****-**21`, taxa, Pix (chave, tipo, titular, instituição) e o link da oportunidade. Não leva rua, número nem telefone completo. O código MT-… é gerado quando o prestador reserva, por isso não vai nesta mensagem.
+- **2ª mensagem (dados completos):** só depois do pagamento confirmado: nome, telefone, endereço completo, referência, observações.
+- **Estado do envio:** o app **não envia** sozinho. "Abrir WhatsApp" só marca **Preparada**; só o dono, ao tocar em "Marcar enviada", muda para **Enviada** (nunca volta). Por prestador e por mensagem (1ª e 2ª).
+- **Quem confirmou:** a confirmação ou devolução guarda o responsável e a data/hora.
+- **Liberação do contato:** ao confirmar, o dono grava `liberados/{empresaId}`; é o que dá ao prestador acesso ao contato (vale para 1 ou mais vagas).
+- **Regras do Firestore:** mudam (oportunidade completa, contato com endereço e consentimento, `liberados`, `envios`, `vagasPreenchidas`, decisão registrada, Pix completo). Precisa publicar com `regras` depois do `pacote`.
+- **Fica para os próximos pacotes:** prestador só com WhatsApp (sem login) cadastrado pelo dono, acompanhamento dos 9 estados por prestador, lista de pagamentos, cartão de contato pela API oficial do WhatsApp.
+

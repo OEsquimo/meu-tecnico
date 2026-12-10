@@ -14,7 +14,7 @@ import { situacaoDoPerfil, ROTULOS_DA_SITUACAO, TONS_DA_SITUACAO } from '../domi
 import { formatarTelefone } from '../dominio/telefone.js';
 import { mostrarFalha, seta } from './_auxiliar-admin.js';
 import { listarDaEmpresa } from '../servicos/oportunidades.js';
-import { ROTULOS_STATUS, TONS_STATUS, localDaOportunidade } from '../dominio/oportunidades.js';
+import { ROTULOS_STATUS, TONS_STATUS, localDaOportunidade, situacaoDaOportunidade } from '../dominio/oportunidades.js';
 import { formatarReais } from '../dominio/dinheiro.js';
 
 export default async function montar(ctx) {
@@ -74,7 +74,7 @@ export default async function montar(ctx) {
         ${oportunidades.length === 0 ? html`<p class="texto-suave">Nenhuma oportunidade enviada para você ainda.</p>` : oportunidades.map((o) => itemLista({
           acao: 'abrir-op', dados: { id: o.id }, avatarNome: o.servico, titulo: o.servico,
           sub: `${localDaOportunidade(o)} · ${formatarReais(o.valorCentavos)}`,
-          direita: html`${selo(ROTULOS_STATUS[o.status] || o.status, TONS_STATUS[o.status] || '')}${seta}`,
+          direita: html`${selo(ROTULOS_STATUS[situacaoDaOportunidade(o)], TONS_STATUS[situacaoDaOportunidade(o)] || '')}${seta}`,
         }))}
       </section>
       <p class="texto-pequeno texto-suave">Ao sair da rede você deixa de receber indicações. O perfil e o histórico ficam guardados.</p>

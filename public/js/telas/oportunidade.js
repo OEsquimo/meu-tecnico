@@ -11,7 +11,8 @@ import { mostrarFalha } from './_auxiliar-admin.js';
 import { lerOportunidade, lerContato } from '../servicos/oportunidades.js';
 import { lerVaga, listarMinhasReservas, reservarOportunidade, informarPagamento } from '../servicos/reservas.js';
 import { lerRegras } from '../servicos/planos.js';
-import { ROTULOS_STATUS, TONS_STATUS, localDaOportunidade } from '../dominio/oportunidades.js';
+import { ROTULOS_STATUS, TONS_STATUS, TIPOS_ATENDIMENTO, localDaOportunidade, situacaoDaOportunidade, vagasDaOportunidade, textoAparelhos, dadosPix } from '../dominio/oportunidades.js';
+import { formatarDataHoraBR } from '../dominio/datas.js';
 import { estadoDoPrestador, minutosDaReserva, tempoRestante, mensagemParaCliente, pagouForaDoPrazo } from '../dominio/reservas.js';
 import { formatarReais } from '../dominio/dinheiro.js';
 import { formatarTelefone } from '../dominio/telefone.js';
@@ -42,13 +43,22 @@ export default async function montar(ctx) {
   const estado = estadoDoPrestador({ oportunidade: o, vaga, minhas, empresaId: empresaId() });
   const r = estado.reserva;
   const minutos = minutosDaReserva(regras);
-  const chavePix = regras?.chavePix || '';
+  const pix = dadosPix(regras);
+  const chavePix = pix.chave;
+  const situacao = situacaoDaOportunidade(o);
   const empresaNome = sessao.empresa?.nome || 'minha empresa';
 
   const dados = html`
     <section class="cartao pilha pilha--pequena">
-      <div class="linha linha--entre"><h2>${o.servico}</h2>${selo(ROTULOS_STATUS[o.status] || o.status, TONS_STATUS[o.status] || '')}</div>
-      ${listaDeDados([['Local', localDaOportunidade(o)], ...(o.resumo ? [['Resumo', o.resumo]] : []), ['Valor da indicação', formatarReais(o.valorCentavos)]])}
+      <div class="linha linha--entre"><h2>${o.servico}</h2>${selo(ROTULOS_STATUS[situacao], TONS_STATUS[situacao] || '')}</div>
+      ${listaDeDados([
+        ['Local', localDaOportunidade(o)],
+        ['Atendimento', `${TIPOS_ATENDIMENTO[o.tipoAtendimento] || 'Residencial'} · ${textoAparelhos(o.aparelhos || 1)}`],
+        ...(o.resumo ? [['Descrição', o.resumo]] : []),
+        ['Valor da indicação', formatarReais(o.valorCentavos)],
+        ...(vagasDaOportunidade(o) > 1 ? [['Vagas', `${vagasDaOportunidade(o) - (o.vagasPreenchidas || 0)} de ${vagasDaOportunidade(o)} livres`]] : []),
+        ...(o.expiraEm ? [['Vale até', formatarDataHoraBR(o.expiraEm)]] : []),
+      ])}
     </section>`;
 
   const pagamento = (r) => html`
@@ -56,7 +66,9 @@ export default async function montar(ctx) {
       <div class="texto-suave">Código do pagamento</div>
       <div class="numero-medio" data-codigo>${r.id}</div>
       <div class="texto-suave">Pague ${formatarReais(o.valorCentavos)} por Pix${chavePix ? ' para a chave:' : ':'}</div>
-      ${chavePix && html`<div class="mensagem-previa" data-chave-pix>${chavePix}</div>${botao({ texto: 'Copiar chave Pix', variante: 'secundario', acao: 'copiar-pix', bloco: true })}`}
+      ${chavePix && html`<div class="mensagem-previa" data-chave-pix>${chavePix}</div>
+        ${(pix.tipoRotulo || pix.titular || pix.instituicao) && listaDeDados([...(pix.tipoRotulo ? [['Tipo da chave', pix.tipoRotulo]] : []), ...(pix.titular ? [['Titular', pix.titular]] : []), ...(pix.instituicao ? [['Instituição', pix.instituicao]] : [])])}
+        ${botao({ texto: 'Copiar chave Pix', variante: 'secundario', acao: 'copiar-pix', bloco: true })}`}
       <p class="texto-pequeno texto-suave">Escreva o código <strong>${r.id}</strong> na mensagem do Pix. O dono confere o pagamento no banco e libera o contato do cliente.</p>
     </section>`;
 
@@ -68,6 +80,10 @@ export default async function montar(ctx) {
         ${listaDeDados([['Nome', contato?.nome || '—'], ['WhatsApp', contato ? formatarTelefone(contato.whatsapp) : '—']])}
         ${contato && botao({ texto: 'Abrir WhatsApp', href: linkWhatsapp(contato.whatsapp, mensagemParaCliente({ clienteNome: contato.nome, empresaNome, servico: o.servico })), externo: true, variante: 'whatsapp', iconeNome: 'whatsapp', bloco: true })}
       </section>`;
+  } else if (estado.tipo === 'vencida') {
+    corpo = aviso({ tom: 'amarelo', titulo: 'O prazo desta oportunidade acabou', texto: 'Ela não aceita mais reservas. Se você já pagou e informou, o dono decide.' });
+  } else if (estado.tipo === 'esgotada') {
+    corpo = aviso({ tom: 'amarelo', titulo: 'Vagas preenchidas', texto: 'Outros prestadores já confirmaram o pagamento. Se você pagou, fale com o dono para a devolução.' });
   } else if (estado.tipo === 'cancelada') {
     corpo = aviso({ tom: 'amarelo', texto: 'Esta oportunidade foi cancelada.' });
   } else if (estado.tipo === 'informado') {

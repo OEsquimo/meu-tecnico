@@ -930,10 +930,15 @@ test('pacote 52: ninguém apaga perfis (sair da rede só marca naRede=false)', a
 // ---------------------------------------------------------------------------
 const COD = 'ABCD2345';
 const opDoc = (extra = {}) => ({
-  servico: 'Instalação de split', cidade: 'Campinas', bairro: 'Centro', resumo: 'Split 12000 BTU', valorCentavos: 4000,
+  servico: 'Instalação de split', servicos: ['Instalação de split'], tipoAtendimento: 'residencial', aparelhos: 1,
+  cidade: 'Campinas', bairro: 'Centro', resumo: 'Split 12000 BTU', valorCentavos: 4000,
+  vagas: 1, vagasPreenchidas: 0, expiraEm: dia(1),
   destinatarios: [E], status: 'aberta', criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ...extra,
 });
-const contatoDoc = (extra = {}) => ({ nome: 'Maria', whatsapp: '5519999990000', criadoEm: serverTimestamp(), ...extra });
+const contatoDoc = (extra = {}) => ({
+  nome: 'Maria', whatsapp: '5519999990000', rua: 'Rua das Flores', numero: '10', complemento: '', referencia: '', observacoes: '',
+  consentimento: true, criadoEm: serverTimestamp(), ...extra,
+});
 async function semearOportunidade(extra = {}) {
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
@@ -1009,6 +1014,8 @@ const reservaDoc = (extra = {}) => ({
   oportunidadeId: COD, empresaId: E, empresaNome: 'Frio', valorCentavos: 4000, status: 'reservada',
   expiraEm: emMin(10), criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ...extra,
 });
+// Pacote 57: quem decidiu (confirmar ou devolver) e quando
+const decisaoDoDono = (extra = {}) => ({ decididoPor: DONO, decididoPorNome: 'Dono', decididoEm: serverTimestamp(), ...extra });
 const vagaRef = (db) => doc(db, `oportunidades/${COD}/reserva/atual`);
 const loteReserva = (u, { cod = MT1, empresa = E, vaga = {}, reserva = {}, existente = false } = {}) => {
   const db = como(u); // UMA instância por lote (o Firestore recusa referências de instâncias diferentes)
@@ -1083,7 +1090,7 @@ test('pacote 55: o dono confirma e só então o prestador lê o contato do clien
   await assertFails(contato(ADMIN), 'antes da confirmação');
   const db = como(DONO);
   const b = writeBatch(db);
-  b.update(doc(db, `reservas/${MT1}`), { status: 'confirmado', atualizadoEm: serverTimestamp() });
+  b.update(doc(db, `reservas/${MT1}`), { status: 'confirmado', atualizadoEm: serverTimestamp(), ...decisaoDoDono() });
   b.update(vagaRef(db), { empresaId: E, codigo: MT1, informado: true, atualizadoEm: serverTimestamp() });
   await assertSucceeds(b.commit());
   await assertSucceeds(contato(ADMIN));
@@ -1097,7 +1104,7 @@ test('pacote 55: o dono devolve e a vaga fica livre; ninguém apaga', async () =
   await semearVaga({ vaga: { informado: true }, reserva: { status: 'informado' } });
   const db = como(DONO);
   const b = writeBatch(db);
-  b.update(doc(db, `reservas/${MT1}`), { status: 'devolvido', atualizadoEm: serverTimestamp() });
+  b.update(doc(db, `reservas/${MT1}`), { status: 'devolvido', atualizadoEm: serverTimestamp(), ...decisaoDoDono() });
   b.update(vagaRef(db), { informado: false, expiraEm: serverTimestamp(), atualizadoEm: serverTimestamp() });
   await assertSucceeds(b.commit());
   await assertFails(getDoc(doc(como(ADMIN), `oportunidades/${COD}/privado/contato`)));
@@ -1125,4 +1132,139 @@ test('pacote 55: o dono altera os minutos de reserva nas regras gerais (1 a 60)'
   await assertFails(setDoc(doc(como(DONO), 'config/regras'), { ...base, minutosReserva: 0 }));
   await assertFails(setDoc(doc(como(DONO), 'config/regras'), { ...base, minutosReserva: 61 }));
   await assertFails(setDoc(doc(como(ADMIN), 'config/regras'), { ...base, minutosReserva: 15 }));
+});
+
+// ---------------------------------------------------------------------------
+// Pacote 57 — Oportunidade completa: vagas, prazo, endereço do cliente, liberados, envios, Pix completo
+// ---------------------------------------------------------------------------
+const criarOp = (extra = {}) => setDoc(doc(como(DONO), `oportunidades/${COD}`), opDoc(extra));
+const criarContato = (extra = {}) => setDoc(doc(como(DONO), `oportunidades/${COD}/privado/contato`), contatoDoc(extra));
+
+test('pacote 57: a oportunidade exige serviços, tipo, aparelhos, vagas (1 a 5) e prazo', async () => {
+  await semear();
+  await assertSucceeds(criarOp());
+  await semear();
+  await assertSucceeds(criarOp({ vagas: 5, aparelhos: 20, tipoAtendimento: 'urgente', servicos: ['A', 'B'], servico: 'A + B' }));
+  for (const [extra, motivo] of [
+    [{ servicos: [] }, 'sem serviço'],
+    [{ servicos: ['a', 'b', 'c', 'd', 'e', 'f'] }, 'mais de 5 serviços'],
+    [{ tipoAtendimento: 'x' }, 'tipo inválido'],
+    [{ aparelhos: 0 }, 'zero aparelhos'],
+    [{ aparelhos: 21 }, 'aparelhos demais'],
+    [{ vagas: 0 }, 'zero vagas'],
+    [{ vagas: 6 }, 'vagas demais'],
+    [{ vagasPreenchidas: 1 }, 'já nasce com vaga preenchida'],
+    [{ expiraEm: dia(-1) }, 'prazo no passado'],
+    [{ expiraEm: dia(40) }, 'prazo longo demais'],
+    [{ expiraEm: 'amanhã' }, 'prazo que não é data'],
+  ]) {
+    await semear();
+    await assertFails(criarOp(extra), motivo);
+  }
+  await semear();
+  const { vagas, ...semVagas } = opDoc();
+  await assertFails(setDoc(doc(como(DONO), `oportunidades/${COD}`), semVagas), 'sem o campo vagas');
+});
+
+test('pacote 57: o contato do cliente exige endereço e a autorização (consentimento)', async () => {
+  await semear();
+  await assertSucceeds(criarOp());
+  await assertSucceeds(criarContato({ complemento: 'Apto 1', referencia: 'Perto do mercado', observacoes: 'Portaria até 17h' }));
+  for (const [extra, motivo] of [
+    [{ consentimento: false }, 'sem autorização do cliente'],
+    [{ rua: '' }, 'sem rua'],
+    [{ numero: '' }, 'sem número'],
+    [{ observacoes: 'x'.repeat(201) }, 'observação longa'],
+    [{ extra: 1 }, 'campo a mais'],
+  ]) {
+    await semear();
+    await assertSucceeds(criarOp());
+    await assertFails(criarContato(extra), motivo);
+  }
+  await semear();
+  await assertSucceeds(criarOp());
+  const { consentimento, ...semConsentimento } = contatoDoc();
+  await assertFails(setDoc(doc(como(DONO), `oportunidades/${COD}/privado/contato`), semConsentimento), 'campo de autorização ausente');
+});
+
+test('pacote 57: com mais de uma vaga todos reservam sem trava; com 1 vaga a trava continua', async () => {
+  await semearOportunidade({ vagas: 2, destinatarios: [E, 'emp2'] });
+  const sozinha = (u, cod, empresa) => setDoc(doc(como(u), `reservas/${cod}`), reservaDoc({ empresaId: empresa }));
+  await assertSucceeds(sozinha(ADMIN, MT1, E));
+  await assertSucceeds(sozinha(OUTRO, MT2, 'emp2'));
+  await assertFails(sozinha(TEC, 'MT-CCCCCC', E), 'técnico não reserva');
+  await semearOportunidade({ vagas: 1 });
+  await assertFails(sozinha(ADMIN, MT1, E), 'com 1 vaga precisa travar a vaga no mesmo lote');
+});
+
+test('pacote 57: o dono confirma e conta a vaga; liberados dá acesso ao contato (qualquer número de vagas)', async () => {
+  await semearOportunidade({ vagas: 2, destinatarios: [E, 'emp2'] });
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), `reservas/${MT1}`), reservaDoc({ status: 'informado', criadoEm: dia(-1), atualizadoEm: dia(-1) }));
+  });
+  const contato = (u) => getDoc(doc(como(u), `oportunidades/${COD}/privado/contato`));
+  await assertFails(contato(ADMIN), 'antes da confirmação');
+  // confirmação sem registrar quem decidiu é recusada
+  const sem = como(DONO);
+  await assertFails(updateDoc(doc(sem, `reservas/${MT1}`), { status: 'confirmado', atualizadoEm: serverTimestamp() }), 'sem quem decidiu');
+  await assertFails(updateDoc(doc(sem, `reservas/${MT1}`), { status: 'confirmado', atualizadoEm: serverTimestamp(), ...decisaoDoDono({ decididoPor: 'outro-uid' }) }), 'decidiu em nome de outro');
+  const db = como(DONO);
+  const b = writeBatch(db);
+  b.update(doc(db, `reservas/${MT1}`), { status: 'confirmado', atualizadoEm: serverTimestamp(), ...decisaoDoDono() });
+  b.set(doc(db, `oportunidades/${COD}/liberados/${E}`), { codigo: MT1, criadoEm: serverTimestamp() });
+  b.update(doc(db, `oportunidades/${COD}`), { vagasPreenchidas: 1, atualizadoEm: serverTimestamp() });
+  await assertSucceeds(b.commit());
+  await assertSucceeds(contato(ADMIN));
+  await assertFails(contato(OUTRO), 'quem não pagou continua sem ver');
+  await assertSucceeds(getDoc(doc(como(ADMIN), `oportunidades/${COD}/liberados/${E}`)));
+  await assertFails(getDoc(doc(como(OUTRO), `oportunidades/${COD}/liberados/${E}`)));
+  await assertFails(setDoc(doc(como(ADMIN), `oportunidades/${COD}/liberados/${E}`), { codigo: MT1, criadoEm: serverTimestamp() }), 'prestador não se libera');
+  await assertFails(setDoc(doc(como(OUTRO), `oportunidades/${COD}/liberados/emp2`), { codigo: MT2, criadoEm: serverTimestamp() }), 'nem o outro');
+  await assertFails(deleteDoc(doc(como(DONO), `oportunidades/${COD}/liberados/${E}`)), 'ninguém apaga');
+});
+
+test('pacote 57: o contador de vagas só sobe até o limite e só o dono mexe', async () => {
+  await semearOportunidade({ vagas: 2 });
+  const ref = (u) => doc(como(u), `oportunidades/${COD}`);
+  await assertSucceeds(updateDoc(ref(DONO), { vagasPreenchidas: 1, atualizadoEm: serverTimestamp() }));
+  await assertSucceeds(updateDoc(ref(DONO), { vagasPreenchidas: 2, atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(ref(DONO), { vagasPreenchidas: 3, atualizadoEm: serverTimestamp() }), 'mais que as vagas');
+  await assertFails(updateDoc(ref(DONO), { vagasPreenchidas: -1, atualizadoEm: serverTimestamp() }), 'negativo');
+  await assertFails(updateDoc(ref(DONO), { vagas: 5, atualizadoEm: serverTimestamp() }), 'vagas não mudam depois');
+  await assertFails(updateDoc(ref(ADMIN), { vagasPreenchidas: 0, atualizadoEm: serverTimestamp() }), 'prestador não mexe');
+});
+
+test('pacote 57: sem vagas livres ou depois do prazo ninguém reserva', async () => {
+  const reservar = (u) => setDoc(doc(como(u), `reservas/${MT1}`), reservaDoc());
+  await semearOportunidade({ vagas: 2, vagasPreenchidas: 2 });
+  await assertFails(reservar(ADMIN), 'vagas preenchidas');
+  await semearOportunidade({ vagas: 2, expiraEm: dia(-1) });
+  await assertFails(reservar(ADMIN), 'prazo vencido');
+  await semearOportunidade({ vagas: 2, expiraEm: dia(1) });
+  await assertSucceeds(reservar(ADMIN));
+});
+
+test('pacote 57: o acompanhamento do envio das mensagens é só do dono', async () => {
+  await semearOportunidade();
+  const envio = (u, extra = {}) => setDoc(doc(como(u), `oportunidades/${COD}/envios/${E}`), { primeira: 'preparada', segunda: 'nenhuma', atualizadoEm: serverTimestamp(), ...extra });
+  await assertSucceeds(envio(DONO));
+  await assertSucceeds(envio(DONO, { primeira: 'enviada' }));
+  await assertFails(envio(DONO, { primeira: 'talvez' }), 'estado inválido');
+  await assertFails(envio(DONO, { extra: 1 }), 'campo a mais');
+  await assertFails(envio(ADMIN), 'prestador não grava');
+  await assertFails(getDoc(doc(como(ADMIN), `oportunidades/${COD}/envios/${E}`)), 'prestador não lê');
+  await assertSucceeds(getDoc(doc(como(DONO), `oportunidades/${COD}/envios/${E}`)));
+  await assertFails(deleteDoc(doc(como(DONO), `oportunidades/${COD}/envios/${E}`)));
+});
+
+test('pacote 57: o dono grava o Pix completo e a taxa padrão (com limites)', async () => {
+  const base = { diasTeste: 7, descontoLancamentoAtivo: false, descontoLancamentoPercentual: 0, atualizadoEm: serverTimestamp() };
+  const pix = { chavePix: 'a@b.com', tipoChavePix: 'email', titularPix: 'O Esquimó', instituicaoPix: 'Inter', taxaPadraoCentavos: 4000 };
+  await assertSucceeds(setDoc(doc(como(DONO), 'config/regras'), { ...base, ...pix }));
+  await assertSucceeds(setDoc(doc(como(DONO), 'config/regras'), { ...base, ...pix, tipoChavePix: '' }));
+  await assertFails(setDoc(doc(como(DONO), 'config/regras'), { ...base, ...pix, tipoChavePix: 'telepatia' }), 'tipo inválido');
+  await assertFails(setDoc(doc(como(DONO), 'config/regras'), { ...base, ...pix, titularPix: 'x'.repeat(101) }), 'titular longo');
+  await assertFails(setDoc(doc(como(DONO), 'config/regras'), { ...base, ...pix, taxaPadraoCentavos: -1 }), 'taxa negativa');
+  await assertFails(setDoc(doc(como(DONO), 'config/regras'), { ...base, ...pix, taxaPadraoCentavos: 40.5 }), 'taxa fracionada');
+  await assertFails(setDoc(doc(como(ADMIN), 'config/regras'), { ...base, ...pix }), 'só o dono grava');
 });

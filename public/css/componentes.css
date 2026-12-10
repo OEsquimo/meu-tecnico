@@ -1271,3 +1271,22 @@ body.com-barra-servico .barra-adicionar__espaco { height: 140px; }
   font-weight: 800;
   color: var(--cor-primaria);
 }
+
+/* Serviços já escolhidos (botão com ✕ para tirar) e campos lado a lado (Pacote 57) */
+.chip--marcado {
+  border: 2px solid var(--cor-primaria);
+  background: var(--cor-primaria);
+  color: #fff;
+  border-radius: 999px;
+  padding: 8px 14px;
+  min-height: 44px;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.linha-campos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.linha-campos > * { min-width: 0; }

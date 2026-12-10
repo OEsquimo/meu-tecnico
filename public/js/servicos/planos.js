@@ -46,6 +46,10 @@ export async function salvarRegras(dados) {
     instrucoesPagamento: dados.instrucoesPagamento ?? '',
     chavePix: dados.chavePix ?? '',
     minutosReserva: dados.minutosReserva ?? 10,
+    tipoChavePix: dados.tipoChavePix ?? '',
+    titularPix: dados.titularPix ?? '',
+    instituicaoPix: dados.instituicaoPix ?? '',
+    taxaPadraoCentavos: dados.taxaPadraoCentavos ?? 0,
     atualizadoEm: AGORA,
   })]);
 }

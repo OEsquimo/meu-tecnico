@@ -78,12 +78,12 @@ with sync_playwright() as p:
     nomes = [n.strip() for n in a.locator(".dados--empilhados dt").all_inner_texts()]
     ok("Empresa" not in nomes and "E-mail do administrador" in nomes, "nome igual ao da empresa: a linha Empresa some e o resto continua")
 
-    # seleção do serviço
+    # seleção do serviço (Pacote 56; desde o Pacote 57 escolhe vários e só da lista dos prestadores Ligados)
     ir(a, "/dono/oportunidades/nova"); a.wait_for_selector("#form-op")
-    ok(a.locator("#form-op select[name=servico], #form-op input[name=servico][type=text]").count() == 0, "serviço não é mais campo de digitar com sugestão embaixo")
-    ok(a.inner_text("#texto-servico").strip() == "Escolha o serviço", "campo fechado mostra 'Escolha o serviço'")
+    ok(a.locator("#form-op select[name=servico], #form-op input[name=servico][type=text]").count() == 0, "serviço não é campo de digitar com sugestão embaixo")
+    ok(a.inner_text("#texto-servico").strip() == "+ Adicionar serviço", "campo fechado mostra '+ Adicionar serviço'")
     a.click("#form-op [type=submit]"); a.wait_for_timeout(500)
-    ok("Diga qual serviço" in texto(a), "sem escolher, avisa no campo")
+    ok("Escolha pelo menos um serviço" in texto(a), "sem escolher, avisa no campo")
     a.click("#campo-servico"); a.wait_for_selector("dialog[open] [data-busca]"); a.wait_for_timeout(300)
     itens = a.locator("dialog[open] .lista-opcoes__item[data-valor]").all_inner_texts()
     ok("Limpeza" in [i.strip() for i in itens] and any("Instalação" in i for i in itens), f"lista mostra os serviços dos prestadores ({len(itens)})")
@@ -93,20 +93,16 @@ with sync_playwright() as p:
     itens = [i.strip() for i in a.locator("dialog[open] .lista-opcoes__item[data-valor]").all_inner_texts()]
     ok(any(i.startswith("Instalação") for i in itens) and "Limpeza" not in itens, "busca filtra sem acento nem maiúscula")
     a.fill("dialog[open] [data-busca]", "Troca de capacitor"); a.wait_for_timeout(200)
-    ok(a.locator("dialog[open] .lista-opcoes__item--extra").inner_text().strip().startswith("+ Usar"), "texto que não está na lista oferece 'Usar …'")
+    ok(a.locator("dialog[open] .lista-opcoes__item--extra").count() == 0 and a.locator("dialog[open] .lista-opcoes__item[data-valor]").count() == 0, "serviço fora da lista NÃO pode ser digitado (só da lista dos prestadores)")
     a.fill("dialog[open] [data-busca]", ""); a.wait_for_timeout(200)
     a.locator("dialog[open] .lista-opcoes__item[data-valor='Limpeza']").click(); a.wait_for_timeout(400)
-    ok(a.locator("dialog[open]").count() == 0 and a.inner_text("#texto-servico").strip() == "Limpeza", "escolher fecha a lista e mostra no campo")
-    a.fill("input[name=cidade]", "Campinas"); a.fill("input[name=valor]", "40")
-    a.fill("input[name=clienteNome]", "Maria Cliente"); a.fill("input[name=clienteWhatsapp]", "19988887777")
-    a.click("#form-op [type=submit]"); a.wait_for_selector("#form-dest"); a.wait_for_timeout(300)
-    ok("Limpeza" in texto(a) and a.locator("input[name=dest]:checked").count() == 1, "segue para 'Quem recebe?' com o serviço e o prestador sugerido")
-    a.click("button:has-text('Voltar e editar')"); a.wait_for_selector("#form-op"); a.wait_for_timeout(300)
-    ok(a.inner_text("#texto-servico").strip() == "Limpeza", "voltar e editar mantém o serviço escolhido")
-    # texto livre
+    ok(a.locator("dialog[open]").count() == 0 and a.locator("[data-servicos-escolhidos] button:has-text('Limpeza')").count() == 1, "escolher fecha a lista e mostra o serviço como etiqueta")
     a.click("#campo-servico"); a.wait_for_selector("dialog[open] [data-busca]")
-    a.fill("dialog[open] [data-busca]", "Troca de capacitor"); a.press("dialog[open] [data-busca]", "Enter"); a.wait_for_timeout(300)
-    ok(a.inner_text("#texto-servico").strip() == "Troca de capacitor", "serviço fora da lista pode ser digitado")
+    itens = [i.strip() for i in a.locator("dialog[open] .lista-opcoes__item[data-valor]").all_inner_texts()]
+    ok("Limpeza" not in itens, "serviço já escolhido sai da lista")
+    a.keyboard.press("Escape"); a.wait_for_timeout(300)
+    a.click("[data-servicos-escolhidos] button:has-text('Limpeza')"); a.wait_for_timeout(300)
+    ok(a.locator("[data-servicos-escolhidos]").count() == 0, "tocar na etiqueta tira o serviço")
 
     ok(not erros, f"sem erros no console: {erros[:3]}")
     nav.close()

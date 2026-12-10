@@ -225,7 +225,14 @@ service cloud.firestore {
       return temUsuario() && dadosUsuario().papel == 'admin' && dadosUsuario().ativo == true
         && dadosUsuario().empresaId in get(opPath(cod)).data.destinatarios;
     }
-    function oportunidadeAberta(cod) { return get(opPath(cod)).data.status == 'aberta'; }
+    // aberta = não cancelada, não vencida e ainda com vaga (Pacote 57; oportunidades antigas não têm esses campos)
+    function oportunidadeAberta(cod) {
+      return get(opPath(cod)).data.status == 'aberta'
+        && (get(opPath(cod)).data.get('expiraEm', null) == null || get(opPath(cod)).data.expiraEm > request.time)
+        && get(opPath(cod)).data.get('vagasPreenchidas', 0) < get(opPath(cod)).data.get('vagas', 1);
+    }
+    function vagasDaOp(cod) { return get(opPath(cod)).data.get('vagas', 1); }
+    function liberadoPath(cod, emp) { return /databases/$(database)/documents/oportunidades/$(cod)/liberados/$(emp); }
     function minutosReserva() {
       return exists(/databases/$(database)/documents/config/regras)
         ? get(/databases/$(database)/documents/config/regras).data.get('minutosReserva', 10) : 10;
@@ -239,10 +246,11 @@ service cloud.firestore {
     function reservaPath(c) { return /databases/$(database)/documents/reservas/$(c); }
     // contato do cliente liberado: a vaga é desta empresa e a reserva dela foi confirmada pelo dono
     function contatoLiberado(cod) {
-      return exists(vagaPath(cod))
+      return exists(liberadoPath(cod, dadosUsuario().empresaId))
+        || (exists(vagaPath(cod))
         && get(vagaPath(cod)).data.empresaId == dadosUsuario().empresaId
         && get(reservaPath(get(vagaPath(cod)).data.codigo)).data.status == 'confirmado'
-        && get(reservaPath(get(vagaPath(cod)).data.codigo)).data.empresaId == dadosUsuario().empresaId;
+        && get(reservaPath(get(vagaPath(cod)).data.codigo)).data.empresaId == dadosUsuario().empresaId);
     }
 
     match /oportunidades/{codigo} {
@@ -254,23 +262,34 @@ service cloud.firestore {
 
       allow create: if ehDonoApp()
         && codigo.matches('^[2-9A-HJKMNP-Z]{8}$')
-        && request.resource.data.keys().hasOnly(['servico', 'cidade', 'bairro', 'resumo', 'valorCentavos', 'destinatarios', 'status', 'criadoEm', 'atualizadoEm'])
-        && request.resource.data.servico is string && request.resource.data.servico.matches('^.{2,60}$')
+        && request.resource.data.keys().hasOnly(['servico', 'servicos', 'tipoAtendimento', 'aparelhos', 'cidade', 'bairro', 'resumo', 'valorCentavos', 'vagas', 'vagasPreenchidas', 'expiraEm', 'destinatarios', 'status', 'criadoEm', 'atualizadoEm'])
+        && request.resource.data.servico is string && request.resource.data.servico.matches('^.{2,250}$')
+        && request.resource.data.servicos is list && request.resource.data.servicos.size() >= 1 && request.resource.data.servicos.size() <= 5
+        && request.resource.data.tipoAtendimento in ['residencial', 'comercial', 'urgente']
+        && request.resource.data.aparelhos is int && request.resource.data.aparelhos >= 1 && request.resource.data.aparelhos <= 20
         && request.resource.data.cidade is string && request.resource.data.cidade.matches('^.{2,60}$')
         && request.resource.data.bairro is string && request.resource.data.bairro.matches('^.{0,60}$')
         && request.resource.data.resumo is string && request.resource.data.resumo.matches('^[\\s\\S]{0,200}$')
         && request.resource.data.valorCentavos is int
         && request.resource.data.valorCentavos > 0 && request.resource.data.valorCentavos <= 100000000
+        && request.resource.data.vagas is int && request.resource.data.vagas >= 1 && request.resource.data.vagas <= 5
+        && request.resource.data.vagasPreenchidas == 0
+        && request.resource.data.expiraEm is timestamp
+        && request.resource.data.expiraEm > request.time
+        && request.resource.data.expiraEm <= request.time + duration.value(31, 'd')
         && request.resource.data.destinatarios is list
         && request.resource.data.destinatarios.size() >= 1 && request.resource.data.destinatarios.size() <= 30
         && request.resource.data.status == 'aberta'
         && request.resource.data.criadoEm == request.time
         && request.resource.data.atualizadoEm == request.time;
 
-      // só o dono cancela (nada mais muda)
+      // só o dono cancela ou conta uma vaga preenchida (nada mais muda)
       allow update: if ehDonoApp()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'atualizadoEm'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'vagasPreenchidas', 'atualizadoEm'])
         && request.resource.data.status in ['aberta', 'cancelada']
+        && (!('vagasPreenchidas' in request.resource.data.diff(resource.data).affectedKeys())
+            || (request.resource.data.vagasPreenchidas is int && request.resource.data.vagasPreenchidas >= 0
+                && request.resource.data.vagasPreenchidas <= resource.data.get('vagas', 1)))
         && request.resource.data.atualizadoEm == request.time;
 
       allow delete: if false;
@@ -319,11 +338,39 @@ service cloud.firestore {
         allow read: if ehDonoApp() || (eDestinatario(codigo) && contatoLiberado(codigo));
         allow create: if ehDonoApp()
           && doc == 'contato'
-          && request.resource.data.keys().hasOnly(['nome', 'whatsapp', 'criadoEm'])
+          && request.resource.data.keys().hasOnly(['nome', 'whatsapp', 'rua', 'numero', 'complemento', 'referencia', 'observacoes', 'consentimento', 'criadoEm'])
           && request.resource.data.nome is string && request.resource.data.nome.matches('^.{2,60}$')
           && request.resource.data.whatsapp is string && request.resource.data.whatsapp.matches('^55[0-9]{10,11}$')
+          && request.resource.data.rua is string && request.resource.data.rua.matches('^.{2,100}$')
+          && request.resource.data.numero is string && request.resource.data.numero.matches('^.{1,15}$')
+          && request.resource.data.complemento is string && request.resource.data.complemento.matches('^.{0,60}$')
+          && request.resource.data.referencia is string && request.resource.data.referencia.matches('^.{0,100}$')
+          && request.resource.data.observacoes is string && request.resource.data.observacoes.matches('^[\\s\\S]{0,200}$')
+          && request.resource.data.consentimento == true
           && request.resource.data.criadoEm == request.time;
         allow update, delete: if false;
+      }
+
+      // Quem já teve o contato liberado (Pacote 57): o dono grava ao confirmar o pagamento; vale para qualquer número de vagas.
+      match /liberados/{emp} {
+        allow read: if ehDonoApp() || ehAdmin(emp);
+        allow create: if ehDonoApp()
+          && request.resource.data.keys().hasOnly(['codigo', 'criadoEm'])
+          && codigoMT(request.resource.data.codigo)
+          && request.resource.data.criadoEm == request.time;
+        allow update, delete: if false;
+      }
+
+      // Acompanhamento do envio das mensagens de WhatsApp (Pacote 57): só o dono lê e grava.
+      // "preparada" = o dono abriu o WhatsApp com o texto pronto; "enviada" = o dono confirmou que enviou.
+      match /envios/{emp} {
+        allow read: if ehDonoApp();
+        allow create, update: if ehDonoApp()
+          && request.resource.data.keys().hasOnly(['primeira', 'segunda', 'atualizadoEm'])
+          && request.resource.data.primeira in ['nenhuma', 'preparada', 'enviada']
+          && request.resource.data.segunda in ['nenhuma', 'preparada', 'enviada']
+          && request.resource.data.atualizadoEm == request.time;
+        allow delete: if false;
       }
     }
 
@@ -347,8 +394,10 @@ service cloud.firestore {
         && request.resource.data.criadoEm == request.time
         && request.resource.data.atualizadoEm == request.time
         && prazoValido(request.resource.data.expiraEm)
-        && getAfter(vagaPath(request.resource.data.oportunidadeId)).data.codigo == rid
-        && getAfter(vagaPath(request.resource.data.oportunidadeId)).data.empresaId == request.resource.data.empresaId;
+        // com 1 vaga a reserva trava a vaga (mesmo lote); com mais vagas todos podem pagar ao mesmo tempo e o dono confirma os primeiros
+        && (vagasDaOp(request.resource.data.oportunidadeId) > 1
+            || (getAfter(vagaPath(request.resource.data.oportunidadeId)).data.codigo == rid
+                && getAfter(vagaPath(request.resource.data.oportunidadeId)).data.empresaId == request.resource.data.empresaId));
 
       allow update:
         // o prestador avisa que pagou
@@ -361,9 +410,12 @@ service cloud.firestore {
         // o dono confere o Pix: confirma (libera o contato) ou devolve
         || (ehDonoApp()
               && resource.data.status in ['reservada', 'informado']
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'atualizadoEm'])
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'atualizadoEm', 'decididoPor', 'decididoPorNome', 'decididoEm'])
               && request.resource.data.status in ['confirmado', 'devolvido']
-              && request.resource.data.atualizadoEm == request.time);
+              && request.resource.data.atualizadoEm == request.time
+              && request.resource.data.decididoPor == request.auth.uid
+              && request.resource.data.decididoEm == request.time
+              && request.resource.data.decididoPorNome is string && request.resource.data.decididoPorNome.size() <= 100);
 
       allow delete: if false;
     }
@@ -381,7 +433,7 @@ service cloud.firestore {
     match /config/regras {
       allow read: if logado();
       allow write: if ehDonoApp()
-        && request.resource.data.keys().hasOnly(['diasTeste', 'descontoLancamentoAtivo', 'descontoLancamentoPercentual', 'whatsappVendas', 'instrucoesPagamento', 'chavePix', 'minutosReserva', 'atualizadoEm'])
+        && request.resource.data.keys().hasOnly(['diasTeste', 'descontoLancamentoAtivo', 'descontoLancamentoPercentual', 'whatsappVendas', 'instrucoesPagamento', 'chavePix', 'tipoChavePix', 'titularPix', 'instituicaoPix', 'taxaPadraoCentavos', 'minutosReserva', 'atualizadoEm'])
         && request.resource.data.diasTeste is int
         && request.resource.data.diasTeste >= 0
         && request.resource.data.diasTeste <= 90
@@ -392,6 +444,10 @@ service cloud.firestore {
         && (!('whatsappVendas' in request.resource.data) || (request.resource.data.whatsappVendas is string && request.resource.data.whatsappVendas.size() <= 20))
         && (!('instrucoesPagamento' in request.resource.data) || (request.resource.data.instrucoesPagamento is string && request.resource.data.instrucoesPagamento.size() <= 500))
         && (!('chavePix' in request.resource.data) || (request.resource.data.chavePix is string && request.resource.data.chavePix.size() <= 100))
+        && (!('tipoChavePix' in request.resource.data) || request.resource.data.tipoChavePix in ['', 'cpf_cnpj', 'celular', 'email', 'aleatoria'])
+        && (!('titularPix' in request.resource.data) || (request.resource.data.titularPix is string && request.resource.data.titularPix.size() <= 100))
+        && (!('instituicaoPix' in request.resource.data) || (request.resource.data.instituicaoPix is string && request.resource.data.instituicaoPix.size() <= 60))
+        && (!('taxaPadraoCentavos' in request.resource.data) || (request.resource.data.taxaPadraoCentavos is int && request.resource.data.taxaPadraoCentavos >= 0 && request.resource.data.taxaPadraoCentavos <= 100000000))
         && (!('minutosReserva' in request.resource.data) || (request.resource.data.minutosReserva is int && request.resource.data.minutosReserva >= 1 && request.resource.data.minutosReserva <= 60));
     }
 
