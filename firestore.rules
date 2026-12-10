@@ -366,9 +366,10 @@ service cloud.firestore {
       match /envios/{emp} {
         allow read: if ehDonoApp();
         allow create, update: if ehDonoApp()
-          && request.resource.data.keys().hasOnly(['primeira', 'segunda', 'atualizadoEm'])
+          && request.resource.data.keys().hasOnly(['primeira', 'segunda', 'contato', 'atualizadoEm'])
           && request.resource.data.primeira in ['nenhuma', 'preparada', 'enviada']
           && request.resource.data.segunda in ['nenhuma', 'preparada', 'enviada']
+          && (!('contato' in request.resource.data) || request.resource.data.contato in ['nenhuma', 'preparada', 'enviada'])
           && request.resource.data.atualizadoEm == request.time;
         allow delete: if false;
       }

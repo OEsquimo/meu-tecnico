@@ -132,7 +132,7 @@ with sync_playwright() as p:
     ok("Preparada, falta enviar" in texto(a) and "Enviada" not in texto(a).replace("Preparada, falta enviar", ""), "abrir o WhatsApp só marca 'Preparada', nunca 'Enviada'")
     a.click("[data-prestador] button:has-text('Abrir WhatsApp')"); a.wait_for_timeout(1000)
     ok("Preparada, falta enviar" in texto(a), "abrir de novo continua 'Preparada'")
-    a.click("[data-prestador] button:has-text('Marcar enviada')"); a.wait_for_timeout(1200)
+    a.click("[data-prestador] button:has-text('Marcar enviado')"); a.wait_for_timeout(1200)
     t = texto(a)
     ok("Enviada" in t and a.locator("[data-prestador] button:has-text('Abrir WhatsApp')").count() == 0, "dono confirma: 'Enviada' e some o botão")
 
@@ -158,15 +158,15 @@ with sync_playwright() as p:
     ok("1 de 2 preenchidas" in t, "confirmar conta uma vaga: 1 de 2")
     ok(a.locator("[data-decisao]").count() == 1 and "Confirmado por" in a.inner_text("[data-decisao]") and " em " in a.inner_text("[data-decisao]"), "registra quem confirmou e quando")
     a.evaluate("window.__abertos = []; window.open = (u) => { window.__abertos.push(u); return null; }")
-    ok("2ª mensagem" in t and "Não enviada" in t, "depois de confirmar aparece a 2ª mensagem, não enviada")
-    a.click("button:has-text('Enviar dados completos')"); a.wait_for_timeout(1200)
+    ok("1. Dados completos" in t and "2. Contato do cliente" in t and "Não enviada" in t, "depois de confirmar aparecem os 2 passos de envio, não enviados")
+    a.click("[data-passo='abrir-segunda'] button:has-text('Abrir WhatsApp')"); a.wait_for_timeout(1200)
     abertos = [u for u in a.evaluate("window.__abertos") if u]
     from urllib.parse import unquote
     msg = unquote(abertos[0]) if abertos else ""
     ok("wa.me/5519999990000" in abertos[0] and "Mariana Souza" in msg and "(81) 98877-4321" in msg and "Av. Norte-Sul, 1520" in msg and "Sala 804" in msg and "Em frente ao shopping" in msg and "Portaria até 17h" in msg, "2ª mensagem leva os dados completos do cliente")
-    ok("Preparada, falta enviar" in texto(a), "2ª mensagem fica 'Preparada' até o dono confirmar")
-    a.click("button:has-text('Marcar enviada')"); a.wait_for_timeout(1200)
-    ok(a.locator("button:has-text('Enviar dados completos')").count() == 0, "2ª mensagem marcada como enviada")
+    ok("Preparada, falta enviar" in texto(a), "dados completos ficam 'Preparados' até o dono confirmar")
+    a.click("[data-passo='abrir-segunda'] button:has-text('Marcar enviado')"); a.wait_for_timeout(1200)
+    ok(a.locator("[data-passo='abrir-segunda'] button").count() == 0, "dados completos marcados como enviados")
 
     # --- prestador vê o contato completo (liberado) ---
     trocar(a, "demo@meutecnico.app")
