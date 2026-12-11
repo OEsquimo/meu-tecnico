@@ -11,7 +11,7 @@ import { mostrarFalha } from './_auxiliar-admin.js';
 import { lerOportunidade, lerContato } from '../servicos/oportunidades.js';
 import { lerVaga, listarMinhasReservas, reservarOportunidade, informarPagamento } from '../servicos/reservas.js';
 import { lerRegras } from '../servicos/planos.js';
-import { ROTULOS_STATUS, TONS_STATUS, TIPOS_ATENDIMENTO, localDaOportunidade, situacaoDaOportunidade, vagasDaOportunidade, textoAparelhos, dadosPix } from '../dominio/oportunidades.js';
+import { ROTULOS_STATUS, TONS_STATUS, rotuloDoTipo, localDaOportunidade, situacaoDaOportunidade, vagasDaOportunidade, textoAparelhos, dadosPix } from '../dominio/oportunidades.js';
 import { formatarDataHoraBR } from '../dominio/datas.js';
 import { estadoDoPrestador, minutosDaReserva, tempoRestante, mensagemParaCliente, pagouForaDoPrazo } from '../dominio/reservas.js';
 import { formatarReais } from '../dominio/dinheiro.js';
@@ -53,7 +53,7 @@ export default async function montar(ctx) {
       <div class="linha linha--entre"><h2>${o.servico}</h2>${selo(ROTULOS_STATUS[situacao], TONS_STATUS[situacao] || '')}</div>
       ${listaDeDados([
         ['Local', localDaOportunidade(o)],
-        ['Atendimento', `${TIPOS_ATENDIMENTO[o.tipoAtendimento] || 'Residencial'} · ${textoAparelhos(o.aparelhos || 1)}`],
+        ['Atendimento', `${rotuloDoTipo(o.tipoAtendimento)} · ${textoAparelhos(o.aparelhos || 1)}`],
         ...(o.resumo ? [['Descrição', o.resumo]] : []),
         ['Valor da indicação', formatarReais(o.valorCentavos)],
         ...(vagasDaOportunidade(o) > 1 ? [['Vagas', `${vagasDaOportunidade(o) - (o.vagasPreenchidas || 0)} de ${vagasDaOportunidade(o)} livres`]] : []),

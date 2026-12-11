@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   servicosDisponiveis, prestadoresDosServicos, validarPassoServicos, validarPassoCliente, validarPassoEnvio, montarOportunidade,
-  situacaoDaOportunidade, vagasRestantes, vagasDaOportunidade, mensagemParcial, mensagemCompleta, dadosPix, primeiroNome,
+  situacaoDaOportunidade, vagasRestantes, vagasDaOportunidade, mensagemParcial, dadosPix, primeiroNome,
 } from '../../public/js/dominio/oportunidades.js';
 import { mascararTelefoneParcial } from '../../public/js/dominio/telefone.js';
 import { estadoDoPrestador } from '../../public/js/dominio/reservas.js';
@@ -145,12 +145,6 @@ test('1ª mensagem: só dados parciais (nome, telefone mascarado, bairro) e o Pi
   assert.match(m, /Pix \(E-mail\): financeiro@empresa.com.br/); assert.match(m, /Titular: O Esquimó LTDA/); assert.match(m, /Banco Inter/);
   assert.match(m, /#\/o\/ABCD2345/);
   for (const segredo of ['Souza', '98877', '4321', 'Aguiar', '1520']) assert.doesNotMatch(m, new RegExp(segredo), `${segredo} fica de fora`);
-});
-
-test('2ª mensagem: dados completos do cliente', () => {
-  const contato = validarPassoCliente(cliente).contato;
-  const m = mensagemCompleta({ prestadorNome: 'Ana', oportunidade: op1, contato });
-  for (const t of ['Mariana Souza', '(81) 98877-4321', 'Av. Conselheiro Aguiar, 1520', 'Apto 804', 'Boa Viagem', 'Em frente ao Shopping', 'Portaria até 17h']) assert.match(m, new RegExp(t.replace(/[()]/g, '\\$&')));
 });
 
 test('regras globais: Pix completo e taxa padrão', () => {

@@ -8,7 +8,7 @@ import { html, mostrar, aoClicar, confirmar, comCarregando, toast, mostrarErro }
 import { cabecalho, botao, aviso, selo, listaDeDados, esqueletos, estadoVazio } from '../nucleo/componentes.js';
 import { mostrarFalha } from './_auxiliar-admin.js';
 import { lerPerfil, pausarPrestador } from '../servicos/prestadores.js';
-import { situacaoDoPerfil, ROTULOS_DA_SITUACAO, TONS_DA_SITUACAO } from '../dominio/prestadores.js';
+import { situacaoDoPerfil, resumoDosServicos, areasDoPrestador, ehPrestadorExterno, AREAS_DE_ATUACAO, ROTULOS_DA_SITUACAO, TONS_DA_SITUACAO } from '../dominio/prestadores.js';
 import { formatarTelefone } from '../dominio/telefone.js';
 import { linkWhatsapp } from '../dominio/whatsapp.js';
 
@@ -39,13 +39,15 @@ export default async function montar(ctx) {
         <div class="linha linha--entre"><h2>${p.nome}</h2>${selo(ROTULOS_DA_SITUACAO[sit], TONS_DA_SITUACAO[sit])}</div>
         ${listaDeDados([
           ...(p.empresaNome && p.empresaNome !== p.nome ? [['Empresa', p.empresaNome]] : []),
-          ['E-mail do administrador', p.emailAdmin],
+          ...(ehPrestadorExterno(p) ? [['Cadastro', 'Feito por você · recebe só pelo WhatsApp']] : [['E-mail do administrador', p.emailAdmin]]),
           ['WhatsApp', formatarTelefone(p.whatsapp)],
           ['Atende', p.atende],
-          ['Serviços', p.servicos.join(', ')],
+          ['Serviços', resumoDosServicos(p)],
+          ['Área de atuação', areasDoPrestador(p).map((a) => AREAS_DE_ATUACAO[a]).join(', ')],
           ...(p.sobre ? [['Sobre', p.sobre]] : []),
         ], { empilhada: true })}
         ${botao({ texto: 'Abrir WhatsApp', href: linkWhatsapp(p.whatsapp, `Olá, ${p.nome}! Aqui é do Meu Técnico.`), externo: true, variante: 'whatsapp', iconeNome: 'whatsapp', bloco: true })}
+        ${ehPrestadorExterno(p) && botao({ texto: 'Editar cadastro', variante: 'secundario', href: `#/dono/prestadores/${p.id}/editar`, bloco: true })}
         ${botao({ texto: pausado ? 'Ligar de novo' : 'Pausar prestador', variante: pausado ? 'primario' : 'perigo', acao: 'pausar', bloco: true })}
       </section>
       <p class="texto-pequeno texto-suave">${pausado ? 'Pausado por você: ele não recebe indicações e não consegue desfazer.' : 'Pausar tira o prestador das escolhas de indicação. O perfil continua dele.'}</p>

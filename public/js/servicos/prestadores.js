@@ -6,6 +6,7 @@
 // =============================================================================
 
 import { listar, ler, gravar, operacao as op, AGORA } from '../nucleo/banco.js';
+import { gerarIdExterno } from '../dominio/prestadores.js';
 
 const COLECAO = 'prestadores';
 
@@ -34,4 +35,20 @@ export const listarPrestadores = () => listar(COLECAO, { limite: 500 });
 
 export async function pausarPrestador(empresaId, pausado) {
   await gravar([op.atualizar(`${COLECAO}/${empresaId}`, { pausadoPeloDono: pausado === true, atualizadoEm: AGORA })]);
+}
+
+// ---- Prestador sem login (Pacote 59): o dono cadastra e edita; ele recebe só pelo WhatsApp ----
+/** Cria o prestador sem login. O id é "ext-…" e o próprio nome faz o papel de nome da empresa. Devolve o id. */
+export async function criarPrestadorExterno(dados) {
+  const id = gerarIdExterno();
+  await gravar([op.criar(`${COLECAO}/${id}`, {
+    empresaId: id, empresaNome: dados.nome, emailAdmin: '', ...dados,
+    externo: true, naRede: true, pausadoPeloDono: false, criadoEm: AGORA, atualizadoEm: AGORA,
+  })]);
+  return id;
+}
+
+/** Edita o cadastro de um prestador sem login (só o dono). */
+export async function salvarPrestadorExterno(id, dados) {
+  await gravar([op.atualizar(`${COLECAO}/${id}`, { ...dados, empresaNome: dados.nome, atualizadoEm: AGORA })]);
 }

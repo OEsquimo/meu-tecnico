@@ -16,19 +16,29 @@ export const MAXIMO_NOME_SERVICO = 40;
 export const MAXIMO_ATENDE = 120;
 export const MAXIMO_SOBRE = 200;
 
+/** Onde o prestador atua (Pacote 59). É o mesmo tipo de atendimento da oportunidade. */
+export const AREAS_DE_ATUACAO = { residencial: 'Residencial', comercial: 'Comercial', industrial: 'Industrial' };
+export const TODAS_AS_AREAS = Object.keys(AREAS_DE_ATUACAO);
+
 const texto = (v) => String(v ?? '').trim();
 
 /** Valida o formulário do perfil. Devolve { valido, erros, dados } como as outras validações. */
-export function validarPerfil({ nome, servicos, atende, whatsapp, sobre, ativo }) {
+export function validarPerfil({ nome, servicos, atende, whatsapp, sobre, ativo, areas, todosServicos }) {
   const erros = {};
   const n = texto(nome);
   if (n.length < 2) erros.nome = 'Digite o nome que aparece na rede.';
   else if (n.length > MAXIMO_NOME) erros.nome = `O nome está muito longo (máximo ${MAXIMO_NOME} letras).`;
 
+  const todos = todosServicos === true || todosServicos === 'on' || todosServicos === 'true';
   const lista = [...new Set((Array.isArray(servicos) ? servicos : servicos ? [servicos] : []).map(texto).filter(Boolean))];
-  if (lista.length === 0) erros.servicos = 'Escolha ao menos um serviço que você faz.';
+  if (todos) { /* "Todos": faz qualquer serviço, até os que não estão na lista */ }
+  else if (lista.length === 0) erros.servicos = 'Escolha ao menos um serviço que você faz.';
   else if (lista.length > MAXIMO_SERVICOS) erros.servicos = `Escolha no máximo ${MAXIMO_SERVICOS} serviços.`;
   else if (lista.some((s) => s.length > MAXIMO_NOME_SERVICO)) erros.servicos = 'Um dos nomes de serviço é longo demais.';
+
+  // quem não informa a área (cadastros antigos) atua em todas
+  const listaAreas = areas === undefined ? [...TODAS_AS_AREAS] : [...new Set((Array.isArray(areas) ? areas : areas ? [areas] : []).map(texto))].filter((x) => TODAS_AS_AREAS.includes(x));
+  if (listaAreas.length === 0) erros.areas = 'Marque onde você atua: residencial, comercial ou industrial.';
 
   const a = texto(atende);
   if (a.length < 2) erros.atende = 'Informe a cidade (e bairros, se quiser) que você atende.';
@@ -44,7 +54,7 @@ export function validarPerfil({ nome, servicos, atende, whatsapp, sobre, ativo }
   const s = texto(sobre);
   if (s.length > MAXIMO_SOBRE) erros.sobre = `Máximo ${MAXIMO_SOBRE} letras (você digitou ${s.length}).`;
 
-  return { valido: Object.keys(erros).length === 0, erros, dados: { nome: n, servicos: lista, atende: a, whatsapp: zap, sobre: s, ativo: ativo !== false && ativo !== 'pausado' } };
+  return { valido: Object.keys(erros).length === 0, erros, dados: { nome: n, servicos: todos ? lista.slice(0, MAXIMO_SERVICOS) : lista, todosServicos: todos, areas: listaAreas, atende: a, whatsapp: zap, sobre: s, ativo: ativo !== false && ativo !== 'pausado' } };
 }
 
 /**
@@ -57,6 +67,24 @@ export function situacaoDoPerfil(perfil) {
   if (perfil.pausadoPeloDono === true) return 'pausado-dono';
   if (perfil.ativo === false) return 'pausado';
   return 'ligado';
+}
+
+/** Áreas em que atua. Cadastro antigo (sem o campo) atua em todas. */
+export const areasDoPrestador = (p) => (Array.isArray(p?.areas) && p.areas.length > 0 ? p.areas : TODAS_AS_AREAS);
+
+/** Atende este tipo de atendimento? Tipos antigos (ex.: "urgente") não filtram ninguém. */
+export const atendeArea = (p, tipo) => !TODAS_AS_AREAS.includes(tipo) || areasDoPrestador(p).includes(tipo);
+
+/** Texto curto dos serviços do prestador. */
+export const resumoDosServicos = (p) => (p?.todosServicos === true ? 'Todos os serviços' : (p?.servicos || []).join(', '));
+
+/** Prestador cadastrado pelo dono, sem login: recebe só pelo WhatsApp (Pacote 59). */
+export const ehPrestadorExterno = (p) => p?.externo === true;
+
+/** Código do prestador sem login (vira o id do documento): "ext-" + 12 letras minúsculas/números. */
+export function gerarIdExterno(sorteio = (n) => globalThis.crypto.getRandomValues(new Uint8Array(n))) {
+  const alfabeto = 'abcdefghijkmnpqrstuvwxyz23456789';
+  return `ext-${Array.from(sorteio(12), (b) => alfabeto[b % alfabeto.length]).join('')}`;
 }
 
 /** Recebe indicações? (aparece nas escolhas do dono) */

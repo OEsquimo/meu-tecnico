@@ -504,3 +504,13 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - Compartilhar marca só "Preparada"; "Enviada" só quando o dono confirma em "Marcar enviado" (rótulo único em todos os envios).
 - Correção: oportunidade antiga sem rua/número não mostra mais "undefined" no endereço; só aparecem as partes que existem.
 - Envio automático do cartão pela API oficial do WhatsApp fica para o Pacote 60 (exige conta Meta).
+
+## Pacote 59 — Prestadores (Beta): um botão para enviar, área de atuação e prestador sem login
+- **Envio ao prestador, um botão por passo.** Saíram o texto de "dados completos" e o "Marcar enviado". Na 1ª mensagem o botão é "Abrir WhatsApp" e, depois de confirmado o pagamento, o único botão é "Compartilhar contato" (cartão do cliente). Tocar já marca "Enviada" e o botão passa a "Enviar de novo". Se o dono fechar o menu de compartilhar sem escolher, nada é marcado. O prestador vê só cidade e bairro antes de pagar e só o contato depois.
+- **Tipo de atendimento:** Residencial, Comercial ou Industrial. "Urgente" saiu; oportunidades antigas continuam abrindo com o rótulo antigo.
+- **Área de atuação do prestador:** residencial, comercial e/ou industrial (marca um, dois ou os três). Cadastros antigos atuam em todas. A lista "Quem recebe" mostra só quem atua no tipo escolhido e faz os serviços pedidos.
+- **"Faz todos os serviços":** cobre qualquer serviço, até os que não estão na lista. Quem marca "Todos" aparece em toda oportunidade (respeitando a área).
+- **Prestador sem login:** o dono cadastra em Prestadores → "Novo prestador" (nome da empresa, WhatsApp, serviços, área, cidade e bairros) e edita pelo "Editar cadastro". Ele recebe só pelo WhatsApp: a 1ª mensagem não tem link, só "responda PAGUEI". Quando o Pix cair, o dono toca em "Registrar pagamento recebido": a reserva já nasce confirmada, a vaga é contada, o contato fica liberado e o dono envia o cartão. O prestador com login continua reservando e informando o pagamento pelo app.
+- **Formulário único:** o perfil do prestador com login e o cadastro feito pelo dono usam os mesmos campos (um formulário só).
+- **Regras do Firestore:** novos campos do perfil (`areas`, `todosServicos`, `externo`), criação e edição do prestador sem login só pelo dono, `industrial` no lugar de `urgente` e reserva confirmada criada pelo dono para prestador sem login. Precisa publicar as regras (`regras`) depois do merge.
+- **Fica para depois:** lista de pagamentos e acompanhamento por prestador, cartão automático pela API oficial do WhatsApp, mapa com raio de atuação (Pacote 61).

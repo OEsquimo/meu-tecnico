@@ -129,12 +129,10 @@ with sync_playwright() as p:
     a.evaluate("window.__abertos = []; window.open = (u) => { window.__abertos.push(u); return null; }")
     ok("Não enviada" in texto(a), "antes de abrir: 'Não enviada'")
     a.click("[data-prestador] button:has-text('Abrir WhatsApp')"); a.wait_for_timeout(1200)
-    ok("Preparada, falta enviar" in texto(a) and "Enviada" not in texto(a).replace("Preparada, falta enviar", ""), "abrir o WhatsApp só marca 'Preparada', nunca 'Enviada'")
-    a.click("[data-prestador] button:has-text('Abrir WhatsApp')"); a.wait_for_timeout(1000)
-    ok("Preparada, falta enviar" in texto(a), "abrir de novo continua 'Preparada'")
-    a.click("[data-prestador] button:has-text('Marcar enviado')"); a.wait_for_timeout(1200)
-    t = texto(a)
-    ok("Enviada" in t and a.locator("[data-prestador] button:has-text('Abrir WhatsApp')").count() == 0, "dono confirma: 'Enviada' e some o botão")
+    ok("Enviada" in texto(a) and "Não enviada" not in texto(a) and a.locator("[data-prestador] button:has-text('Marcar enviado')").count() == 0, "abrir o WhatsApp já marca 'Enviada' (Pacote 59: um botão só, sem 'Marcar enviado')")
+    ok(a.locator("[data-prestador] button:has-text('Enviar de novo')").count() == 1 and a.locator("[data-prestador] button:has-text('Abrir WhatsApp')").count() == 0, "depois de enviada o botão vira 'Enviar de novo'")
+    a.click("[data-prestador] button:has-text('Enviar de novo')"); a.wait_for_timeout(1000)
+    ok("Enviada" in texto(a), "enviar de novo continua 'Enviada'")
 
     # --- prestador: vê o pedido (sem cliente), Pix completo, 2 vagas, reserva sem trava ---
     trocar(a, "demo@meutecnico.app")
@@ -157,16 +155,8 @@ with sync_playwright() as p:
     t = texto(a)
     ok("1 de 2 preenchidas" in t, "confirmar conta uma vaga: 1 de 2")
     ok(a.locator("[data-decisao]").count() == 1 and "Confirmado por" in a.inner_text("[data-decisao]") and " em " in a.inner_text("[data-decisao]"), "registra quem confirmou e quando")
-    a.evaluate("window.__abertos = []; window.open = (u) => { window.__abertos.push(u); return null; }")
-    ok("1. Dados completos" in t and "2. Contato do cliente" in t and "Não enviada" in t, "depois de confirmar aparecem os 2 passos de envio, não enviados")
-    a.click("[data-passo='abrir-segunda'] button:has-text('Abrir WhatsApp')"); a.wait_for_timeout(1200)
-    abertos = [u for u in a.evaluate("window.__abertos") if u]
-    from urllib.parse import unquote
-    msg = unquote(abertos[0]) if abertos else ""
-    ok("wa.me/5519999990000" in abertos[0] and "Mariana Souza" in msg and "(81) 98877-4321" in msg and "Av. Norte-Sul, 1520" in msg and "Sala 804" in msg and "Em frente ao shopping" in msg and "Portaria até 17h" in msg, "2ª mensagem leva os dados completos do cliente")
-    ok("Preparada, falta enviar" in texto(a), "dados completos ficam 'Preparados' até o dono confirmar")
-    a.click("[data-passo='abrir-segunda'] button:has-text('Marcar enviado')"); a.wait_for_timeout(1200)
-    ok(a.locator("[data-passo='abrir-segunda'] button").count() == 0, "dados completos marcados como enviados")
+    ok("Contato do cliente" in t and "Dados completos" not in t and "Não enviada" in t, "depois de confirmar aparece um só passo de envio, não enviado (Pacote 59)")
+    ok(a.locator("[data-passo='compartilhar-contato'] button").count() == 1 and a.locator("button:has-text('Compartilhar contato')").count() == 1, "um botão só: 'Compartilhar contato'")
 
     # --- prestador vê o contato completo (liberado) ---
     trocar(a, "demo@meutecnico.app")

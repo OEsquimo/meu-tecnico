@@ -1,5 +1,5 @@
 """
-PACOTE 58 (modo demonstração): compartilhar o contato do cliente (vCard) com o prestador, plano B e sem "undefined" em oportunidade antiga.
+PACOTE 58 (modo demonstração, ajustado no Pacote 59 para um botão só): compartilhar o contato do cliente (vCard) com o prestador, plano B e sem "undefined" em oportunidade antiga.
 Uso: node scripts/servir-local.mjs &  python3 testes/telas/pacote58.py
 """
 from playwright.sync_api import sync_playwright
@@ -97,7 +97,7 @@ with sync_playwright() as p:
     a.locator("[data-reserva] button:has-text('Confirmar pagamento')").first.click(); a.wait_for_timeout(500); dialogo(a, "Sim, confirmar")
 
     t = texto(a)
-    ok("1. Dados completos" in t and "2. Contato do cliente" in t, "depois de confirmar: 2 passos de envio")
+    ok("Contato do cliente" in t and "Dados completos" not in t, "depois de confirmar: um só passo de envio (Pacote 59)")
     passo = "[data-passo='compartilhar-contato']"
     ok("Não enviada" in a.inner_text(passo), "cartão começa 'Não enviada'")
 
@@ -111,9 +111,8 @@ with sync_playwright() as p:
     s = a.evaluate("window.__share")
     ok(s and s["nome"] == "Maria Cliente.vcf" and s["tipo"].startswith("text/vcard"), "abre o menu de compartilhar com o arquivo 'Maria Cliente.vcf'")
     ok(s and "FN:Maria Cliente" in s["texto"] and "waid=5519988887777" in s["texto"] and "TEL;type=CELL" in s["texto"], "o cartão leva nome e telefone com waid (botão Conversar)")
-    ok("Preparada, falta enviar" in a.inner_text(passo), "compartilhou: fica 'Preparada', nunca 'Enviada'")
-    a.click(passo + " button:has-text('Marcar enviado')"); a.wait_for_timeout(1200)
-    ok("Enviada" in a.inner_text(passo) and a.locator(passo + " button").count() == 0, "dono confirma: 'Enviada' e somem os botões")
+    ok("Enviada" in a.inner_text(passo) and "Não enviada" not in a.inner_text(passo), "compartilhou: já fica 'Enviada' (Pacote 59: sem 'Marcar enviado')")
+    ok(a.locator(passo + " button").count() == 1 and a.locator(passo + " button:has-text('Enviar de novo')").count() == 1, "o botão vira 'Enviar de novo'")
 
     # --- dono fecha o menu sem escolher: nada muda ---
     ir(a, "/dono/oportunidades"); ir(a, "/dono/oportunidades/" + codigo)
@@ -147,7 +146,7 @@ with sync_playwright() as p:
     a.wait_for_timeout(300)
     ok("Contato baixado" in a.inner_text("body"), "plano B: avisa o que fazer (aviso na tela)")
     a.wait_for_timeout(900)
-    ok("Preparada, falta enviar" in a.inner_text(passo), "plano B: avisa o que fazer e marca 'Preparada'")
+    ok("Enviada" in a.inner_text(passo) and "Não enviada" not in a.inner_text(passo), "plano B: baixou e marca 'Enviada'")
 
     # --- oportunidade antiga (sem endereço): nada de "undefined" ---
     a.evaluate("""(emp) => import('/js/nucleo/banco.js').then((m) => m.gravar([
@@ -156,16 +155,10 @@ with sync_playwright() as p:
       m.operacao.criar('reservas/MT-AAAAAA', { oportunidadeId: 'ANTIGA23', empresaId: emp, empresaNome: 'Esquimó', valorCentavos: 1000, status: 'confirmado', expiraEm: new Date(), criadoEm: m.AGORA, atualizadoEm: m.AGORA }),
     ]))""", empresa)
     ir(a, "/dono/oportunidades/ANTIGA23")
-    a.evaluate("window.__abertos = []; window.open = (u) => { window.__abertos.push(u); return null; }")
-    a.click("[data-passo='abrir-segunda'] button:has-text('Abrir WhatsApp')"); a.wait_for_timeout(1200)
-    from urllib.parse import unquote
-    abertos = [u for u in a.evaluate("window.__abertos") if u]
-    msg = unquote(abertos[0]) if abertos else ""
-    ok("Paulo" in msg and "(81) 98325-9341" in msg and "São Lourenço da Mata — Parque Capibaribe" in msg and "undefined" not in msg and "null" not in msg, "oportunidade antiga: a mensagem não tem 'undefined'")
     a.evaluate("""() => { navigator.canShare = () => true; window.__c = null; navigator.share = async (d) => { window.__c = await d.files[0].text(); }; }""")
     a.click("[data-passo='compartilhar-contato'] button:has-text('Compartilhar contato')"); a.wait_for_timeout(1200)
     c = a.evaluate("window.__c") or ""
-    ok("FN:Paulo" in c and "undefined" not in c and "waid=5581983259341" in c, "cartão da oportunidade antiga também sai certo")
+    ok("FN:Paulo" in c and "undefined" not in c and "null" not in c and "São Lourenço da Mata" in c and "waid=5581983259341" in c, "oportunidade antiga: o cartão sai certo, sem 'undefined'")
 
     ok(not erros, f"sem erros no console: {erros[:3]}")
     nav.close()

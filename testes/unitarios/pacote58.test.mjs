@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cartaoDoCliente, mensagemCompleta, enderecoDoCliente } from '../../public/js/dominio/oportunidades.js';
+import { cartaoDoCliente, enderecoDoCliente } from '../../public/js/dominio/oportunidades.js';
 
 const op = { servico: 'Limpeza + Carga de gás', servicos: ['Limpeza', 'Carga de gás'], tipoAtendimento: 'residencial', aparelhos: 2, resumo: '', cidade: 'Recife', bairro: 'Boa Viagem' };
 const contato = { nome: 'Mariana Souza', whatsapp: '5581988774321', rua: 'Av. Conselheiro Aguiar', numero: '1520', complemento: 'Apto 804', referencia: '', observacoes: '' };
@@ -28,12 +28,12 @@ test('cartão do cliente: nome de uma palavra só, caracteres especiais e arquiv
   assert.equal(cartaoDoCliente({ contato: { ...contato, nome: '///' }, oportunidade: op }).nomeArquivo, 'cliente.vcf');
 });
 
-test('endereço e dados completos: só o que existe, nunca "undefined"', () => {
+test('endereço e cartão: só o que existe, nunca "undefined"', () => {
   assert.equal(enderecoDoCliente(contato, op), 'Av. Conselheiro Aguiar, 1520 — Apto 804 · Recife — Boa Viagem');
   const antigo = { nome: 'Paulo', whatsapp: '5581983259341' };
   assert.equal(enderecoDoCliente(antigo, { cidade: 'São Lourenço da Mata', bairro: 'Parque Capibaribe' }), 'São Lourenço da Mata — Parque Capibaribe');
-  const m = mensagemCompleta({ prestadorNome: 'Ana', oportunidade: { servico: 'Carga de gás', cidade: 'SLM', bairro: 'P' }, contato: antigo });
-  assert.doesNotMatch(m, /undefined|null/);
-  assert.match(m, /Paulo/); assert.match(m, /\(81\) 98325-9341/); assert.match(m, /1 aparelho · Residencial/);
+  const c = cartaoDoCliente({ contato: antigo, oportunidade: { servico: 'Carga de gás', cidade: 'SLM', bairro: 'P' } }).texto;
+  assert.doesNotMatch(c, /undefined|null/);
+  assert.match(c, /FN:Paulo/); assert.match(c, /waid=5581983259341/);
   assert.equal(enderecoDoCliente({ rua: 'R. A', numero: '', complemento: '' }, { cidade: 'X', bairro: '' }), 'R. A · X');
 });
