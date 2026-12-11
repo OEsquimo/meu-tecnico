@@ -7,7 +7,6 @@
 
 import { html, mostrar, aoEnviar, mostrarErrosNosCampos, limparErrosGerais, comCarregando, toast } from '../nucleo/ui.js';
 import { cabecalho, botao, esqueletos, estadoVazio } from '../nucleo/componentes.js';
-import { tiposAtivos } from '../nucleo/sessao.js';
 import { listarPrestadores, criarPrestadorExterno, salvarPrestadorExterno } from '../servicos/prestadores.js';
 import { validarPerfil, ehPrestadorExterno } from '../dominio/prestadores.js';
 import { traduzirErro } from '../nucleo/erros.js';
@@ -29,15 +28,11 @@ export default async function montar(ctx) {
     return;
   }
 
-  // Serviços: os tipos do dono + os que os outros prestadores já oferecem (para a lista ser a mesma em todo lugar).
-  const opcoesDeServico = [...new Set([...tiposAtivos().map((t) => t.nome), ...todos.flatMap((p) => p.servicos || []), ...(perfil?.servicos || [])])]
-    .sort((a, b) => a.localeCompare(b, 'pt-BR'));
-
   mostrar(raiz, html`
     ${cabecalho({ titulo, voltarPara: volta })}
     <form id="form-prestador" class="formulario" novalidate>
       <div data-erros-gerais></div>
-      ${camposDoPerfil({ perfil, opcoesDeServico, rotuloNome: 'Nome da empresa', ajudaWhatsapp: 'É por ele que você manda as oportunidades.' })}
+      ${camposDoPerfil({ perfil, rotuloNome: 'Nome da empresa', ajudaWhatsapp: 'É por ele que você manda as oportunidades.' })}
       ${botao({ texto: editando ? 'Salvar prestador' : 'Cadastrar prestador', tipo: 'submit', bloco: true })}
     </form>`);
 

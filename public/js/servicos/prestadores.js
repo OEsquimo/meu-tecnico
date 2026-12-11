@@ -6,11 +6,12 @@
 // =============================================================================
 
 import { listar, ler, gravar, operacao as op, AGORA } from '../nucleo/banco.js';
-import { gerarIdExterno } from '../dominio/prestadores.js';
+import { gerarIdExterno, normalizarServicosDoPrestador } from '../dominio/prestadores.js';
 
 const COLECAO = 'prestadores';
 
-export const lerPerfil = (empresaId) => ler(`${COLECAO}/${empresaId}`);
+/** Os serviços saem sempre no formato da rede (3 fixos + Todos): cadastro antigo é convertido na leitura. */
+export const lerPerfil = async (empresaId) => normalizarServicosDoPrestador(await ler(`${COLECAO}/${empresaId}`));
 
 /** Primeiro cadastro do perfil da empresa. */
 export async function criarPerfil(empresaId, dados, { empresaNome, emailAdmin }) {
@@ -31,7 +32,7 @@ export async function sairDaRede(empresaId) {
 }
 
 // ---- Dono do aplicativo ----
-export const listarPrestadores = () => listar(COLECAO, { limite: 500 });
+export const listarPrestadores = async () => (await listar(COLECAO, { limite: 500 })).map(normalizarServicosDoPrestador);
 
 export async function pausarPrestador(empresaId, pausado) {
   await gravar([op.atualizar(`${COLECAO}/${empresaId}`, { pausadoPeloDono: pausado === true, atualizadoEm: AGORA })]);

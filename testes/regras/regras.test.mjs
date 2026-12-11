@@ -1000,7 +1000,7 @@ test('pacote 54: o contato do cliente é só do dono (criar e ler)', async () =>
   await assertFails(getDoc(doc(como(ADMIN), `oportunidades/${COD}/privado/contato`)), 'nem o prestador escolhido lê antes de pagar');
   await assertFails(getDoc(doc(como(OUTRO), `oportunidades/${COD}/privado/contato`)));
   await assertFails(updateDoc(doc(como(DONO), `oportunidades/${COD}/privado/contato`), { nome: 'Outro' }));
-  await assertFails(deleteDoc(doc(como(DONO), `oportunidades/${COD}/privado/contato`)));
+  await assertFails(deleteDoc(doc(como(ADMIN), `oportunidades/${COD}/privado/contato`)), 'prestador não apaga (o dono apaga só pelo Pacote 60)');
 });
 
 // ---------------------------------------------------------------------------
@@ -1099,7 +1099,7 @@ test('pacote 55: o dono confirma e só então o prestador lê o contato do clien
   await assertSucceeds(contato(DONO));
 });
 
-test('pacote 55: o dono devolve e a vaga fica livre; ninguém apaga', async () => {
+test('pacote 55: o dono devolve e a vaga fica livre; só o dono apaga a devolvida (Pacote 60)', async () => {
   await semearOportunidade({ destinatarios: [E, 'emp2'] });
   await semearVaga({ vaga: { informado: true }, reserva: { status: 'informado' } });
   const db = como(DONO);
@@ -1109,7 +1109,8 @@ test('pacote 55: o dono devolve e a vaga fica livre; ninguém apaga', async () =
   await assertSucceeds(b.commit());
   await assertFails(getDoc(doc(como(ADMIN), `oportunidades/${COD}/privado/contato`)));
   await assertFails(updateDoc(doc(como(DONO), `reservas/${MT1}`), { status: 'confirmado', atualizadoEm: serverTimestamp() }), 'devolvida não volta');
-  await assertFails(deleteDoc(doc(como(DONO), `reservas/${MT1}`)));
+  await assertFails(deleteDoc(doc(como(ADMIN), `reservas/${MT1}`)), 'prestador não apaga');
+  await assertSucceeds(deleteDoc(doc(como(DONO), `reservas/${MT1}`)));
   await assertFails(deleteDoc(vagaRef(como(DONO))));
 });
 
@@ -1259,7 +1260,7 @@ test('pacote 57: o acompanhamento do envio das mensagens é só do dono', async 
   await assertFails(envio(ADMIN), 'prestador não grava');
   await assertFails(getDoc(doc(como(ADMIN), `oportunidades/${COD}/envios/${E}`)), 'prestador não lê');
   await assertSucceeds(getDoc(doc(como(DONO), `oportunidades/${COD}/envios/${E}`)));
-  await assertFails(deleteDoc(doc(como(DONO), `oportunidades/${COD}/envios/${E}`)));
+  await assertFails(deleteDoc(doc(como(ADMIN), `oportunidades/${COD}/envios/${E}`)), 'prestador não apaga');
 });
 
 test('pacote 57: o dono grava o Pix completo e a taxa padrão (com limites)', async () => {
@@ -1385,4 +1386,55 @@ test('pacote 59: o dono registra o pagamento de prestador sem login (reserva já
   await assertFails(registrar(ADMIN), 'administrador não registra pagamento');
   await semear(); await semearOportunidade({ destinatarios: [E] });
   await assertFails(setDoc(doc(como(DONO), `reservas/${MT1}`), limpa(reservaExterna({ empresaId: E }))), 'empresa com login não é "sem login"');
+});
+
+// ---------------------------------------------------------------------------
+// Pacote 60 — Excluir (sem pagamento confirmado) e Arquivar (com pagamento confirmado)
+// ---------------------------------------------------------------------------
+test('pacote 60: o dono exclui a oportunidade sem pagamento confirmado, com tudo o que é dela, num lote só', async () => {
+  await semear(); await semearOportunidade({ destinatarios: [E] });
+  await semearVaga({ vaga: { informado: false }, reserva: { status: 'reservada' } });
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), `oportunidades/${COD}/envios/${E}`), { primeira: 'enviada', segunda: 'nenhuma', contato: 'nenhuma', atualizadoEm: dia(-1) });
+  });
+  const lote = (u) => {
+    const db = como(u); const b = writeBatch(db);
+    b.delete(doc(db, `reservas/${MT1}`));
+    b.delete(doc(db, `oportunidades/${COD}/envios/${E}`));
+    b.delete(doc(db, `oportunidades/${COD}/reserva/atual`));
+    b.delete(doc(db, `oportunidades/${COD}/privado/contato`));
+    b.delete(doc(db, `oportunidades/${COD}`));
+    return b.commit();
+  };
+  await assertFails(lote(ADMIN), 'prestador não exclui');
+  await assertFails(lote(TEC), 'técnico não exclui');
+  await assertSucceeds(lote(DONO));
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    assert.equal((await getDoc(doc(ctx.firestore(), `oportunidades/${COD}`))).exists(), false);
+    assert.equal((await getDoc(doc(ctx.firestore(), `reservas/${MT1}`))).exists(), false);
+  });
+});
+
+test('pacote 60: com pagamento confirmado nada é excluído (só arquiva)', async () => {
+  await semear(); await semearOportunidade({ destinatarios: [E], vagasPreenchidas: 1 });
+  await semearVaga({ reserva: { status: 'confirmado', decididoPor: DONO, decididoPorNome: 'Dono', decididoEm: dia(-1) } });
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), `oportunidades/${COD}/liberados/${E}`), { codigo: MT1, criadoEm: dia(-1) });
+  });
+  await assertFails(deleteDoc(doc(como(DONO), `oportunidades/${COD}`)));
+  await assertFails(deleteDoc(doc(como(DONO), `oportunidades/${COD}/privado/contato`)));
+  await assertFails(deleteDoc(doc(como(DONO), `oportunidades/${COD}/liberados/${E}`)));
+  await assertFails(deleteDoc(doc(como(DONO), `oportunidades/${COD}/reserva/atual`)));
+  await assertFails(deleteDoc(doc(como(DONO), `reservas/${MT1}`)), 'a reserva confirmada fica como registro');
+});
+
+test('pacote 60: o dono arquiva e desarquiva; só muda o aviso "arquivada"', async () => {
+  await semear(); await semearOportunidade({ destinatarios: [E], vagasPreenchidas: 1 });
+  const ref = (u) => doc(como(u), `oportunidades/${COD}`);
+  await assertSucceeds(updateDoc(ref(DONO), { arquivada: true, atualizadoEm: serverTimestamp() }));
+  await assertSucceeds(updateDoc(ref(DONO), { arquivada: false, atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(ref(ADMIN), { arquivada: true, atualizadoEm: serverTimestamp() }), 'prestador não arquiva');
+  await assertFails(updateDoc(ref(DONO), { arquivada: 'sim', atualizadoEm: serverTimestamp() }), 'tem que ser verdadeiro/falso');
+  await assertFails(updateDoc(ref(DONO), { arquivada: true, valorCentavos: 1, atualizadoEm: serverTimestamp() }), 'não aproveita para mudar o valor');
+  await assertFails(updateDoc(ref(DONO), { arquivada: true }), 'sem atualizadoEm');
 });

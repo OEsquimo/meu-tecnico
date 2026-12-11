@@ -1,5 +1,5 @@
 """
-PACOTE 58 (modo demonstração, ajustado no Pacote 59 para um botão só): compartilhar o contato do cliente (vCard) com o prestador, plano B e sem "undefined" em oportunidade antiga.
+PACOTE 58 (ajustado nos Pacotes 59 e 60): enviar o contato do cliente (nome + link do WhatsApp) na conversa do prestador, um botão só, e sem "undefined" em oportunidade antiga.
 Uso: node scripts/servir-local.mjs &  python3 testes/telas/pacote58.py
 """
 from playwright.sync_api import sync_playwright
@@ -73,6 +73,7 @@ with sync_playwright() as p:
     ir(a, "/prestadores/perfil"); a.wait_for_selector("#form-prestador")
     a.fill("input[name=nome]", "Esquimó Refrigeração")
     a.locator("label.chip:has-text('Limpeza')").first.click()
+    a.locator("label.chip:has-text('Residencial')").first.click()
     a.fill("input[name=atende]", "Campinas"); a.fill("input[name=whatsapp]", "19999990000")
     a.click("#form-prestador [type=submit]"); a.wait_for_timeout(1500)
     empresa = a.evaluate("import('/js/nucleo/sessao.js').then((m) => m.empresaId())")
@@ -98,55 +99,22 @@ with sync_playwright() as p:
 
     t = texto(a)
     ok("Contato do cliente" in t and "Dados completos" not in t, "depois de confirmar: um só passo de envio (Pacote 59)")
-    passo = "[data-passo='compartilhar-contato']"
-    ok("Não enviada" in a.inner_text(passo), "cartão começa 'Não enviada'")
+    passo = "[data-passo='enviar-contato']"
+    from urllib.parse import unquote
+    ok("Não enviada" in a.inner_text(passo), "contato começa 'Não enviada'")
+    ok("Compartilhar" not in texto(a), "sem menu de compartilhar nem arquivo (Pacote 60)")
 
-    # --- celular que compartilha: o menu abre com o arquivo .vcf ---
-    a.evaluate("""() => {
-      window.__share = null;
-      navigator.canShare = () => true;
-      navigator.share = async (d) => { window.__share = { nome: d.files[0].name, tipo: d.files[0].type, texto: await d.files[0].text() }; };
-    }""")
-    a.click(passo + " button:has-text('Compartilhar contato')"); a.wait_for_timeout(1200)
-    s = a.evaluate("window.__share")
-    ok(s and s["nome"] == "Maria Cliente.vcf" and s["tipo"].startswith("text/vcard"), "abre o menu de compartilhar com o arquivo 'Maria Cliente.vcf'")
-    ok(s and "FN:Maria Cliente" in s["texto"] and "waid=5519988887777" in s["texto"] and "TEL;type=CELL" in s["texto"], "o cartão leva nome e telefone com waid (botão Conversar)")
-    ok("Enviada" in a.inner_text(passo) and "Não enviada" not in a.inner_text(passo), "compartilhou: já fica 'Enviada' (Pacote 59: sem 'Marcar enviado')")
+    # --- um toque: abre o WhatsApp do prestador com nome e link do cliente e marca 'Enviada' ---
+    a.evaluate("window.__abertos = []; window.open = (u) => { window.__abertos.push(u); return null; }")
+    a.click(passo + " button:has-text('Enviar contato do cliente')"); a.wait_for_timeout(1200)
+    ab = [unquote(u) for u in a.evaluate("window.__abertos") if u]
+    ok(len(ab) == 1 and "wa.me/" in ab[0], f"abre a conversa do prestador: {ab[:1]}")
+    ok("Maria Cliente" in ab[0] and "https://wa.me/5519988887777" in ab[0], "a mensagem leva o nome e o link do cliente")
+    ok("Rua das Flores" not in ab[0], "sem endereço na mensagem (o prestador vê no app)")
+    ok("Enviada" in a.inner_text(passo) and "Não enviada" not in a.inner_text(passo), "tocou: já fica 'Enviada'")
     ok(a.locator(passo + " button").count() == 1 and a.locator(passo + " button:has-text('Enviar de novo')").count() == 1, "o botão vira 'Enviar de novo'")
-
-    # --- dono fecha o menu sem escolher: nada muda ---
     ir(a, "/dono/oportunidades"); ir(a, "/dono/oportunidades/" + codigo)
-    ok("Enviada" in a.inner_text(passo), "estado do cartão fica guardado")
-
-    # --- cancelou o menu (AbortError) ---
-    cod2 = None
-    trocar(a, "dono@meutecnico.app")
-    criar_oportunidade(a, "Limpeza", "30", "Joao Cliente", "19977776666")
-    cod2 = a.url.split("/dono/oportunidades/")[1]
-    trocar(a, "demo@meutecnico.app")
-    ir(a, "/o/" + cod2)
-    a.click("button:has-text('Reservar por')"); a.wait_for_timeout(1500)
-    a.click("button:has-text('Já paguei')"); a.wait_for_timeout(600); dialogo(a, "Sim, já paguei")
-    trocar(a, "dono@meutecnico.app")
-    ir(a, "/dono/oportunidades/" + cod2)
-
-    a.locator("[data-reserva] button:has-text('Confirmar pagamento')").first.click(); a.wait_for_timeout(500); dialogo(a, "Sim, confirmar")
-    a.evaluate("""() => {
-      navigator.canShare = () => true;
-      navigator.share = async () => { const e = new Error('cancelado'); e.name = 'AbortError'; throw e; };
-    }""")
-    a.click(passo + " button:has-text('Compartilhar contato')"); a.wait_for_timeout(1000)
-    ok("Não enviada" in a.inner_text(passo), "fechar o menu sem escolher não marca nada")
-
-    # --- celular sem suporte: baixa o arquivo (plano B) ---
-    a.evaluate("() => { navigator.canShare = undefined; }")
-    with a.expect_download() as dl:
-        a.click(passo + " button:has-text('Compartilhar contato')")
-    ok(dl.value.suggested_filename == "Joao Cliente.vcf", "sem suporte: baixa 'Joao Cliente.vcf'")
-    a.wait_for_timeout(300)
-    ok("Contato baixado" in a.inner_text("body"), "plano B: avisa o que fazer (aviso na tela)")
-    a.wait_for_timeout(900)
-    ok("Enviada" in a.inner_text(passo) and "Não enviada" not in a.inner_text(passo), "plano B: baixou e marca 'Enviada'")
+    ok("Enviada" in a.inner_text(passo), "estado do contato fica guardado")
 
     # --- oportunidade antiga (sem endereço): nada de "undefined" ---
     a.evaluate("""(emp) => import('/js/nucleo/banco.js').then((m) => m.gravar([
@@ -155,10 +123,10 @@ with sync_playwright() as p:
       m.operacao.criar('reservas/MT-AAAAAA', { oportunidadeId: 'ANTIGA23', empresaId: emp, empresaNome: 'Esquimó', valorCentavos: 1000, status: 'confirmado', expiraEm: new Date(), criadoEm: m.AGORA, atualizadoEm: m.AGORA }),
     ]))""", empresa)
     ir(a, "/dono/oportunidades/ANTIGA23")
-    a.evaluate("""() => { navigator.canShare = () => true; window.__c = null; navigator.share = async (d) => { window.__c = await d.files[0].text(); }; }""")
-    a.click("[data-passo='compartilhar-contato'] button:has-text('Compartilhar contato')"); a.wait_for_timeout(1200)
-    c = a.evaluate("window.__c") or ""
-    ok("FN:Paulo" in c and "undefined" not in c and "null" not in c and "São Lourenço da Mata" in c and "waid=5581983259341" in c, "oportunidade antiga: o cartão sai certo, sem 'undefined'")
+    a.evaluate("window.__abertos = []; window.open = (u) => { window.__abertos.push(u); return null; }")
+    a.click("[data-passo='enviar-contato'] button:has-text('Enviar contato do cliente')"); a.wait_for_timeout(1200)
+    ab = [unquote(u) for u in a.evaluate("window.__abertos") if u]
+    ok(ab and "Paulo" in ab[0] and "undefined" not in ab[0] and "null" not in ab[0] and "https://wa.me/5581983259341" in ab[0], "oportunidade antiga: a mensagem sai certa, sem 'undefined'")
 
     ok(not erros, f"sem erros no console: {erros[:3]}")
     nav.close()

@@ -10,7 +10,7 @@
 import { reaisParaCentavos, formatarReais } from './dinheiro.js';
 import { normalizarWhatsappBR } from './telefone.js';
 import { MAXIMO_CENTAVOS } from './valores.js';
-import { recebeIndicacoes, atendeArea } from './prestadores.js';
+import { recebeIndicacoes, atendeArea, SERVICOS_FIXOS } from './prestadores.js';
 import { mascararTelefoneParcial, formatarTelefone } from './telefone.js';
 
 export const MAXIMO_SERVICO = 60;
@@ -49,10 +49,9 @@ export const PRAZOS_EXPIRACAO = [{ horas: 6, rotulo: '6 horas' }, { horas: 24, r
 export const EXPIRACAO_PADRAO_HORAS = 24;
 export const TIPOS_CHAVE_PIX = { cpf_cnpj: 'CPF/CNPJ', celular: 'Celular', email: 'E-mail', aleatoria: 'Aleatória' };
 
-/** Serviços que o dono pode pedir: a soma (sem repetir) dos serviços dos prestadores LIGADOS. */
-export function servicosDisponiveis(prestadores) {
-  return [...new Set((prestadores || []).filter((p) => recebeIndicacoes(p)).flatMap((p) => p.servicos || []))]
-    .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+/** Serviços que o dono pode pedir: os 3 fixos da rede. Outro serviço ele digita (só chega a prestador "Todos"). */
+export function servicosDisponiveis() {
+  return [...SERVICOS_FIXOS];
 }
 
 const fazEste = (p, servico) => {
@@ -171,6 +170,17 @@ export function situacaoDaOportunidade(o, agora = new Date()) {
   return 'aberta';
 }
 
+/**
+ * Um botão só na lista do dono, conforme o caso (Pacote 60): 'desarquivar' se já está arquivada; 'excluir' se nenhum
+ * pagamento foi confirmado; 'arquivar' se houve pagamento e a oportunidade já não está aberta; nada se está aberta com
+ * pagamento (cancele antes).
+ */
+export function acaoDaLista(o, agora = new Date()) {
+  if (o.arquivada === true) return 'desarquivar';
+  if ((o.vagasPreenchidas || 0) === 0) return 'excluir';
+  return situacaoDaOportunidade(o, agora) === 'aberta' ? null : 'arquivar';
+}
+
 export const ROTULOS_STATUS = { aberta: 'Aberta', cancelada: 'Cancelada', expirada: 'Expirada', esgotada: 'Vagas preenchidas' };
 export const TONS_STATUS = { aberta: 'verde', cancelada: '', expirada: 'amarelo', esgotada: '' };
 
@@ -213,31 +223,13 @@ export function mensagemParcial({ prestadorNome, oportunidade: o, clienteNome, c
   ].join('\n');
 }
 
-/** Linha do endereço só com o que existe (oportunidades antigas não têm rua nem número). */
-export function enderecoDoCliente(contato, o) {
-  const rua = [texto(contato.rua), texto(contato.numero)].filter(Boolean).join(', ');
-  const rua2 = [rua, texto(contato.complemento)].filter(Boolean).join(' — ');
-  return [rua2, localDaOportunidade(o)].filter(Boolean).join(' · ');
-}
-
-const vc = (t) => String(t ?? '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1');
-
-/**
- * Cartão de contato (vCard 3.0) do cliente. O parâmetro `waid` é o que faz o WhatsApp mostrar o botão "Conversar".
- * O nome do arquivo é o nome do cliente.
- */
-export function cartaoDoCliente({ contato, oportunidade: o }) {
-  const partes = texto(contato.nome).split(/\s+/);
-  const sobrenome = partes.length > 1 ? partes.slice(1).join(' ') : '';
-  const nota = [`Cliente de ${o.servicos?.join(', ') || o.servico}`, enderecoDoCliente(contato, o)].filter(Boolean).join(' · ');
-  const linhas = [
-    'BEGIN:VCARD', 'VERSION:3.0',
-    `N:${vc(sobrenome)};${vc(partes[0] || '')};;;`, `FN:${vc(contato.nome)}`,
-    `TEL;type=CELL;waid=${contato.whatsapp}:+${contato.whatsapp}`,
-    `NOTE:${vc(nota)}`, 'END:VCARD',
-  ];
-  const nomeArquivo = `${texto(contato.nome).replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'cliente'}.vcf`;
-  return { texto: linhas.join('\r\n') + '\r\n', nomeArquivo };
+/** Mensagem enviada ao prestador depois do pagamento: nome do cliente e o link que abre a conversa com ele (Pacote 60). */
+export function mensagemContato({ prestadorNome, contato }) {
+  return [
+    `Olá, ${primeiroNome(prestadorNome)}! Pagamento confirmado. ✅`, '',
+    `Contato do cliente: ${texto(contato.nome)}`,
+    `https://wa.me/${contato.whatsapp}`,
+  ].join('\n');
 }
 
 // "preparada" existiu até o Pacote 58: hoje tocar no botão já marca "enviada", então o estado antigo conta como não enviada.

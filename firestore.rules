@@ -273,6 +273,8 @@ service cloud.firestore {
     function reservaPath(c) { return /databases/$(database)/documents/reservas/$(c); }
     function prestadorPath(id) { return /databases/$(database)/documents/prestadores/$(id); }
     // contato do cliente liberado: a vaga é desta empresa e a reserva dela foi confirmada pelo dono
+    // o dono só apaga a oportunidade (e o que é dela) enquanto nenhuma vaga foi paga (Pacote 60)
+    function semPagamentoConfirmado(cod) { return ehDonoApp() && get(opPath(cod)).data.get('vagasPreenchidas', 0) == 0; }
     function contatoLiberado(cod) {
       return exists(liberadoPath(cod, dadosUsuario().empresaId))
         || (exists(vagaPath(cod))
@@ -320,7 +322,14 @@ service cloud.firestore {
                 && request.resource.data.vagasPreenchidas <= resource.data.get('vagas', 1)))
         && request.resource.data.atualizadoEm == request.time;
 
-      allow delete: if false;
+      // o dono guarda no arquivo (Pacote 60): muda só o aviso "arquivada"
+      allow update: if ehDonoApp()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['arquivada', 'atualizadoEm'])
+        && request.resource.data.arquivada is bool
+        && request.resource.data.atualizadoEm == request.time;
+
+      // o dono exclui só quando nenhum pagamento foi confirmado (Pacote 60); o que já rendeu pagamento só se arquiva
+      allow delete: if ehDonoApp() && resource.data.get('vagasPreenchidas', 0) == 0;
 
       // A "vaga": quem está com a oportunidade agora (uma só por oportunidade).
       match /reserva/{doc} {
@@ -359,7 +368,7 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['empresaId', 'codigo', 'informado', 'expiraEm', 'atualizadoEm'])
             && request.resource.data.atualizadoEm == request.time));
 
-        allow delete: if false;
+        allow delete: if semPagamentoConfirmado(codigo);
       }
 
       match /privado/{doc} {
@@ -376,7 +385,8 @@ service cloud.firestore {
           && request.resource.data.observacoes is string && request.resource.data.observacoes.matches('^[\\s\\S]{0,200}$')
           && request.resource.data.consentimento == true
           && request.resource.data.criadoEm == request.time;
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if semPagamentoConfirmado(codigo);
       }
 
       // Quem já teve o contato liberado (Pacote 57): o dono grava ao confirmar o pagamento; vale para qualquer número de vagas.
@@ -386,7 +396,8 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['codigo', 'criadoEm'])
           && codigoMT(request.resource.data.codigo)
           && request.resource.data.criadoEm == request.time;
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if semPagamentoConfirmado(codigo);
       }
 
       // Acompanhamento do envio das mensagens de WhatsApp (Pacote 57): só o dono lê e grava.
@@ -399,13 +410,13 @@ service cloud.firestore {
           && request.resource.data.segunda in ['nenhuma', 'preparada', 'enviada']
           && (!('contato' in request.resource.data) || request.resource.data.contato in ['nenhuma', 'preparada', 'enviada'])
           && request.resource.data.atualizadoEm == request.time;
-        allow delete: if false;
+        allow delete: if semPagamentoConfirmado(codigo);
       }
     }
 
     // -------------------------------------------------------------------------
     // RESERVAS DE OPORTUNIDADE (Beta, Pacote 55): reservas/{MT-xxxxxx}
-    // O prestador reserva e avisa "já paguei"; o dono confere o Pix e confirma ou devolve. Ninguém apaga.
+    // O prestador reserva e avisa "já paguei"; o dono confere o Pix e confirma ou devolve. Só o dono apaga reserva não confirmada (Pacote 60).
     // -------------------------------------------------------------------------
 
     match /reservas/{rid} {
@@ -464,7 +475,8 @@ service cloud.firestore {
               && request.resource.data.decididoEm == request.time
               && request.resource.data.decididoPorNome is string && request.resource.data.decididoPorNome.size() <= 100);
 
-      allow delete: if false;
+      // o dono apaga reservas que não foram pagas (Pacote 60); a confirmada fica como registro
+      allow delete: if ehDonoApp() && resource.data.status != 'confirmado';
     }
 
     // -------------------------------------------------------------------------

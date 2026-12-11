@@ -3,7 +3,7 @@
 // =============================================================================
 // Mostra o pedido, o contato completo do cliente (só o dono vê) e, para cada prestador escolhido, a 1ª mensagem de
 // WhatsApp (dados parciais + Pix), "Enviada" ou "Não enviada". Nas reservas: confirmar/devolver (com quem decidiu e
-// quando) e, depois de confirmado, UM botão: compartilhar o cartão de contato do cliente (Pacotes 58 e 59). Prestador
+// quando) e, depois de confirmado, UM botão: enviar o contato do cliente pelo WhatsApp do prestador (Pacotes 58 a 60). Prestador
 // sem login: o dono registra o pagamento por aqui. O dono pode cancelar a oportunidade.
 // =============================================================================
 import { html, mostrar, aoClicar, confirmar, comCarregando, toast, mostrarErro } from '../nucleo/ui.js';
@@ -12,11 +12,10 @@ import { mostrarFalha } from './_auxiliar-admin.js';
 import { lerOportunidade, lerContato, cancelarOportunidade, lerEnvios, registrarEnvio } from '../servicos/oportunidades.js';
 import { lerRegras } from '../servicos/planos.js';
 import { sessao } from '../nucleo/sessao.js';
-import { compartilharArquivo } from '../nucleo/compartilhar.js';
 import { listarPrestadores } from '../servicos/prestadores.js';
 import { listarReservasDaOportunidade, confirmarReserva, devolverReserva, registrarPagamentoExterno } from '../servicos/reservas.js';
 import { ROTULOS_RESERVA, TONS_RESERVA, pagouForaDoPrazo } from '../dominio/reservas.js';
-import { ROTULOS_STATUS, TONS_STATUS, ROTULOS_ENVIO, TONS_ENVIO, rotuloDoTipo, localDaOportunidade, linkDaOportunidade, mensagemParcial, cartaoDoCliente, dadosPix, situacaoDaOportunidade, vagasDaOportunidade, vagasRestantes, textoAparelhos } from '../dominio/oportunidades.js';
+import { ROTULOS_STATUS, TONS_STATUS, ROTULOS_ENVIO, TONS_ENVIO, rotuloDoTipo, localDaOportunidade, linkDaOportunidade, mensagemParcial, mensagemContato, dadosPix, situacaoDaOportunidade, vagasDaOportunidade, vagasRestantes, textoAparelhos } from '../dominio/oportunidades.js';
 import { formatarDataHoraBR } from '../dominio/datas.js';
 import { formatarReais } from '../dominio/dinheiro.js';
 import { formatarTelefone } from '../dominio/telefone.js';
@@ -101,7 +100,7 @@ export default async function montar(ctx) {
             <div class="linha linha--entre"><strong>${r.empresaNome}</strong>${selo(ROTULOS_RESERVA[r.status] || r.status, TONS_RESERVA[r.status] || '')}</div>
             <span class="texto-pequeno texto-suave">Código ${r.id} · ${formatarReais(r.valorCentavos)}${pagouForaDoPrazo(r) ? ' · pagou fora do prazo' : ''}</span>
             ${r.decididoPorNome && html`<span class="texto-pequeno texto-suave" data-decisao>${r.status === 'confirmado' ? 'Confirmado' : 'Devolvido'} por ${r.decididoPorNome}${r.decididoEm ? ` em ${formatarDataHoraBR(r.decididoEm)}` : ''}</span>`}
-            ${r.status === 'confirmado' && contato && passoDeEnvio({ titulo: 'Contato do cliente', sub: 'Cartão com o botão "Conversar"', estado: (envios[r.empresaId] || {}).contato, acao: 'compartilhar-contato', textoAbrir: 'Compartilhar contato', empresaId: r.empresaId })}
+            ${r.status === 'confirmado' && contato && passoDeEnvio({ titulo: 'Contato do cliente', sub: 'Nome e link para conversar', estado: (envios[r.empresaId] || {}).contato, acao: 'enviar-contato', textoAbrir: 'Enviar contato do cliente', empresaId: r.empresaId })}
             ${(r.status === 'informado' || r.status === 'reservada') && html`
               ${botao({ texto: 'Confirmar pagamento e liberar contato', acao: 'confirmar', dados: { id: r.id }, bloco: true })}
               ${botao({ texto: 'Devolver / não confirmar', variante: 'secundario', acao: 'devolver', dados: { id: r.id }, bloco: true })}`}
@@ -120,14 +119,7 @@ export default async function montar(ctx) {
 
   aoClicar(raiz, {
     'abrir-primeira': (el) => abrirMensagem(el.dataset.id, 'primeira', textoPrimeira(porId.get(el.dataset.id))),
-    'compartilhar-contato': async (el) => {
-      const cartao = cartaoDoCliente({ contato, oportunidade: o });
-      let resultado;
-      try { resultado = await compartilharArquivo({ texto: cartao.texto, nomeArquivo: cartao.nomeArquivo, titulo: contato.nome }); } catch (erro) { mostrarErro(erro); return; }
-      if (resultado === 'cancelado') return;
-      if (resultado === 'baixado') toast('Contato baixado. Abra o arquivo e envie pelo WhatsApp em Anexar → Contato.', 'sucesso');
-      try { await registrarEnvio(o.id, el.dataset.id, 'contato', 'enviada'); ctx.recarregar(); } catch (erro) { mostrarErro(erro); }
-    },
+    'enviar-contato': (el) => abrirMensagem(el.dataset.id, 'contato', mensagemContato({ prestadorNome: porId.get(el.dataset.id).nome, contato })),
     'registrar-pagamento': async (el) => {
       const p = porId.get(el.dataset.id);
       const sim = await confirmar({ titulo: 'O Pix já caiu na sua conta?', mensagem: `Confira no seu banco o Pix de ${formatarReais(o.valorCentavos)} de ${p.nome}. Ao registrar, o contato do cliente fica liberado para você enviar a ele.`, confirmar: 'Sim, registrar', cancelar: 'Voltar' });

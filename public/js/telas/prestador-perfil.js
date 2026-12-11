@@ -7,7 +7,7 @@
 
 import { html, mostrar, aoEnviar, mostrarErrosNosCampos, limparErrosGerais, comCarregando, toast } from '../nucleo/ui.js';
 import { cabecalho, botao, esqueletos } from '../nucleo/componentes.js';
-import { empresaId, tiposAtivos } from '../nucleo/sessao.js';
+import { empresaId } from '../nucleo/sessao.js';
 import { lerPerfil, criarPerfil, salvarPerfil } from '../servicos/prestadores.js';
 import { validarPerfil } from '../dominio/prestadores.js';
 import { traduzirErro } from '../nucleo/erros.js';
@@ -26,14 +26,11 @@ export default async function montar(ctx) {
   }
   if (!ctx.ativo()) return;
 
-  // Serviços: os tipos que a empresa tem + os já guardados no perfil (mesmo que o tipo tenha sido apagado depois).
-  const opcoesDeServico = [...new Set([...tiposAtivos().map((t) => t.nome), ...(perfil?.servicos || [])])];
-
   mostrar(raiz, html`
     ${cabecalho({ titulo: 'Meu perfil de prestador', voltarPara: '#/prestadores' })}
     <form id="form-prestador" class="formulario" novalidate>
       <div data-erros-gerais></div>
-      ${camposDoPerfil({ perfil, nomePadrao: sessao.empresa?.nome ?? '', opcoesDeServico, mostrarAtivo: true })}
+      ${camposDoPerfil({ perfil, nomePadrao: sessao.empresa?.nome ?? '', mostrarAtivo: true })}
       ${botao({ texto: perfil && perfil.naRede !== false ? 'Salvar perfil' : 'Entrar na rede', tipo: 'submit', bloco: true })}
     </form>`);
 

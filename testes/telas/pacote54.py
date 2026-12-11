@@ -68,6 +68,7 @@ with sync_playwright() as p:
     ir(a, "/prestadores/perfil"); a.wait_for_selector("#form-prestador")
     a.fill("input[name=nome]", "Esquimó Refrigeração")
     a.locator("label.chip:has-text('Limpeza')").first.click()
+    a.locator("label.chip:has-text('Residencial')").first.click()
     a.fill("input[name=atende]", "Campinas — Centro")
     a.fill("input[name=whatsapp]", "19999990000")
     a.click("#form-prestador [type=submit]"); a.wait_for_timeout(1500)

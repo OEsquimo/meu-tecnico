@@ -57,11 +57,6 @@ test('Quem recebe: filtra por serviço e por área; "todos" cobre qualquer servi
   assert.equal(caio.fazTodos, true);
 });
 
-test('serviços disponíveis continuam vindo dos prestadores Ligados', () => {
-  const lista = [ligado({ servicos: ['Limpeza', 'Instalação'] }), ligado({ servicos: ['Limpeza'], ativo: false }), ligado({ servicos: ['Carga de gás'] })];
-  assert.deepEqual(servicosDisponiveis(lista), ['Carga de gás', 'Instalação', 'Limpeza']);
-});
-
 test('prestador sem login: id "ext-…", resumo dos serviços e marca', () => {
   const id = gerarIdExterno();
   assert.match(id, /^ext-[a-z0-9]{12}$/);

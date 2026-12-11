@@ -39,6 +39,33 @@ export async function cancelarOportunidade(id) {
   await gravar([op.atualizar(`${COLECAO}/${id}`, { status: 'cancelada', atualizadoEm: AGORA })]);
 }
 
+/**
+ * Dono: exclui de vez uma oportunidade em que nenhum pagamento foi confirmado (Pacote 60): ela, o contato, os envios,
+ * a vaga e as reservas que não foram pagas. Tudo ou nada. As regras do Firestore recusam se houver vaga paga.
+ */
+export async function excluirOportunidade(id) {
+  const [liberados, envios, reservasDaOp] = await Promise.all([
+    listar(`${COLECAO}/${id}/liberados`, { limite: 50 }),
+    listar(`${COLECAO}/${id}/envios`, { limite: 50 }),
+    listar('reservas', { onde: [['oportunidadeId', '==', id]], limite: 100 }),
+  ]);
+  const confirmadas = reservasDaOp.filter((r) => r.status === 'confirmado');
+  if (confirmadas.length || liberados.length) throw new Error('Esta oportunidade já tem pagamento confirmado. Use "Arquivar".');
+  const ops = [
+    ...reservasDaOp.map((r) => op.apagar(`reservas/${r.id}`)),
+    ...envios.map((e) => op.apagar(`${COLECAO}/${id}/envios/${e.id}`)),
+    op.apagar(`${COLECAO}/${id}/reserva/atual`),
+    op.apagar(`${COLECAO}/${id}/privado/contato`),
+    op.apagar(`${COLECAO}/${id}`),
+  ];
+  await gravar(ops);
+}
+
+/** Dono: guarda (ou tira) a oportunidade da lista principal sem apagar nada (Pacote 60). */
+export async function arquivarOportunidade(id, arquivada = true) {
+  await gravar([op.atualizar(`${COLECAO}/${id}`, { arquivada, atualizadoEm: AGORA })]);
+}
+
 // --- Acompanhamento do envio das mensagens (Pacote 57): oportunidades/{id}/envios/{empresaId}, só o dono ---
 const ENVIO_VAZIO = { primeira: 'nenhuma', segunda: 'nenhuma', contato: 'nenhuma' };
 

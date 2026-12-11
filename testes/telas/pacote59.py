@@ -73,16 +73,15 @@ with sync_playwright() as p:
 
     # --- prestador com login: o perfil ganhou "todos os serviços" e a área de atuação ---
     ir(a, "/prestadores/perfil"); a.wait_for_selector("#form-prestador")
-    ok(a.locator("input[name=areas]").count() == 3 and a.locator("input[name=areas]:checked").count() == 3, "perfil: 3 áreas de atuação, todas marcadas por padrão")
+    ok(a.locator("input[name=areas]").count() == 3 and a.locator("input[name=areas]:checked").count() == 0, "perfil: 3 áreas de atuação, nenhuma marcada por padrão (Pacote 60)")
     a.fill("input[name=nome]", "Esquimó Refrigeração")
     a.locator("label.chip:has-text('Limpeza')").first.click()
-    a.locator("label.chip:has-text('Industrial')").first.click()   # desmarca Industrial
-    a.locator("label.chip:has-text('Comercial')").first.click()    # desmarca Comercial
+    a.locator("label.chip:has-text('Residencial')").first.click()  # o prestador marca só a que atende
     a.fill("input[name=atende]", "Recife"); a.fill("input[name=whatsapp]", "81999990000")
     a.click("#form-prestador [type=submit]"); a.wait_for_timeout(1500)
     ir(a, "/prestadores/perfil"); a.wait_for_selector("#form-prestador")
     ok(a.locator("input[name=areas]:checked").count() == 1 and a.locator("input[name=areas][value=residencial]:checked").count() == 1, "perfil: guardou só a área Residencial")
-    a.locator("label.chip:has-text('Residencial')").first.click()
+    a.locator("label.chip:has-text('Residencial')").first.click()   # desmarca
     a.click("#form-prestador [type=submit]"); a.wait_for_timeout(800)
     ok("Marque onde você atua" in a.inner_text("#form-prestador"), "perfil: sem nenhuma área o app avisa")
     a.locator("label.chip:has-text('Residencial')").first.click()
@@ -102,15 +101,16 @@ with sync_playwright() as p:
     ir(a, "/dono/prestadores")
     ok(a.locator("a:has-text('Novo prestador'), button:has-text('Novo prestador')").count() == 1, "a lista do dono tem 'Novo prestador'")
     a.click("a:has-text('Novo prestador')"); a.wait_for_selector("#form-prestador")
-    ordem = [e.get_attribute("name") for e in a.query_selector_all("#form-prestador [name]") if e.get_attribute("name") in ("nome", "whatsapp", "todosServicos", "servicos", "areas", "atende")]
-    ok(ordem[:3] == ["nome", "whatsapp", "todosServicos"] and "areas" in ordem and ordem.index("areas") < ordem.index("atende"), "cadastro na ordem pedida: nome, WhatsApp, serviços, área e local")
+    ordem = [e.get_attribute("name") for e in a.query_selector_all("#form-prestador [name]") if e.get_attribute("name") in ("nome", "whatsapp", "servicos", "areas", "atende")]
+    ok(ordem[:3] == ["nome", "whatsapp", "servicos"] and "areas" in ordem and ordem.index("areas") < ordem.index("atende"), "cadastro na ordem pedida: nome, WhatsApp, serviços, área e local")
     ok("Nome da empresa" in a.inner_text("#form-prestador") and a.locator("input[name=ativo]").count() == 0, "cadastro do dono: 'Nome da empresa' e sem 'Receber indicações'")
     a.click("#form-prestador [type=submit]"); a.wait_for_timeout(600)
     ok(a.locator("[data-erro], .campo__erro").count() > 0, "cadastro vazio mostra os avisos")
     a.fill("input[name=nome]", "Gelo Norte"); a.fill("input[name=whatsapp]", "81988880000")
-    a.locator("label:has-text('Faz todos os serviços')").first.click()
-    ok(a.locator("[data-bloco-servicos]").is_hidden(), "'Faz todos os serviços' esconde a lista de serviços")
-    a.locator("label.chip:has-text('Residencial')").first.click()   # fica Comercial e Industrial
+    a.locator("label.chip:has-text('Limpeza')").first.click()
+    a.locator("label.chip:has-text('Todos os serviços')").first.click()
+    ok(a.locator("input[name=servicos]:checked").count() == 1, "marcar 'Todos os serviços de ar condicionado' desmarca os 3 (Pacote 60)")
+    a.locator("label.chip:has-text('Comercial')").first.click(); a.locator("label.chip:has-text('Industrial')").first.click()
     a.fill("input[name=atende]", "Recife — Boa Viagem")
     a.click("#form-prestador [type=submit]"); a.wait_for_timeout(1800)
     t = texto(a)
@@ -121,7 +121,7 @@ with sync_playwright() as p:
     ok("só WhatsApp" in texto(a), "a lista marca quem recebe só pelo WhatsApp")
 
     ir(a, "/dono/prestadores/" + idext + "/editar"); a.wait_for_selector("#form-prestador")
-    ok(a.input_value("input[name=nome]") == "Gelo Norte" and a.locator("input[name=todosServicos]").is_checked(), "editar: traz o que foi cadastrado")
+    ok(a.input_value("input[name=nome]") == "Gelo Norte" and a.locator("input[name=servicos][value*='Todos']").is_checked(), "editar: traz o que foi cadastrado")
     a.fill("input[name=nome]", "Gelo Norte Ltda"); a.click("#form-prestador [type=submit]"); a.wait_for_timeout(1500)
     ok("Gelo Norte Ltda" in texto(a), "editar: salvou o novo nome")
     ir(a, "/dono/prestadores/" + empresa + "/editar")
@@ -165,10 +165,11 @@ with sync_playwright() as p:
     t = texto(a)
     ok("Confirmado" in t and "Contato do cliente" in t and "1 de 1 preenchidas" in t or "Vagas preenchidas" in t, "pagamento registrado: reserva confirmada e vaga contada")
     ok(a.locator("button:has-text('Registrar pagamento recebido')").count() == 0, "o botão de registrar some depois do pagamento")
-    ok(a.locator("button:has-text('Compartilhar contato')").count() == 1, "agora aparece 'Compartilhar contato'")
-    a.evaluate("""() => { window.__share = null; navigator.canShare = () => true; navigator.share = async (d) => { window.__share = await d.files[0].text(); }; }""")
-    a.click("button:has-text('Compartilhar contato')"); a.wait_for_timeout(1200)
-    ok("FN:Maria Cliente" in (a.evaluate("window.__share") or "") and "Enviada" in texto(a), "compartilha o cartão do cliente e marca 'Enviada'")
+    ok(a.locator("button:has-text('Enviar contato do cliente')").count() == 1, "agora aparece 'Enviar contato do cliente'")
+    a.evaluate("window.__abertos = []; window.open = (u) => { window.__abertos.push(u); return null; }")
+    a.click("button:has-text('Enviar contato do cliente')"); a.wait_for_timeout(1200)
+    ab = [unquote(u) for u in a.evaluate("window.__abertos") if u]
+    ok(ab and "wa.me/5581988880000" in ab[0] and "https://wa.me/5519988887777" in ab[0] and "Maria Cliente" in ab[0] and "Enviada" in texto(a), "abre o WhatsApp do prestador com o link do cliente e marca 'Enviada'")
 
     # --- prestador com login continua vendo o fluxo antigo; oportunidade antiga com 'urgente' abre ---
     a.evaluate("""(emp) => import('/js/nucleo/banco.js').then((m) => m.gravar([
