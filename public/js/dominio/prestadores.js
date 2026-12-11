@@ -20,6 +20,28 @@ export const MAXIMO_SOBRE = 200;
 export const AREAS_DE_ATUACAO = { residencial: 'Residencial', comercial: 'Comercial', industrial: 'Industrial' };
 export const TODAS_AS_AREAS = Object.keys(AREAS_DE_ATUACAO);
 
+/** Serviços da rede (Pacote 60): três fixos para todas as empresas + "Todos" (qualquer serviço de ar condicionado). */
+export const SERVICOS_FIXOS = ['Instalação de ar condicionado', 'Limpeza de ar condicionado', 'Manutenção de ar condicionado'];
+export const ROTULO_TODOS_OS_SERVICOS = 'Todos os serviços de ar condicionado';
+
+const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/**
+ * Cadastro antigo (lista própria da empresa, de antes do Pacote 60) lido no formato novo: "Instalação…", "Limpeza…" e
+ * "Manutenção…" viram os fixos; qualquer outro serviço (carga de gás, visita técnica…) vira "Todos os serviços".
+ * Só na leitura: o documento é regravado no formato novo quando o perfil é salvo.
+ */
+export function normalizarServicosDoPrestador(p) {
+  if (!p) return p;
+  const fixos = []; let todos = p.todosServicos === true;
+  for (const s of p.servicos || []) {
+    const n = semAcento(s);
+    const f = SERVICOS_FIXOS.find((x) => semAcento(x) === n) || (n.startsWith('instala') ? SERVICOS_FIXOS[0] : n.startsWith('limpeza') ? SERVICOS_FIXOS[1] : n.startsWith('manuten') ? SERVICOS_FIXOS[2] : null);
+    if (f) { if (!fixos.includes(f)) fixos.push(f); } else todos = true;
+  }
+  return { ...p, servicos: todos ? [] : fixos, todosServicos: todos };
+}
+
 const texto = (v) => String(v ?? '').trim();
 
 /** Valida o formulário do perfil. Devolve { valido, erros, dados } como as outras validações. */

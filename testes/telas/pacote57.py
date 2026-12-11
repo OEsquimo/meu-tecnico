@@ -75,6 +75,8 @@ with sync_playwright() as p:
     a.fill("input[name=nome]", "Esquimó Refrigeração")
     a.locator("label.chip:has-text('Limpeza')").first.click()
     a.locator("label.chip:has-text('Instalação')").first.click()
+    a.locator("label.chip:has-text('Residencial')").first.click()
+    a.locator("label.chip:has-text('Comercial')").first.click()   # Pacote 60: áreas não vêm marcadas; o teste usa oportunidade Comercial
     a.fill("input[name=atende]", "Campinas")
     a.fill("input[name=whatsapp]", "19999990000")
     a.click("#form-prestador [type=submit]"); a.wait_for_timeout(1500)
@@ -123,7 +125,7 @@ with sync_playwright() as p:
     a.click("#form-dest [type=submit]"); a.wait_for_timeout(1500)
     t = texto(a)
     codigo = a.url.split("/dono/oportunidades/")[1]
-    ok("Limpeza + Instalação" in t and "Comercial · 3 aparelhos" in t and "0 de 2 preenchidas" in t and "Expira em" in t and "Av. Norte-Sul, 1520 — Sala 804" in t and "Em frente ao shopping" in t, "detalhe do dono mostra pedido, vagas, prazo e endereço completo")
+    ok("Limpeza de ar condicionado + Instalação de ar condicionado" in t and "Comercial · 3 aparelhos" in t and "0 de 2 preenchidas" in t and "Expira em" in t and "Av. Norte-Sul, 1520 — Sala 804" in t and "Em frente ao shopping" in t, "detalhe do dono mostra pedido, vagas, prazo e endereço completo")
 
     # --- 1ª mensagem: preparada x enviada ---
     a.evaluate("window.__abertos = []; window.open = (u) => { window.__abertos.push(u); return null; }")
@@ -156,7 +158,7 @@ with sync_playwright() as p:
     ok("1 de 2 preenchidas" in t, "confirmar conta uma vaga: 1 de 2")
     ok(a.locator("[data-decisao]").count() == 1 and "Confirmado por" in a.inner_text("[data-decisao]") and " em " in a.inner_text("[data-decisao]"), "registra quem confirmou e quando")
     ok("Contato do cliente" in t and "Dados completos" not in t and "Não enviada" in t, "depois de confirmar aparece um só passo de envio, não enviado (Pacote 59)")
-    ok(a.locator("[data-passo='compartilhar-contato'] button").count() == 1 and a.locator("button:has-text('Compartilhar contato')").count() == 1, "um botão só: 'Compartilhar contato'")
+    ok(a.locator("[data-passo='enviar-contato'] button").count() == 1 and a.locator("button:has-text('Enviar contato do cliente')").count() == 1, "um botão só: 'Enviar contato do cliente'")
 
     # --- prestador vê o contato completo (liberado) ---
     trocar(a, "demo@meutecnico.app")

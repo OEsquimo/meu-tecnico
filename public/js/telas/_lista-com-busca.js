@@ -26,7 +26,7 @@ export function campoListaComBusca({ nome, rotulo, valor = '', vazio = 'Escolha'
 /**
  * Liga o campo: opcoes = lista de textos (ou função que devolve a lista no momento de abrir). maximo = tamanho do texto livre.
  * O valor escolhido fica em form.elements[nome]. Com `aoEscolher`, o campo vira um "adicionar": cada escolha é entregue
- * à função e o campo não guarda valor (usado para escolher vários serviços). Com `livre: false`, só vale o que está na lista.
+ * à função e o campo não guarda valor (usado para escolher vários serviços). Com `livre: false`, só vale o que está na lista. Enter escolhe a primeira sugestão; texto livre só se nada combinar.
  */
 export function ligarListaComBusca(form, nome, { opcoes, titulo, vazio = 'Escolha', maximo = 60, outro = 'Outro (digitar)', livre = true, aoEscolher = null }) {
   const campo = form.querySelector(`[data-campo="${nome}"]`);
@@ -77,7 +77,8 @@ export function ligarListaComBusca(form, nome, { opcoes, titulo, vazio = 'Escolh
       if (e.key !== 'Enter') return;
       e.preventDefault();
       const termo = busca.value.trim();
-      const achada = todas.find((o) => normalizar(o) === normalizar(termo)) || (livre ? null : todas.find((o) => normalizar(o).includes(normalizar(termo))));
+      // Enter escolhe a igual ou, senão, a primeira sugestão; texto livre só quando nada da lista combina (ou pelo botão "+ Usar")
+      const achada = todas.find((o) => normalizar(o) === normalizar(termo)) || todas.find((o) => normalizar(o).includes(normalizar(termo)));
       if (termo && (achada || livre)) { escolher(achada || termo); janela.close(); }
     });
     janela.addEventListener('close', () => { janela.remove(); botao.focus(); });

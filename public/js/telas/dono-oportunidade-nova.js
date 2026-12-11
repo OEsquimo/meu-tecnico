@@ -11,6 +11,7 @@ import { cabecalho, campoTexto, campoTextoLongo, campoSelecao, campoPilulas, int
 import { mostrarFalha } from './_auxiliar-admin.js';
 import { campoListaComBusca, ligarListaComBusca } from './_lista-com-busca.js';
 import { listarPrestadores } from '../servicos/prestadores.js';
+import { recebeIndicacoes, SERVICOS_FIXOS, ROTULO_TODOS_OS_SERVICOS } from '../dominio/prestadores.js';
 import { lerRegras } from '../servicos/planos.js';
 import { criarOportunidade } from '../servicos/oportunidades.js';
 import {
@@ -34,7 +35,8 @@ export default async function montar(ctx) {
   let prestadores; let regras;
   try { [prestadores, regras] = await Promise.all([listarPrestadores(), lerRegras().catch(() => null)]); } catch (erro) { if (ctx.ativo()) mostrarFalha(raiz, erro, ctx.recarregar); return; }
   if (!ctx.ativo()) return;
-  const opcoesDeServico = servicosDisponiveis(prestadores);
+  const opcoesDeServico = servicosDisponiveis();
+  const haPrestadorLigado = prestadores.some((p) => recebeIndicacoes(p));
   const pix = dadosPix(regras);
   let ficha = { ...FICHA_VAZIA, valor: regras?.taxaPadraoCentavos ? centavosParaCampo(regras.taxaPadraoCentavos) : '' };
   let destinatarios = [];
@@ -50,8 +52,9 @@ export default async function montar(ctx) {
         <div class="campo" data-campo="servicos">
           ${ficha.servicos.length > 0 && html`<div class="chips" data-servicos-escolhidos>${ficha.servicos.map((s) => html`<button type="button" class="chip chip--marcado" data-acao="tirar-servico" data-servico="${s}" aria-label="Tirar ${s}">${s} ✕</button>`)}</div>`}
           ${campoListaComBusca({ nome: 'servico', rotulo: 'Serviços pedidos', valor: '', vazio: '+ Adicionar serviço' })}
-          ${opcoesDeServico.length === 0 && aviso({ tom: 'amarelo', titulo: 'Nenhum prestador Ligado', texto: 'Os serviços vêm dos prestadores Ligados. Ligue ou cadastre um prestador primeiro.' })}
+          ${!haPrestadorLigado && aviso({ tom: 'amarelo', titulo: 'Nenhum prestador Ligado', texto: 'Ligue ou cadastre um prestador primeiro.' })}
         </div>
+        ${ficha.servicos.some((s) => !SERVICOS_FIXOS.includes(s)) && html`<p class="texto-suave" data-aviso-outro>Serviço fora da lista só chega a prestador que faz "${ROTULO_TODOS_OS_SERVICOS}".</p>`}
         ${ficha.servicos.length > 0 && (quem.length > 0
           ? html`<p class="texto-suave" data-quantos>${quem.length === 1 ? '1 prestador faz' : `${quem.length} prestadores fazem`} estes serviços.</p>`
           : aviso({ tom: 'amarelo', texto: 'Nenhum prestador Ligado faz estes serviços.' }))}
@@ -63,7 +66,7 @@ export default async function montar(ctx) {
     const form = raiz.querySelector('#form-op');
     const guardar = () => { const c = lerCampos(form); ficha = { ...ficha, tipoAtendimento: c.tipoAtendimento || ficha.tipoAtendimento, aparelhos: c.aparelhos ?? ficha.aparelhos, descricao: c.descricao ?? ficha.descricao }; };
     ligarListaComBusca(form, 'servico', {
-      opcoes: () => opcoesDeServico.filter((s) => !ficha.servicos.includes(s)), titulo: 'Serviço pedido', vazio: '+ Adicionar serviço', maximo: MAXIMO_SERVICO, livre: false,
+      opcoes: () => opcoesDeServico.filter((s) => !ficha.servicos.includes(s)), titulo: 'Serviço pedido', vazio: '+ Adicionar serviço', maximo: MAXIMO_SERVICO, outro: 'Outro serviço (digitar)',
       aoEscolher: (s) => { guardar(); if (!ficha.servicos.includes(s)) ficha = { ...ficha, servicos: [...ficha.servicos, s] }; passo1(); },
     });
     aoClicar(form, { 'tirar-servico': (el) => { guardar(); ficha = { ...ficha, servicos: ficha.servicos.filter((s) => s !== el.dataset.servico) }; passo1(); } });

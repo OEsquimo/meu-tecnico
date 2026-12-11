@@ -18,9 +18,8 @@ const lista = [
   P('f', 'Fábio', ['Reparo'], 'Recife', { naRede: false }),
 ];
 
-test('serviços disponíveis: só os dos prestadores Ligados, sem repetir', () => {
-  assert.deepEqual(servicosDisponiveis(lista), ['Carga de gás', 'Instalação', 'Limpeza']);
-  assert.deepEqual(servicosDisponiveis([]), []);
+test('serviços disponíveis: os 3 fixos da rede (Pacote 60)', () => {
+  assert.deepEqual(servicosDisponiveis(), ['Instalação de ar condicionado', 'Limpeza de ar condicionado', 'Manutenção de ar condicionado']);
 });
 
 test('quem recebe: só Ligados que fazem pelo menos um serviço; outra região só marca', () => {

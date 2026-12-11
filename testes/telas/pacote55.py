@@ -75,6 +75,7 @@ with sync_playwright() as p:
     a.fill("input[name=nome]", "Esquimó Refrigeração")
     a.locator("label.chip:has-text('Limpeza')").first.click()
     a.locator("label.chip:has-text('Instalação')").first.click()  # a lista de serviços da oportunidade vem dos prestadores Ligados (Pacote 57)
+    a.locator("label.chip:has-text('Residencial')").first.click()
     a.fill("input[name=atende]", "Campinas")
     a.fill("input[name=whatsapp]", "19999990000")
     a.click("#form-prestador [type=submit]"); a.wait_for_timeout(1500)
