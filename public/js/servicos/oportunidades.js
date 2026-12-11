@@ -48,10 +48,8 @@ export async function lerEnvios(id) {
   return Object.fromEntries(lista.map((e) => [e.id, { primeira: e.primeira || 'nenhuma', segunda: e.segunda || 'nenhuma', contato: e.contato || 'nenhuma' }]));
 }
 
-/** Dono: marca a 1ª mensagem, os dados completos (segunda) ou o cartão do cliente (contato) como "preparada" (WhatsApp aberto com o texto) ou "enviada" (ele confirmou). */
+/** Dono: marca a 1ª mensagem ou o cartão do cliente (contato) como "enviada" ao tocar no botão (Pacote 59). "segunda" é o campo antigo. */
 export async function registrarEnvio(id, empresaId, qual, estado) {
   const atual = (await ler(`${COLECAO}/${id}/envios/${empresaId}`)) || ENVIO_VAZIO;
-  // "enviada" nunca volta para "preparada": abrir o WhatsApp de novo não apaga o que o dono já confirmou.
-  if (atual[qual] === 'enviada' && estado === 'preparada') return;
   await gravar([op.mesclar(`${COLECAO}/${id}/envios/${empresaId}`, { primeira: atual.primeira || 'nenhuma', segunda: atual.segunda || 'nenhuma', contato: atual.contato || 'nenhuma', [qual]: estado, atualizadoEm: AGORA })]);
 }

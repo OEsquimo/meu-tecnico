@@ -8,7 +8,7 @@ import { html, mostrar, aoClicar, esperarDigitar } from '../nucleo/ui.js';
 import { cabecalho, botao, esqueletos, estadoVazio, selo, itemLista } from '../nucleo/componentes.js';
 import { mostrarFalha, seta } from './_auxiliar-admin.js';
 import { listarPrestadores } from '../servicos/prestadores.js';
-import { filtrarPrestadores, situacaoDoPerfil, ROTULOS_DA_SITUACAO, TONS_DA_SITUACAO } from '../dominio/prestadores.js';
+import { filtrarPrestadores, situacaoDoPerfil, resumoDosServicos, ehPrestadorExterno, ROTULOS_DA_SITUACAO, TONS_DA_SITUACAO } from '../dominio/prestadores.js';
 
 export default async function montar(ctx) {
   const { raiz } = ctx;
@@ -30,12 +30,12 @@ export default async function montar(ctx) {
   function lista() {
     const itens = filtrarPrestadores(todos, { filtro, busca });
     mostrar(raiz.querySelector('#lista-prestadores'), itens.length === 0
-      ? estadoVazio({ icone: 'info', titulo: naRede.length === 0 ? 'Nenhum prestador ainda' : 'Nada encontrado', texto: naRede.length === 0 ? 'Quando um administrador criar o perfil na rede, ele aparece aqui.' : 'Mude o filtro ou a busca.' })
+      ? estadoVazio({ icone: 'info', titulo: naRede.length === 0 ? 'Nenhum prestador ainda' : 'Nada encontrado', texto: naRede.length === 0 ? 'Cadastre um prestador em "Novo prestador" ou espere um administrador criar o perfil na rede.' : 'Mude o filtro ou a busca.' })
       : html`${itens.map((p) => {
         const sit = situacaoDoPerfil(p);
         return itemLista({
           acao: 'abrir', dados: { id: p.id }, avatarNome: p.nome, titulo: p.nome,
-          sub: `${p.atende} · ${p.servicos.join(', ')}`,
+          sub: `${p.atende} · ${resumoDosServicos(p)}${ehPrestadorExterno(p) ? ' · só WhatsApp' : ''}`,
           direita: html`${selo(ROTULOS_DA_SITUACAO[sit], TONS_DA_SITUACAO[sit])}${seta}`,
         });
       })}`);
@@ -46,7 +46,10 @@ export default async function montar(ctx) {
     mostrar(raiz, html`
       ${cabecalho({ titulo: 'Prestadores (Beta)' })}
       <div class="pilha">
-        ${botao({ texto: 'Oportunidades', variante: 'secundario', href: '#/dono/oportunidades', bloco: true })}
+        <div class="linha-campos">
+          ${botao({ texto: 'Novo prestador', href: '#/dono/prestadores/novo', iconeNome: 'mais' })}
+          ${botao({ texto: 'Oportunidades', variante: 'secundario', href: '#/dono/oportunidades' })}
+        </div>
         <div class="chips chips--linha" role="tablist">${chip('todos', `Todos (${naRede.length})`)}${chip('ligados', `Ligados (${ligados})`)}${chip('pausados', `Pausados (${naRede.length - ligados})`)}</div>
         <div class="campo"><input class="campo__entrada" id="busca-prestador" type="search" placeholder="Buscar nome ou cidade" value="${busca}" autocomplete="off" aria-label="Buscar prestador" /></div>
         <div id="lista-prestadores" class="pilha"></div>

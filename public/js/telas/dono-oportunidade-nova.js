@@ -41,7 +41,7 @@ export default async function montar(ctx) {
 
   // ---------------------------------------------------------------- passo 1: serviços
   function passo1() {
-    const quem = prestadoresDosServicos(prestadores, { servicos: ficha.servicos });
+    const quem = prestadoresDosServicos(prestadores, { servicos: ficha.servicos, tipoAtendimento: ficha.tipoAtendimento });
     mostrar(raiz, html`
       ${cabecalho({ titulo: 'Nova oportunidade', voltarPara: '#/dono/oportunidades' })}
       <form id="form-op" class="formulario" novalidate>
@@ -71,7 +71,7 @@ export default async function montar(ctx) {
       limparErrosGerais(form); guardar();
       const r = validarPassoServicos(ficha);
       if (!r.valido) { mostrarErrosNosCampos(form, r.erros); return; }
-      if (quem.length === 0) { mostrarErrosNosCampos(form, { servicos: 'Nenhum prestador Ligado faz estes serviços.' }); return; }
+      if (prestadoresDosServicos(prestadores, { servicos: ficha.servicos, tipoAtendimento: ficha.tipoAtendimento }).length === 0) { mostrarErrosNosCampos(form, { servicos: 'Nenhum prestador Ligado faz estes serviços neste tipo de atendimento.' }); return; }
       ficha = { ...ficha, servicos: r.dados.servicos };
       passo2();
     });
@@ -113,7 +113,7 @@ export default async function montar(ctx) {
 
   // ---------------------------------------------------------------- passo 3: taxa, vagas, prazo e quem recebe
   function passo3() {
-    const itens = prestadoresDosServicos(prestadores, { servicos: ficha.servicos, cidade: ficha.cidade });
+    const itens = prestadoresDosServicos(prestadores, { servicos: ficha.servicos, cidade: ficha.cidade, tipoAtendimento: ficha.tipoAtendimento });
     const cli = validarPassoCliente(ficha);
     const base = location.origin + location.pathname;
     const previa = (valor) => {
@@ -142,7 +142,7 @@ export default async function montar(ctx) {
             <label class="cartao linha linha--entre">
               <span class="pilha pilha--pequena">
                 <strong>${i.prestador.nome}</strong>
-                <span class="texto-pequeno texto-suave">${i.fazTodos ? 'Faz os serviços pedidos' : `Faz só: ${i.cobre.join(', ')}`} · ${i.prestador.atende}</span>
+                <span class="texto-pequeno texto-suave">${i.fazTodos ? 'Faz os serviços pedidos' : `Faz só: ${i.cobre.join(', ')}`} · ${i.prestador.atende}${i.prestador.externo === true ? ' · só WhatsApp' : ''}</span>
                 ${i.outraRegiao ? html`<span class="texto-pequeno texto-suave" data-regiao>Outra região</span>` : ''}
               </span>
               <input type="checkbox" name="dest" value="${i.prestador.id}" ${destinatarios.includes(i.prestador.id) ? 'checked' : ''} aria-label="Enviar para ${i.prestador.nome}" />

@@ -103,6 +103,8 @@ export const ROTAS = [
   { padrao: '/dono/oportunidades', carregar: () => import('../telas/dono-oportunidades.js'), acesso: 'dono', menu: 'prestadores', menuTipo: 'dono', titulo: 'Oportunidades' },
   { padrao: '/dono/oportunidades/nova', carregar: () => import('../telas/dono-oportunidade-nova.js'), acesso: 'dono', menu: 'prestadores', menuTipo: 'dono', titulo: 'Nova oportunidade' },
   { padrao: '/dono/oportunidades/:id', carregar: () => import('../telas/dono-oportunidade.js'), acesso: 'dono', menu: 'prestadores', menuTipo: 'dono', titulo: 'Oportunidade' },
+  { padrao: '/dono/prestadores/novo', carregar: () => import('../telas/dono-prestador-form.js'), acesso: 'dono', menu: 'prestadores', menuTipo: 'dono', titulo: 'Novo prestador' },
+  { padrao: '/dono/prestadores/:id/editar', carregar: () => import('../telas/dono-prestador-form.js'), acesso: 'dono', menu: 'prestadores', menuTipo: 'dono', titulo: 'Editar prestador' },
   { padrao: '/dono/prestadores/:id', carregar: () => import('../telas/dono-prestador.js'), acesso: 'dono', menu: 'prestadores', menuTipo: 'dono', titulo: 'Prestador' },
 ];
 

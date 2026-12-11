@@ -10,7 +10,7 @@
 import { reaisParaCentavos, formatarReais } from './dinheiro.js';
 import { normalizarWhatsappBR } from './telefone.js';
 import { MAXIMO_CENTAVOS } from './valores.js';
-import { recebeIndicacoes } from './prestadores.js';
+import { recebeIndicacoes, atendeArea } from './prestadores.js';
 import { mascararTelefoneParcial, formatarTelefone } from './telefone.js';
 
 export const MAXIMO_SERVICO = 60;
@@ -42,7 +42,9 @@ export function normalizar(t) {
   return texto(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
-export const TIPOS_ATENDIMENTO = { residencial: 'Residencial', comercial: 'Comercial', urgente: 'Urgente' };
+export const TIPOS_ATENDIMENTO = { residencial: 'Residencial', comercial: 'Comercial', industrial: 'Industrial' };
+/** Rótulo do tipo. "Urgente" existiu até o Pacote 58: oportunidades antigas continuam mostrando o rótulo antigo. */
+export const rotuloDoTipo = (t) => TIPOS_ATENDIMENTO[t] || (t === 'urgente' ? 'Urgente' : 'Residencial');
 export const PRAZOS_EXPIRACAO = [{ horas: 6, rotulo: '6 horas' }, { horas: 24, rotulo: '24 horas' }, { horas: 48, rotulo: '48 horas' }, { horas: 168, rotulo: '7 dias' }];
 export const EXPIRACAO_PADRAO_HORAS = 24;
 export const TIPOS_CHAVE_PIX = { cpf_cnpj: 'CPF/CNPJ', celular: 'Celular', email: 'E-mail', aleatoria: 'Aleatória' };
@@ -55,17 +57,19 @@ export function servicosDisponiveis(prestadores) {
 
 const fazEste = (p, servico) => {
   const s = normalizar(servico);
+  if (p.todosServicos === true) return s !== '';
   return s !== '' && (p.servicos || []).some((x) => { const n = normalizar(x); return n !== '' && (n.includes(s) || s.includes(n)); });
 };
 
 /**
- * Quem recebe? Só prestador LIGADO que faz pelo menos um dos serviços pedidos. Ninguém vem marcado.
+ * Quem recebe? Só prestador LIGADO que faz pelo menos um dos serviços pedidos e atua nesse tipo de atendimento
+ * (residencial, comercial ou industrial). "Todos os serviços" cobre qualquer serviço. Ninguém vem marcado.
  * Cada item diz quais serviços cobre, se cobre todos e se atende outra região (só marca, não esconde).
  */
-export function prestadoresDosServicos(prestadores, { servicos, cidade = '' }) {
+export function prestadoresDosServicos(prestadores, { servicos, cidade = '', tipoAtendimento = '' }) {
   const pedidos = (servicos || []).filter(Boolean);
   const c = normalizar(cidade);
-  return (prestadores || []).filter((p) => recebeIndicacoes(p)).map((p) => {
+  return (prestadores || []).filter((p) => recebeIndicacoes(p) && atendeArea(p, tipoAtendimento)).map((p) => {
     const cobre = pedidos.filter((s) => fazEste(p, s));
     const outraRegiao = c !== '' && !normalizar(p.atende).includes(c);
     return { prestador: p, cobre, fazTodos: cobre.length === pedidos.length && pedidos.length > 0, outraRegiao };
@@ -200,12 +204,12 @@ export function mensagemParcial({ prestadorNome, oportunidade: o, clienteNome, c
     `Olá, ${prestadorNome}! Nova oportunidade de serviço na rede Meu Técnico:`, '',
     `🔧 ${o.servicos?.join(', ') || o.servico}`,
     `📍 ${localDaOportunidade(o)}`,
-    `🔢 ${textoAparelhos(o.aparelhos || 1)} · ${TIPOS_ATENDIMENTO[o.tipoAtendimento] || 'Residencial'}`,
+    `🔢 ${textoAparelhos(o.aparelhos || 1)} · ${rotuloDoTipo(o.tipoAtendimento)}`,
     `👤 Cliente: ${primeiroNome(clienteNome)}${mascara ? ` · ${mascara}` : ''}`,
     ...(o.resumo ? [`📝 ${o.resumo}`] : []),
     `💰 Indicação: ${formatarReais(o.valorCentavos)}`, '',
     ...(pix?.chave ? [...linhasDoPix(pix), ''] : []),
-    `Depois de pagar, responda PAGUEI com o nome da sua empresa, ou toque no link: ${link}`,
+    link ? `Depois de pagar, responda PAGUEI com o nome da sua empresa, ou toque no link: ${link}` : 'Depois de pagar, responda PAGUEI com o nome da sua empresa.',
   ].join('\n');
 }
 
@@ -214,18 +218,6 @@ export function enderecoDoCliente(contato, o) {
   const rua = [texto(contato.rua), texto(contato.numero)].filter(Boolean).join(', ');
   const rua2 = [rua, texto(contato.complemento)].filter(Boolean).join(' — ');
   return [rua2, localDaOportunidade(o)].filter(Boolean).join(' · ');
-}
-
-/** Mensagem de dados completos (WhatsApp): só depois de o dono confirmar o pagamento. */
-export function mensagemCompleta({ prestadorNome, oportunidade: o, contato }) {
-  return [
-    `${prestadorNome}, pagamento confirmado! Dados completos do cliente:`, '',
-    `👤 ${contato.nome}`, `📱 ${formatarTelefone(contato.whatsapp)}`, `📍 ${enderecoDoCliente(contato, o)}`,
-    ...(contato.referencia ? [`🧭 Referência: ${contato.referencia}`] : []),
-    `🔧 ${o.servicos?.join(', ') || o.servico} · ${textoAparelhos(o.aparelhos || 1)} · ${TIPOS_ATENDIMENTO[o.tipoAtendimento] || 'Residencial'}`,
-    ...(o.resumo ? [`📝 ${o.resumo}`] : []),
-    ...(contato.observacoes ? [`ℹ️ ${contato.observacoes}`] : []),
-  ].join('\n');
 }
 
 const vc = (t) => String(t ?? '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1');
@@ -248,5 +240,6 @@ export function cartaoDoCliente({ contato, oportunidade: o }) {
   return { texto: linhas.join('\r\n') + '\r\n', nomeArquivo };
 }
 
-export const ROTULOS_ENVIO = { nenhuma: 'Não enviada', preparada: 'Preparada, falta enviar', enviada: 'Enviada' };
-export const TONS_ENVIO = { nenhuma: '', preparada: 'amarelo', enviada: 'verde' };
+// "preparada" existiu até o Pacote 58: hoje tocar no botão já marca "enviada", então o estado antigo conta como não enviada.
+export const ROTULOS_ENVIO = { nenhuma: 'Não enviada', preparada: 'Não enviada', enviada: 'Enviada' };
+export const TONS_ENVIO = { nenhuma: '', preparada: '', enviada: 'verde' };

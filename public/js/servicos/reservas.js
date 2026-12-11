@@ -99,3 +99,26 @@ export async function devolverReserva(reserva, quem) {
   if (vaga && vaga.codigo === reserva.id) operacoes.push(op.atualizar(vagaCaminho(reserva.oportunidadeId), { informado: false, expiraEm: AGORA, atualizadoEm: AGORA }));
   await gravar(operacoes);
 }
+
+/**
+ * Dono: o prestador SEM LOGIN pagou o Pix (combinado pelo WhatsApp). Cria a reserva já confirmada, libera o contato e
+ * conta a vaga, tudo num lote só (Pacote 59). Não usa a trava da vaga: ao confirmar, as vagas contam e a oportunidade
+ * deixa de aceitar reservas quando acabam.
+ */
+export async function registrarPagamentoExterno(oportunidade, prestador, quem) {
+  const o = await lerOportunidade(oportunidade.id);
+  if (!o) throw new ErroApp('Oportunidade não encontrada.', 'nao-encontrada');
+  if (vagasRestantes(o) === 0) throw new ErroApp('As vagas desta oportunidade já foram preenchidas.', 'vagas-esgotadas');
+  const jaTem = (await listarReservasDaOportunidade(o.id)).some((r) => r.empresaId === prestador.id && r.status === 'confirmado');
+  if (jaTem) throw new ErroApp('O pagamento deste prestador já foi registrado.', 'ja-registrado');
+  const codigo = gerarCodigo();
+  await gravar([
+    op.criar(`reservas/${codigo}`, {
+      oportunidadeId: o.id, empresaId: prestador.id, empresaNome: String(prestador.nome || '').slice(0, 100), valorCentavos: o.valorCentavos,
+      status: 'confirmado', externo: true, criadoEm: AGORA, atualizadoEm: AGORA, ...decisao(quem),
+    }),
+    op.criar(`oportunidades/${o.id}/liberados/${prestador.id}`, { codigo, criadoEm: AGORA }),
+    op.atualizar(`oportunidades/${o.id}`, { vagasPreenchidas: (o.vagasPreenchidas || 0) + 1, atualizadoEm: AGORA }),
+  ]);
+  return codigo;
+}

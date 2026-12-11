@@ -1144,11 +1144,12 @@ test('pacote 57: a oportunidade exige serviços, tipo, aparelhos, vagas (1 a 5) 
   await semear();
   await assertSucceeds(criarOp());
   await semear();
-  await assertSucceeds(criarOp({ vagas: 5, aparelhos: 20, tipoAtendimento: 'urgente', servicos: ['A', 'B'], servico: 'A + B' }));
+  await assertSucceeds(criarOp({ vagas: 5, aparelhos: 20, tipoAtendimento: 'industrial', servicos: ['A', 'B'], servico: 'A + B' }));
   for (const [extra, motivo] of [
     [{ servicos: [] }, 'sem serviço'],
     [{ servicos: ['a', 'b', 'c', 'd', 'e', 'f'] }, 'mais de 5 serviços'],
     [{ tipoAtendimento: 'x' }, 'tipo inválido'],
+    [{ tipoAtendimento: 'urgente' }, 'urgente deixou de existir (Pacote 59)'],
     [{ aparelhos: 0 }, 'zero aparelhos'],
     [{ aparelhos: 21 }, 'aparelhos demais'],
     [{ vagas: 0 }, 'zero vagas'],
@@ -1271,4 +1272,117 @@ test('pacote 57: o dono grava o Pix completo e a taxa padrão (com limites)', as
   await assertFails(setDoc(doc(como(DONO), 'config/regras'), { ...base, ...pix, taxaPadraoCentavos: -1 }), 'taxa negativa');
   await assertFails(setDoc(doc(como(DONO), 'config/regras'), { ...base, ...pix, taxaPadraoCentavos: 40.5 }), 'taxa fracionada');
   await assertFails(setDoc(doc(como(ADMIN), 'config/regras'), { ...base, ...pix }), 'só o dono grava');
+});
+
+// ---------------------------------------------------------------------------
+// Pacote 59 — área de atuação, "todos os serviços" e prestador cadastrado pelo dono (sem login)
+// ---------------------------------------------------------------------------
+const EXT = 'ext-abcd23456789';
+const externoDoc = (extra = {}) => ({
+  empresaId: EXT, empresaNome: 'Gelo Norte', emailAdmin: '', nome: 'Gelo Norte', servicos: ['Limpeza'], todosServicos: false, areas: ['residencial', 'comercial'],
+  atende: 'Recife', whatsapp: '5581999990000', sobre: '', ativo: true, naRede: true, pausadoPeloDono: false, externo: true,
+  criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ...extra,
+});
+async function semearExterno(extra = {}) {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), `prestadores/${EXT}`), externoDoc({ criadoEm: dia(-1), atualizadoEm: dia(-1), ...extra }));
+  });
+}
+
+test('pacote 59: o perfil aceita "todos os serviços" e as áreas de atuação, e recusa valores inválidos', async () => {
+  await semear();
+  await assertSucceeds(setDoc(doc(como(ADMIN), `prestadores/${E}`), perfilDoc({ servicos: [], todosServicos: true, areas: ['industrial'] })));
+  for (const [extra, motivo] of [
+    [{ servicos: [] }, 'sem serviço e sem "todos"'],
+    [{ todosServicos: 'sim' }, 'todosServicos que não é verdadeiro/falso'],
+    [{ areas: [] }, 'nenhuma área'],
+    [{ areas: ['rural'] }, 'área que não existe'],
+    [{ areas: 'residencial' }, 'área que não é lista'],
+    [{ areas: ['residencial', 'comercial', 'industrial', 'residencial'] }, 'áreas demais'],
+  ]) {
+    await semear();
+    await assertFails(setDoc(doc(como(ADMIN), `prestadores/${E}`), perfilDoc(extra)), motivo);
+  }
+  await semear();
+  await assertSucceeds(setDoc(doc(como(ADMIN), `prestadores/${E}`), perfilDoc())); // cadastro sem os campos novos continua valendo
+});
+
+test('pacote 59: o administrador edita área e "todos os serviços" do próprio perfil', async () => {
+  await semear(); await semearPerfil();
+  await assertSucceeds(updateDoc(doc(como(ADMIN), `prestadores/${E}`), { todosServicos: true, areas: ['comercial', 'industrial'], atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(doc(como(ADMIN), `prestadores/${E}`), { areas: [], atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(doc(como(ADMIN), `prestadores/${E}`), { externo: true, atualizadoEm: serverTimestamp() }), 'não vira "sem login" sozinho');
+});
+
+test('pacote 59: só o dono cria o prestador sem login (id "ext-…") e ele não tem e-mail nem empresa', async () => {
+  await semear();
+  await assertSucceeds(setDoc(doc(como(DONO), `prestadores/${EXT}`), externoDoc()));
+  await semear();
+  await assertSucceeds(setDoc(doc(como(DONO), `prestadores/${EXT}`), externoDoc({ servicos: [], todosServicos: true, areas: ['industrial'] })));
+  for (const [extra, id, motivo] of [
+    [{}, 'sem-prefixo-123', 'id que não começa com ext-'],
+    [{}, 'ext-curto', 'id curto demais'],
+    [{ empresaId: 'ext-zzzzzzzzzzzz' }, EXT, 'empresaId diferente do id'],
+    [{ externo: false }, EXT, 'externo falso'],
+    [{ emailAdmin: 'a@b.com' }, EXT, 'e-mail de administrador'],
+    [{ empresaNome: 'Outro nome' }, EXT, 'nome da empresa diferente do nome'],
+    [{ naRede: false }, EXT, 'já nasce fora da rede'],
+    [{ pausadoPeloDono: true }, EXT, 'já nasce pausado'],
+    [{ areas: [] }, EXT, 'sem área'],
+    [{ servicos: [], todosServicos: false }, EXT, 'sem serviço'],
+  ]) {
+    await semear();
+    await assertFails(setDoc(doc(como(DONO), `prestadores/${id}`), externoDoc({ ...extra, ...(id === EXT ? {} : { empresaId: id }) })), motivo);
+  }
+  await semear();
+  await assertFails(setDoc(doc(como(ADMIN), `prestadores/${EXT}`), externoDoc()), 'administrador não cria prestador sem login');
+  await assertFails(setDoc(doc(como(OUTRO), `prestadores/${EXT}`), externoDoc()));
+  await assertFails(setDoc(doc(anonimo(), `prestadores/${EXT}`), externoDoc()));
+  await assertFails(setDoc(doc(como(DONO), `prestadores/${EXT}`), { ...externoDoc(), extra: 1 }), 'campo a mais');
+});
+
+test('pacote 59: o dono edita e pausa o prestador sem login; ninguém mais mexe', async () => {
+  await semear(); await semearExterno();
+  const ref = (u) => doc(como(u), `prestadores/${EXT}`);
+  await assertSucceeds(updateDoc(ref(DONO), { nome: 'Gelo Norte 2', empresaNome: 'Gelo Norte 2', areas: ['industrial'], todosServicos: true, servicos: [], atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(ref(DONO), { nome: 'Outro', atualizadoEm: serverTimestamp() }), 'nome sem acompanhar empresaNome');
+  await assertFails(updateDoc(ref(DONO), { areas: [], atualizadoEm: serverTimestamp() }), 'sem área');
+  await assertFails(updateDoc(ref(DONO), { externo: false, atualizadoEm: serverTimestamp() }), 'não deixa de ser sem login');
+  await assertFails(updateDoc(ref(DONO), { emailAdmin: 'a@b.com', atualizadoEm: serverTimestamp() }));
+  await assertSucceeds(updateDoc(ref(DONO), { pausadoPeloDono: true, atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(ref(ADMIN), { nome: 'Invasor', empresaNome: 'Invasor', atualizadoEm: serverTimestamp() }));
+  await assertFails(deleteDoc(ref(DONO)));
+  await assertSucceeds(getDoc(ref(DONO)));
+  await assertFails(getDoc(ref(ADMIN)), 'outro administrador não lê');
+});
+
+test('pacote 59: o dono registra o pagamento de prestador sem login (reserva já confirmada); o prestador com login não pode', async () => {
+  const reservaExterna = (extra = {}) => reservaDoc({ empresaId: EXT, empresaNome: 'Gelo Norte', status: 'confirmado', externo: true, expiraEm: undefined, ...decisaoDoDono(), ...extra });
+  const limpa = (d) => Object.fromEntries(Object.entries(d).filter(([, v]) => v !== undefined));
+  const registrar = (u, extra = {}) => setDoc(doc(como(u), `reservas/${MT1}`), limpa(reservaExterna(extra)));
+  await semear(); await semearExterno(); await semearOportunidade({ destinatarios: [EXT] });
+  await assertSucceeds(registrar(DONO));
+  for (const [extra, motivo] of [
+    [{ status: 'informado' }, 'só nasce confirmada'],
+    [{ status: 'reservada' }, 'só nasce confirmada'],
+    [{ externo: false }, 'precisa ser externo'],
+    [{ valorCentavos: 1 }, 'valor diferente do da oportunidade'],
+    [{ empresaId: 'ext-zzzzzzzzzzzz' }, 'prestador sem login que não existe'],
+    [{ decididoPor: 'outro-uid' }, 'decidiu em nome de outro'],
+    [{ oportunidadeId: 'ZZZZ2345' }, 'oportunidade que não existe'],
+    [{ extra: 1 }, 'campo a mais'],
+  ]) {
+    await semear(); await semearExterno(); await semearOportunidade({ destinatarios: [EXT] });
+    await assertFails(registrar(DONO, extra), motivo);
+  }
+  await semear(); await semearExterno(); await semearOportunidade({ destinatarios: [E] });
+  await assertFails(registrar(DONO), 'prestador sem login que não foi escolhido na oportunidade');
+  await semear(); await semearExterno(); await semearOportunidade({ destinatarios: [EXT], status: 'cancelada' });
+  await assertFails(registrar(DONO), 'oportunidade cancelada');
+  await semear(); await semearExterno(); await semearOportunidade({ destinatarios: [EXT], vagasPreenchidas: 1 });
+  await assertFails(registrar(DONO), 'sem vaga');
+  await semear(); await semearExterno(); await semearOportunidade({ destinatarios: [EXT] });
+  await assertFails(registrar(ADMIN), 'administrador não registra pagamento');
+  await semear(); await semearOportunidade({ destinatarios: [E] });
+  await assertFails(setDoc(doc(como(DONO), `reservas/${MT1}`), limpa(reservaExterna({ empresaId: E }))), 'empresa com login não é "sem login"');
 });
