@@ -67,6 +67,12 @@ def preencher_cliente_e_enviar(a, valor="40"):
     return a.inner_text("#form-dest")
 
 
+def escolher(a, valor):
+    """Abre 'Serviços pedidos' e escolhe um item da lista do equipamento."""
+    a.click("#campo-servico"); a.wait_for_selector("dialog[open] .lista-opcoes__item")
+    a.locator(f"dialog[open] .lista-opcoes__item[data-valor='{valor}']").click(); a.wait_for_timeout(400)
+
+
 with sync_playwright() as p:
     nav = p.chromium.launch()
     a, erros = entrar(nav, "demo@meutecnico.app")
@@ -121,24 +127,30 @@ with sync_playwright() as p:
     a.locator("label.chip:has-text('Residencial')").first.click()
     destino = preencher_cliente_e_enviar(a)
     ok("Equipamento: Ar condicionado" in destino and "Acesso: Difícil" in destino, "prévia da 1ª mensagem inclui Equipamento e Acesso")
+    ok(destino.index("Equipamento:") < destino.index("🔧"), "na 1ª mensagem o equipamento vem antes do serviço (Pacote 63)")
     ok("Esquimó Refrigeração" in destino, "o prestador de ar condicionado aparece em 'Quem recebe'")
     a.click("#form-dest [type=submit]"); a.wait_for_timeout(1500)
     t = texto(a)
     ok("Equipamento" in t and "Ar condicionado" in t and "Acesso" in t and "Difícil" in t, "detalhe do dono mostra Equipamento e Acesso")
 
-    # geladeira: sem lista de serviços, descrição obrigatória, sem acesso
+    # geladeira: lista própria de serviços (Pacote 63), descrição opcional, sem acesso
     ir(a, "/dono/oportunidades/nova"); a.wait_for_selector("#form-op")
     a.locator("label.chip:has-text('Geladeira')").first.click(); a.wait_for_timeout(400)
-    ok(a.locator("#campo-servico").count() == 0, "geladeira: sem a lista de serviços")
-    ok("Descreva o serviço" in a.inner_text("#form-op"), "geladeira: 'Descreva o serviço'")
+    ok(a.locator("#campo-servico").count() == 1, "geladeira: tem 'Serviços pedidos'")
+    ok("(opcional)" in a.inner_text("#form-op").split("Descrição do serviço")[1], "descrição do serviço é opcional")
     a.click("#form-op [type=submit]"); a.wait_for_timeout(400)
-    ok("Descreva o serviço que o cliente precisa" in a.inner_text("#form-op"), "geladeira sem descrição: avisa")
-    a.fill("textarea[name=descricao]", "Não está gelando")
+    ok("Escolha pelo menos um serviço" in a.inner_text("#form-op"), "geladeira sem serviço: avisa")
+    escolher(a, "Carga de gás"); escolher(a, "Outros")
+    ok(a.locator("[data-servicos-escolhidos] button").count() == 2, "dois serviços escolhidos")
+    a.locator("label.chip:has-text('Freezer')").first.click(); a.wait_for_timeout(400)
+    ok(a.locator("[data-servicos-escolhidos] button").count() == 0, "trocar de equipamento limpa os serviços")
+    a.locator("label.chip:has-text('Geladeira')").first.click(); a.wait_for_timeout(400)
+    escolher(a, "Carga de gás"); escolher(a, "Outros")
     a.locator("label.chip:has-text('Residencial')").first.click()
     preencher_cliente_e_enviar(a)
     a.click("#form-dest [type=submit]"); a.wait_for_timeout(1500)
     t = texto(a)
-    ok("Geladeira" in t and "Não está gelando" in t and "Equipamento" in t, "oportunidade de geladeira: equipamento e descrição")
+    ok("Geladeira · Carga de gás + Outros" in t, "oportunidade de geladeira: título com equipamento e serviços")
     ok("Acesso" not in t, "sem acesso informado, a linha não aparece")
     cod = a.url.split("/dono/oportunidades/")[1].split("?")[0]
 
@@ -146,7 +158,7 @@ with sync_playwright() as p:
     trocar(a, "demo@meutecnico.app")
     ir(a, "/o/" + cod); a.wait_for_timeout(1200)
     t = texto(a)
-    ok("Equipamento" in t and "Geladeira" in t and "Acesso" not in t, "prestador vê o equipamento (sem acesso, sem a linha)")
+    ok("Geladeira · Carga de gás" in t and "Acesso" not in t, "prestador vê equipamento e serviços (sem acesso, sem a linha)")
     ok("Rua das Flores" not in t, "antes de pagar: sem rua")
 
     ok(not erros, f"sem erros no console: {erros[:3]}")

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { SERVICOS_FIXOS } from '../../public/js/dominio/prestadores.js';
 import {
   EQUIPAMENTOS, ACESSOS, AJUDA_ACESSO, validarPassoServicos, validarPassoCliente, validarPassoEnvio, montarOportunidade, mensagemParcial,
-  prestadoresDosServicos, equipamentoDaOportunidade,
+  prestadoresDosServicos, equipamentoDaOportunidade, servicosDisponiveis,
 } from '../../public/js/dominio/oportunidades.js';
 
 const L = SERVICOS_FIXOS[1];
@@ -29,15 +29,28 @@ test('passo 1 com ar condicionado: serviços obrigatórios, acesso opcional', ()
   assert.ok(passo({ servicos: [L], acesso: 'impossivel' }).erros.acesso);
 });
 
-test('passo 1 com outro equipamento: o serviço é o equipamento e a descrição é obrigatória', () => {
-  assert.ok(passo({ equipamento: 'Geladeira', descricao: '' }).erros.descricao);
-  const ok = passo({ equipamento: 'Geladeira', descricao: 'Não gela', servicos: ['ignorado'] });
+// Pacote 63: os outros equipamentos também têm lista de serviços (a descrição voltou a ser opcional).
+test('passo 1 com outro equipamento: escolhe serviços da lista dele; descrição opcional', () => {
+  assert.ok(passo({ equipamento: 'Geladeira', servicos: [] }).erros.servicos);
+  const ok = passo({ equipamento: 'Geladeira', servicos: ['Carga de gás', 'Troca do compressor'], descricao: '' });
   assert.equal(ok.valido, true);
-  assert.deepEqual(ok.dados.servicos, ['Geladeira']); assert.equal(ok.dados.equipamento, 'Geladeira');
-  const outro = passo({ equipamento: 'Outro', equipamentoOutro: ' Bebedouro ', descricao: 'Vazando' });
-  assert.deepEqual(outro.dados.servicos, ['Bebedouro']); assert.equal(outro.dados.equipamento, 'Bebedouro');
-  assert.ok(passo({ equipamento: 'Outro', equipamentoOutro: '', descricao: 'Vazando' }).erros.equipamento);
-  assert.ok(passo({ equipamento: 'Avião', descricao: 'x' }).erros.equipamento);
+  assert.deepEqual(ok.dados.servicos, ['Carga de gás', 'Troca do compressor']); assert.equal(ok.dados.equipamento, 'Geladeira');
+  const outro = passo({ equipamento: 'Outro', equipamentoOutro: ' Bebedouro ', servicos: ['Outros'], descricao: 'Vazando' });
+  assert.equal(outro.dados.equipamento, 'Bebedouro');
+  assert.ok(passo({ equipamento: 'Outro', equipamentoOutro: '', servicos: ['Outros'] }).erros.equipamento);
+  assert.ok(passo({ equipamento: 'Avião', servicos: ['x'] }).erros.equipamento);
+});
+
+test('lista de serviços por equipamento: cada um tem a sua e "Outros" por último', () => {
+  assert.deepEqual(servicosDisponiveis(), SERVICOS_FIXOS);
+  for (const e of ['Geladeira', 'Freezer', 'Chopeira', 'Câmara fria', 'Balcão']) {
+    const l = servicosDisponiveis(e);
+    assert.ok(l.length >= 8 && l.includes('Carga de gás'), e);
+    assert.equal(l.at(-1), 'Outros', e);
+    assert.equal(new Set(l).size, l.length, `${e}: sem repetição`);
+  }
+  assert.ok(servicosDisponiveis('Chopeira').includes('Higienização das linhas'));
+  assert.deepEqual(servicosDisponiveis('Outro'), ['Outros']);
 });
 
 test('quem recebe um equipamento: só quem marcou esse equipamento; "todos de ar" não cobre', () => {
@@ -62,15 +75,18 @@ test('oportunidade guarda equipamento e acesso (acesso só se informado)', () =>
   const env = validarPassoEnvio({ valor: '40', vagas: 1, expiraHoras: 24, destinatarios: ['x'] });
   const o = montarOportunidade({ servicos: p1, cliente: cli, envio: env }).dados;
   assert.equal(o.equipamento, 'Ar condicionado'); assert.equal(o.acesso, 'medio');
+  const gel = montarOportunidade({ servicos: passo({ equipamento: 'Geladeira', servicos: ['Carga de gás', 'Outros'] }), cliente: cli, envio: env }).dados;
+  assert.equal(gel.servico, 'Geladeira · Carga de gás + Outros'); assert.deepEqual(gel.servicos, ['Carga de gás', 'Outros']); assert.equal(gel.equipamento, 'Geladeira');
   const sem = montarOportunidade({ servicos: passo({ servicos: [L] }), cliente: cli, envio: env }).dados;
   assert.equal(sem.equipamento, 'Ar condicionado'); assert.ok(!('acesso' in sem), 'sem acesso informado, o campo nem existe');
 });
 
 test('1ª mensagem mostra equipamento e acesso; sem acesso, sem a linha', () => {
-  const o = { servico: 'Geladeira', servicos: ['Geladeira'], equipamento: 'Geladeira', acesso: 'dificil', aparelhos: 1, tipoAtendimento: 'comercial', cidade: 'Recife', bairro: 'Boa Viagem', resumo: 'Não gela', valorCentavos: 4000 };
+  const o = { servico: 'Geladeira · Carga de gás', servicos: ['Carga de gás'], equipamento: 'Geladeira', acesso: 'dificil', aparelhos: 1, tipoAtendimento: 'comercial', cidade: 'Recife', bairro: 'Boa Viagem', resumo: 'Não gela', valorCentavos: 4000 };
   const m = (x) => mensagemParcial({ prestadorNome: 'Ana', oportunidade: { ...o, ...x }, clienteNome: 'Maria Souza', clienteWhatsapp: '5581988774321', pix: null, link: '' });
   assert.match(m(), /Equipamento: Geladeira/); assert.match(m(), /Acesso: Difícil/); assert.match(m(), /Não gela/);
   assert.doesNotMatch(m({ acesso: undefined }), /Acesso/);
+  assert.ok(m().indexOf('Equipamento') < m().indexOf('🔧'), 'equipamento vem antes do serviço (Pacote 63)');
 });
 
 test('oportunidade antiga (sem o campo equipamento): só serviços de ar condicionado = ar condicionado', () => {

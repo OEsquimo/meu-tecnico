@@ -36,7 +36,7 @@ export default async function montar(ctx) {
   let prestadores; let regras;
   try { [prestadores, regras] = await Promise.all([listarPrestadores(), lerRegras().catch(() => null)]); } catch (erro) { if (ctx.ativo()) mostrarFalha(raiz, erro, ctx.recarregar); return; }
   if (!ctx.ativo()) return;
-  const opcoesDeServico = servicosDisponiveis();
+  const opcoesDeServico = () => servicosDisponiveis(ficha.equipamento);
   const haPrestadorLigado = prestadores.some((p) => recebeIndicacoes(p));
   const pix = dadosPix(regras);
   let ficha = { ...FICHA_VAZIA, valor: regras?.taxaPadraoCentavos ? centavosParaCampo(regras.taxaPadraoCentavos) : '' };
@@ -44,11 +44,11 @@ export default async function montar(ctx) {
 
   // ---------------------------------------------------------------- passo 1: equipamento e serviços
   const ehAr = () => ficha.equipamento === EQUIPAMENTO_AR;
-  /** O que o prestador precisa fazer: os serviços de ar condicionado ou, nos outros equipamentos, o próprio equipamento. */
+  const nomeEquip = () => (ficha.equipamento === EQUIPAMENTO_OUTRO ? ficha.equipamentoOutro.trim() : ficha.equipamento);
+  /** Para achar quem faz: os serviços de ar condicionado ou, nos outros equipamentos, o próprio equipamento (o prestador marca só ele). */
   const pedidos = () => {
     if (ehAr()) return ficha.servicos;
-    const nome = ficha.equipamento === EQUIPAMENTO_OUTRO ? ficha.equipamentoOutro.trim() : ficha.equipamento;
-    return nome.length >= 2 ? [nome] : [];
+    return nomeEquip().length >= 2 ? [nomeEquip()] : [];
   };
   const quemFaz = () => prestadoresDosServicos(prestadores, { servicos: pedidos(), equipamento: ehAr() ? EQUIPAMENTO_AR : 'outro', tipoAtendimento: ficha.tipoAtendimento });
   const textoQuem = () => { const quem = quemFaz(); return quem.length === 1 ? '1 prestador faz' : `${quem.length} prestadores fazem`; };
@@ -63,12 +63,12 @@ export default async function montar(ctx) {
         <div data-erros-gerais></div>
         ${campoPilulas({ nome: 'equipamento', rotulo: 'Equipamento', opcoes: EQUIPAMENTOS.map((e) => ({ valor: e, rotulo: e })), valor: ficha.equipamento })}
         ${ficha.equipamento === EQUIPAMENTO_OUTRO && campoTexto({ nome: 'equipamentoOutro', rotulo: 'Qual equipamento?', valor: ficha.equipamentoOutro, maximo: MAXIMO_SERVICO, autocompletar: 'off' })}
-        ${ar && html`<div class="campo" data-campo="servicos">
+        <div class="campo" data-campo="servicos">
           ${ficha.servicos.length > 0 && html`<div class="chips" data-servicos-escolhidos>${ficha.servicos.map((s) => html`<button type="button" class="chip chip--marcado" data-acao="tirar-servico" data-servico="${s}" aria-label="Tirar ${s}">${s} ✕</button>`)}</div>`}
           ${campoListaComBusca({ nome: 'servico', rotulo: 'Serviços pedidos', valor: '', vazio: '+ Adicionar serviço' })}
           ${!haPrestadorLigado && aviso({ tom: 'amarelo', titulo: 'Nenhum prestador Ligado', texto: 'Ligue ou cadastre um prestador primeiro.' })}
-        </div>`}
-        ${ar && ficha.servicos.some((s) => !opcoesDeServico.includes(s)) && html`<p class="texto-suave" data-aviso-outro>Serviço fora da lista chega a quem marcou os três serviços de ar condicionado.</p>`}
+        </div>
+        ${ar && ficha.servicos.some((s) => !opcoesDeServico().includes(s)) && html`<p class="texto-suave" data-aviso-outro>Serviço fora da lista chega a quem marcou os três serviços de ar condicionado.</p>`}
         ${pedidos().length > 0 && (quem.length > 0
           ? html`<p class="texto-suave" data-quantos>${textoQuem()} ${ar ? 'estes serviços' : 'este equipamento'}.</p>`
           : aviso({ tom: 'amarelo', texto: ar ? 'Nenhum prestador Ligado faz estes serviços.' : 'Nenhum prestador Ligado faz este equipamento.' }))}
@@ -76,7 +76,7 @@ export default async function montar(ctx) {
         <p class="texto-suave" data-ajuda-acesso>${AJUDA_ACESSO.map((l) => html`${l}<br />`)}</p>
         ${campoPilulas({ nome: 'tipoAtendimento', rotulo: 'Tipo de atendimento', opcoes: Object.entries(TIPOS_ATENDIMENTO).map(([valor, rotulo]) => ({ valor, rotulo })), valor: ficha.tipoAtendimento })}
         ${campoTexto({ nome: 'aparelhos', rotulo: 'Quantidade de aparelhos', tipo: 'number', modo: 'numeric', valor: ficha.aparelhos, minimo: 1, maximo: MAXIMO_APARELHOS })}
-        ${campoTextoLongo({ nome: 'descricao', rotulo: ar ? 'Descrição do serviço' : 'Descreva o serviço', opcional: ar, valor: ficha.descricao, maximo: MAXIMO_RESUMO, linhas: 3, placeholder: 'Sem dados pessoais do cliente.' })}
+        ${campoTextoLongo({ nome: 'descricao', rotulo: 'Descrição do serviço', opcional: true, valor: ficha.descricao, maximo: MAXIMO_RESUMO, linhas: 3, placeholder: 'Sem dados pessoais do cliente.' })}
         ${botao({ texto: 'Continuar', tipo: 'submit', bloco: true })}
       </form>`);
     const form = raiz.querySelector('#form-op');
@@ -86,25 +86,24 @@ export default async function montar(ctx) {
         tipoAtendimento: c.tipoAtendimento || ficha.tipoAtendimento, aparelhos: c.aparelhos ?? ficha.aparelhos, descricao: c.descricao ?? ficha.descricao };
     };
     // um equipamento por vez: trocar refaz o formulário (ar condicionado mostra os serviços; os outros pedem a descrição)
-    form.querySelectorAll('input[name=equipamento]').forEach((i) => i.addEventListener('change', () => { guardar(); passo1(); }));
+    form.querySelectorAll('input[name=equipamento]').forEach((i) => i.addEventListener('change', () => { guardar(); ficha = { ...ficha, servicos: [] }; passo1(); }));
     // acesso é opcional: tocar de novo no botão marcado desmarca
     form.querySelectorAll('input[name=acesso]').forEach((i) => {
       i.addEventListener('pointerdown', () => { i.dataset.estava = i.checked ? '1' : ''; });
       i.addEventListener('click', () => { if (i.dataset.estava === '1') i.checked = false; i.dataset.estava = ''; });
     });
-    if (ar) {
-      ligarListaComBusca(form, 'servico', {
-        opcoes: () => opcoesDeServico.filter((s) => !ficha.servicos.includes(s)), titulo: 'Serviço pedido', vazio: '+ Adicionar serviço', maximo: MAXIMO_SERVICO, outro: 'Outro serviço (digitar)',
-        aoEscolher: (s) => { guardar(); if (!ficha.servicos.includes(s)) ficha = { ...ficha, servicos: [...ficha.servicos, s] }; passo1(); },
-      });
-      aoClicar(form, { 'tirar-servico': (el) => { guardar(); ficha = { ...ficha, servicos: ficha.servicos.filter((s) => s !== el.dataset.servico) }; passo1(); } });
-    }
+    ligarListaComBusca(form, 'servico', {
+      opcoes: () => opcoesDeServico().filter((s) => !ficha.servicos.includes(s)), titulo: `Serviço pedido · ${ar ? 'Ar condicionado' : nomeEquip() || 'Equipamento'}`, vazio: '+ Adicionar serviço', maximo: MAXIMO_SERVICO,
+      outro: 'Outro serviço (digitar)', livre: ar || ficha.equipamento === EQUIPAMENTO_OUTRO,
+      aoEscolher: (s) => { guardar(); if (!ficha.servicos.includes(s)) ficha = { ...ficha, servicos: [...ficha.servicos, s] }; passo1(); },
+    });
+    aoClicar(form, { 'tirar-servico': (el) => { guardar(); ficha = { ...ficha, servicos: ficha.servicos.filter((s) => s !== el.dataset.servico) }; passo1(); } });
     aoEnviar(form, async () => {
       limparErrosGerais(form); guardar();
       const r = validarPassoServicos(ficha);
       if (!r.valido) { mostrarErrosNosCampos(form, r.erros); return; }
-      if (prestadoresDosServicos(prestadores, { servicos: r.dados.servicos, equipamento: ehAr() ? EQUIPAMENTO_AR : 'outro', tipoAtendimento: ficha.tipoAtendimento }).length === 0) { mostrarErrosNosCampos(form, { [ar ? 'servicos' : 'equipamento']: `Nenhum prestador Ligado faz ${ar ? 'estes serviços' : 'este equipamento'} neste tipo de atendimento.` }); return; }
-      ficha = { ...ficha, servicos: ehAr() ? r.dados.servicos : ficha.servicos, equipamento: ficha.equipamento };
+      if (prestadoresDosServicos(prestadores, { servicos: pedidos(), equipamento: ehAr() ? EQUIPAMENTO_AR : 'outro', tipoAtendimento: ficha.tipoAtendimento }).length === 0) { mostrarErrosNosCampos(form, { [ar ? 'servicos' : 'equipamento']: `Nenhum prestador Ligado faz ${ar ? 'estes serviços' : 'este equipamento'} neste tipo de atendimento.` }); return; }
+      ficha = { ...ficha, servicos: r.dados.servicos };
       passo2();
     });
   }
@@ -159,7 +158,7 @@ export default async function montar(ctx) {
         <p class="texto-suave">Passo 3 de 3 · Taxa e prestadores</p>
         <div data-erros-gerais></div>
         <section class="cartao pilha pilha--pequena">
-          <strong>${pedidos().join(' + ')}</strong>
+          <strong>${ehAr() ? ficha.servicos.join(' + ') : `${nomeEquip()} · ${ficha.servicos.join(' + ')}`}</strong>
           <span class="texto-suave">${localDaOportunidade({ cidade: cli.dados.cidade, bairro: cli.dados.bairro })}</span>
         </section>
         ${campoTexto({ nome: 'valor', rotulo: 'Taxa de indicação (R$)', valor: ficha.valor, modo: 'decimal', placeholder: '40,00', ajuda: regras?.taxaPadraoCentavos ? 'Já vem a taxa padrão. Mude se precisar.' : 'O prestador paga este valor para receber o contato do cliente.' })}

@@ -123,7 +123,10 @@ with sync_playwright() as p:
     ok(len(itens) == 3 and all("ar condicionado" in i for i in itens), f"lista de serviços: só os 3 de ar condicionado {itens}")
     a.keyboard.press("Escape"); a.wait_for_timeout(300)
     a.locator("label.chip:has-text('Geladeira')").first.click(); a.wait_for_timeout(500)
-    ok(a.locator("#campo-servico").count() == 0, "geladeira: some a lista de serviços")
+    a.click("#campo-servico"); a.wait_for_selector("dialog[open] .lista-opcoes__item")
+    itens = [x.strip() for x in a.locator("dialog[open] .lista-opcoes__item:not(.lista-opcoes__item--extra)").all_inner_texts()]
+    ok("Carga de gás" in itens and itens[-1] == "Outros" and not any("ar condicionado" in i for i in itens), f"geladeira: lista própria, com 'Outros' no fim {itens}")
+    a.keyboard.press("Escape"); a.wait_for_timeout(300)
     ok("1 prestador faz este equipamento" in a.inner_text("#form-op"), "geladeira: só o prestador que marcou geladeira")
     a.locator("label.chip:has-text('Comercial')").first.click()   # o prestador da chopeira atende só comercial
     a.locator("label.chip:has-text('Chopeira')").first.click(); a.wait_for_timeout(500)
@@ -141,6 +144,8 @@ with sync_playwright() as p:
     a.evaluate("location.hash='#/dono/oportunidades/nova'"); a.wait_for_selector("#form-op")
     a.locator("label.chip:has-text('Geladeira')").first.click(); a.wait_for_timeout(400)
     a.locator("label.chip:has-text('Residencial')").first.click()
+    a.click("#campo-servico"); a.wait_for_selector("dialog[open] .lista-opcoes__item")
+    a.locator("dialog[open] .lista-opcoes__item[data-valor='Carga de gás']").click(); a.wait_for_timeout(400)
     a.fill("textarea[name=descricao]", "Não está gelando")
     a.click("#form-op [type=submit]"); a.wait_for_selector("input[name=clienteNome]")
     a.fill("input[name=clienteNome]", "Maria Cliente"); a.fill("input[name=clienteWhatsapp]", "19988887777")
@@ -150,7 +155,7 @@ with sync_playwright() as p:
     a.click("#form-op [type=submit]"); a.wait_for_selector("#form-dest"); a.wait_for_timeout(300)
     a.fill("input[name=valor]", "40"); a.locator("input[name=dest]").first.check()
     a.click("#form-dest [type=submit]"); a.wait_for_timeout(1500)
-    ok("Geladeira" in texto(a) and "Não está gelando" in texto(a), "oportunidade de geladeira criada")
+    ok("Geladeira · Carga de gás" in texto(a) and "Não está gelando" in texto(a), "oportunidade de geladeira criada")
 
     ok(not erros, f"sem erros no console: {erros[:3]}")
     nav.close()
