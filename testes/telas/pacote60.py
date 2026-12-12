@@ -74,15 +74,13 @@ with sync_playwright() as p:
     # --- prestador: 3 serviços fixos + "Todos", áreas desmarcadas ---
     ir(a, "/prestadores/perfil"); a.wait_for_selector("#form-prestador")
     rot = [x.strip() for x in a.locator("#form-prestador label.chip").all_inner_texts()]
-    ok(a.locator("input[name=servicos]").count() == 4 and a.locator("input[name=servicos]:checked").count() == 0, "perfil: 4 opções de serviço, nenhuma marcada")
-    ok(any("Instalação de ar condicionado" in r for r in rot) and any("Limpeza de ar condicionado" in r for r in rot) and any("Manutenção de ar condicionado" in r for r in rot) and any("Todos os serviços de ar condicionado" in r for r in rot), "perfil: os nomes dos 3 serviços e 'Todos os serviços de ar condicionado'")
+    ok(a.locator("input[name=servicos]").count() == 3 and a.locator("input[name=servicos]:checked").count() == 0, "perfil: 3 opções de serviço, nenhuma marcada (Pacote 62 tirou 'Todos')")
+    ok(any("Instalação de ar condicionado" in r for r in rot) and any("Limpeza de ar condicionado" in r for r in rot) and any("Manutenção de ar condicionado" in r for r in rot)  and not any("Todos os serviços" in r for r in rot), "perfil: os nomes dos 3 serviços e 'Todos os serviços de ar condicionado'")
     ok(a.locator("input[name=areas]:checked").count() == 0, "perfil: áreas todas desmarcadas")
     a.fill("input[name=nome]", "Esquimó Refrigeração")
     a.locator("label.chip:has-text('Limpeza')").first.click()
-    a.locator("label.chip:has-text('Todos os serviços')").first.click()
-    ok(a.locator("input[name=servicos]:checked").count() == 1, "marcar 'Todos' desmarca os outros")
     a.locator("label.chip:has-text('Manutenção')").first.click()
-    ok(a.locator("input[name=servicos]:checked").count() == 1 and a.locator("input[name=servicos][value*='Todos']:checked").count() == 0, "marcar um serviço desmarca 'Todos'")
+    ok(a.locator("input[name=servicos]:checked").count() == 2, "marcar serviços soma (sem 'Todos' que desmarque os outros)")
     a.locator("label.chip:has-text('Limpeza')").first.click()
     a.locator("label.chip:has-text('Residencial')").first.click()
     a.fill("input[name=atende]", "Campinas"); a.fill("input[name=whatsapp]", "19999990000")
@@ -102,10 +100,10 @@ with sync_playwright() as p:
     ir(a, "/dono/oportunidades/nova"); a.wait_for_selector("#form-op")
     a.click("#campo-servico"); a.wait_for_selector("dialog[open] .lista-opcoes__item")
     itens = [x.strip() for x in a.locator("dialog[open] .lista-opcoes__item:not(.lista-opcoes__item--extra)").all_inner_texts()]
-    ok(len(itens) == 5 and all("ar condicionado" in i for i in itens[:3]) and "Geladeira / freezer" in itens and "Chopeira / câmara fria / balcão" in itens, f"lista da oportunidade: 3 de ar condicionado + geladeira + chopeira {itens}")
+    ok(len(itens) == 3 and all("ar condicionado" in i for i in itens), f"lista da oportunidade: só os 3 de ar condicionado (Pacote 62) {itens}")
     ok("Outro serviço" in a.inner_text("dialog[open]"), "lista da oportunidade tem 'Outro serviço (digitar)'")
     a.fill("dialog[open] [data-busca]", "Carga de gás"); a.press("dialog[open] [data-busca]", "Enter"); a.wait_for_timeout(400)
-    ok("fora da lista" in a.inner_text("#form-op").lower() and "Todos os serviços de ar condicionado" in a.inner_text("#form-op"), "aviso: serviço fora da lista só chega a quem faz 'Todos'")
+    ok("fora da lista" in a.inner_text("#form-op").lower() and "os três serviços" in a.inner_text("#form-op"), "aviso: serviço fora da lista só chega a quem marcou os três")
     ok("Nenhum prestador Ligado faz estes serviços" in a.inner_text("#form-op"), "o prestador só de Manutenção não recebe 'Carga de gás'")
 
     # --- sem pagamento: botão "Excluir" (e só ele) ---

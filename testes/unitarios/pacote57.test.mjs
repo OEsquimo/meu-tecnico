@@ -8,37 +8,39 @@ import { mascararTelefoneParcial } from '../../public/js/dominio/telefone.js';
 import { estadoDoPrestador } from '../../public/js/dominio/reservas.js';
 import { validarRegrasGlobais } from '../../public/js/dominio/validacoes.js';
 
+const L = 'Limpeza de ar condicionado'; const I = 'Instalação de ar condicionado'; const M = 'Manutenção de ar condicionado';
 const P = (id, nome, servicos, atende, extra = {}) => ({ id, nome, servicos, atende, ativo: true, naRede: true, pausadoPeloDono: false, ...extra });
 const lista = [
-  P('a', 'Ana', ['Limpeza', 'Instalação'], 'Recife'),
-  P('b', 'Bia', ['Carga de gás'], 'Olinda'),
-  P('c', 'Caio', ['Limpeza'], 'Caruaru'),
-  P('d', 'Dani', ['Reparo'], 'Recife', { ativo: false }),
-  P('e', 'Edu', ['Reparo'], 'Recife', { pausadoPeloDono: true }),
-  P('f', 'Fábio', ['Reparo'], 'Recife', { naRede: false }),
+  P('a', 'Ana', [L, I], 'Recife'),
+  P('b', 'Bia', [I, L, M], 'Olinda'),
+  P('c', 'Caio', [L], 'Caruaru'),
+  P('d', 'Dani', [M], 'Recife', { ativo: false }),
+  P('e', 'Edu', [M], 'Recife', { pausadoPeloDono: true }),
+  P('f', 'Fábio', [M], 'Recife', { naRede: false }),
 ];
 
-test('serviços disponíveis: os 3 de ar condicionado e os outros fixos (Pacotes 60 e 61)', () => {
-  assert.deepEqual(servicosDisponiveis(), ['Instalação de ar condicionado', 'Limpeza de ar condicionado', 'Manutenção de ar condicionado', 'Geladeira / freezer', 'Chopeira / câmara fria / balcão']);
+// Pacote 62: a lista de serviços do pedido é só a de ar condicionado; os outros equipamentos têm botão próprio.
+test('serviços disponíveis: só os 3 de ar condicionado (Pacote 62)', () => {
+  assert.deepEqual(servicosDisponiveis(), ['Instalação de ar condicionado', 'Limpeza de ar condicionado', 'Manutenção de ar condicionado']);
 });
 
 test('quem recebe: só Ligados que fazem pelo menos um serviço; outra região só marca', () => {
-  const r = prestadoresDosServicos(lista, { servicos: ['Limpeza', 'Carga de gás'], cidade: 'Recife' });
-  assert.deepEqual(r.map((x) => x.prestador.id), ['a', 'b', 'c']);
+  const r = prestadoresDosServicos(lista, { servicos: [L, 'Carga de gás'], cidade: 'Recife' });
+  assert.deepEqual(r.map((x) => x.prestador.id), ['a', 'b', 'c'], 'serviço digitado só conta para quem faz os três; "Limpeza" para quem marcou');
   assert.deepEqual(r.map((x) => x.outraRegiao), [false, true, true]);
-  assert.deepEqual(r.map((x) => x.fazTodos), [false, false, false]);
-  assert.deepEqual(r[0].cobre, ['Limpeza']);
-  assert.deepEqual(prestadoresDosServicos(lista, { servicos: ['Limpeza'], cidade: 'Recife' }).map((x) => x.prestador.id), ['a', 'c']);
-  assert.equal(prestadoresDosServicos(lista, { servicos: ['Limpeza', 'Instalação'] })[0].fazTodos, true);
-  assert.deepEqual(prestadoresDosServicos(lista, { servicos: ['Reparo'] }), [], 'pausados e fora da rede não entram');
+  assert.deepEqual(r.map((x) => x.fazTodos), [false, true, false]);
+  assert.deepEqual(r[0].cobre, [L]);
+  assert.deepEqual(prestadoresDosServicos(lista, { servicos: [L], cidade: 'Recife' }).map((x) => x.prestador.id), ['a', 'b', 'c']);
+  assert.equal(prestadoresDosServicos(lista, { servicos: [L, I] })[0].fazTodos, true);
+  assert.deepEqual(prestadoresDosServicos(lista, { servicos: ['Reparo'] }).map((x) => x.prestador.id), ['b'], 'pausados e fora da rede não entram');
   assert.deepEqual(prestadoresDosServicos(lista, { servicos: [] }), []);
 });
 
 test('passo serviços: valida e limpa', () => {
-  const ok = validarPassoServicos({ servicos: ['Limpeza', ' Limpeza ', 'Carga de gás'], tipoAtendimento: 'comercial', aparelhos: '2', descricao: ' 2 splits ' });
+  const ok = validarPassoServicos({ servicos: [L, ` ${L} `, 'Carga de gás'], tipoAtendimento: 'comercial', aparelhos: '2', descricao: ' 2 splits ' });
   assert.equal(ok.valido, true);
-  assert.deepEqual(ok.dados, { servicos: ['Limpeza', 'Carga de gás'], tipoAtendimento: 'comercial', aparelhos: 2, resumo: '2 splits' });
-  const e = (x) => validarPassoServicos({ servicos: ['Limpeza'], tipoAtendimento: 'residencial', aparelhos: 1, descricao: '', ...x }).erros;
+  assert.deepEqual(ok.dados, { equipamento: 'Ar condicionado', servicos: [L, 'Carga de gás'], tipoAtendimento: 'comercial', aparelhos: 2, resumo: '2 splits', acesso: '' });
+  const e = (x) => validarPassoServicos({ servicos: [L], tipoAtendimento: 'residencial', aparelhos: 1, descricao: '', ...x }).erros;
   assert.ok(e({ servicos: [] }).servicos);
   assert.ok(e({ servicos: ['a', 'b', 'c', 'd', 'e', 'f'] }).servicos);
   assert.ok(e({ tipoAtendimento: 'x' }).tipoAtendimento);

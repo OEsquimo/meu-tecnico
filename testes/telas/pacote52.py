@@ -59,7 +59,7 @@ with sync_playwright() as p:
     # --- criar perfil: validações ---
     a.click("a:has-text('Criar meu perfil')"); a.wait_for_selector("#form-prestador"); a.wait_for_timeout(400)
     ok(a.input_value("input[name=nome]") != "", "nome sugerido: o da empresa")
-    ok(a.locator("input[name=servicos]").count() == 4, "serviços: os 3 fixos e \"Todos os serviços de ar condicionado\" (Pacote 60)")
+    ok(a.locator("input[name=servicos]").count() == 3, "serviços: só os 3 fixos de ar condicionado (Pacote 62 tirou \"Todos\")")
     a.fill("input[name=nome]", "")
     a.click("#form-prestador [type=submit]"); a.wait_for_timeout(500)
     t = texto(a)

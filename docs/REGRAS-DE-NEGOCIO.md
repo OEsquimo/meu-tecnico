@@ -532,3 +532,10 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Oportunidade**: a lista de serviços tem os 3 de ar condicionado, Geladeira / freezer e Chopeira / câmara fria / balcão, mais "Outro serviço (digitar)".
 - **Quem recebe**: geladeira e chopeira só chegam a quem marcou esse item em "Outros serviços" ("Todos os serviços de ar condicionado" **não** cobre). Serviço digitado chega a quem faz "Todos" ou digitou algo parecido em "Outros serviços". Os de ar condicionado seguem como no Pacote 60.
 - Cadastros antigos não mudam (sem o campo `outros`).
+
+## Pacote 62 — Equipamento, serviços e acesso
+
+- **Perfil do prestador:** sai "Todos os serviços de ar condicionado"; marcar Instalação, Limpeza e Manutenção já quer dizer que faz todos. "Outros serviços" (recolhido) tem um botão por equipamento — Geladeira, Freezer, Chopeira, Câmara fria, Balcão — mais o campo para digitar outros. Cadastros antigos são lidos no formato novo, sem reescrever o banco.
+- **Nova oportunidade:** um equipamento por oportunidade (Ar condicionado, Geladeira, Freezer, Chopeira, Câmara fria, Balcão ou Outro, que o dono digita). Só ar condicionado tem a lista de serviços (3 fixos + "Outro serviço"); nos demais o dono descreve o serviço (obrigatório) e o serviço da oportunidade é o próprio equipamento. Cliente com ar condicionado e geladeira = duas oportunidades.
+- **Acesso ao equipamento (opcional):** Fácil (ao alcance, sem escada), Médio (escada pequena), Difícil (escada grande, andaime ou risco de queda). Sem escolha, a linha não aparece. O prestador vê Equipamento e Acesso antes de pagar; a localização continua só cidade e bairro.
+- **Quem recebe:** ar condicionado = quem marcou o serviço (serviço digitado = quem marcou os três); outro equipamento = quem marcou esse equipamento (ou digitou algo parecido). O raio de atuação (esconder quem está fora) é do Pacote 63.
