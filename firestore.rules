@@ -179,7 +179,8 @@ service cloud.firestore {
     function perfilPrestadorValido(d) {
       return d.nome is string && d.nome.size() >= 2 && d.nome.size() <= 60
         && d.servicos is list && d.servicos.size() <= 10
-        && (d.servicos.size() >= 1 || d.get('todosServicos', false) == true)
+        && d.get('outros', []) is list && d.get('outros', []).size() <= 10
+        && (d.servicos.size() >= 1 || d.get('todosServicos', false) == true || d.get('outros', []).size() >= 1)
         && d.get('todosServicos', false) is bool
         && d.get('areas', ['residencial', 'comercial', 'industrial']) is list
         && d.get('areas', ['residencial', 'comercial', 'industrial']).size() >= 1
@@ -195,7 +196,7 @@ service cloud.firestore {
       allow read: if ehDonoApp() || ehAdmin(pid);
 
       allow create: if ehAdmin(pid)
-        && request.resource.data.keys().hasOnly(['empresaId', 'empresaNome', 'emailAdmin', 'nome', 'servicos', 'todosServicos', 'areas', 'atende', 'whatsapp', 'sobre', 'ativo', 'naRede', 'pausadoPeloDono', 'criadoEm', 'atualizadoEm'])
+        && request.resource.data.keys().hasOnly(['empresaId', 'empresaNome', 'emailAdmin', 'nome', 'servicos', 'todosServicos', 'outros', 'areas', 'atende', 'whatsapp', 'sobre', 'ativo', 'naRede', 'pausadoPeloDono', 'criadoEm', 'atualizadoEm'])
         && request.resource.data.empresaId == pid
         && request.resource.data.empresaNome is string && request.resource.data.empresaNome.size() <= 100
         && request.resource.data.emailAdmin is string && request.resource.data.emailAdmin.size() <= 120
@@ -208,7 +209,7 @@ service cloud.firestore {
       // o dono cadastra um prestador SEM LOGIN (Pacote 59): o id é "ext-…", ele recebe só pelo WhatsApp
       allow create: if ehDonoApp()
         && pid.matches('^ext-[a-z0-9]{12}$')
-        && request.resource.data.keys().hasOnly(['empresaId', 'empresaNome', 'emailAdmin', 'nome', 'servicos', 'todosServicos', 'areas', 'atende', 'whatsapp', 'sobre', 'ativo', 'naRede', 'pausadoPeloDono', 'externo', 'criadoEm', 'atualizadoEm'])
+        && request.resource.data.keys().hasOnly(['empresaId', 'empresaNome', 'emailAdmin', 'nome', 'servicos', 'todosServicos', 'outros', 'areas', 'atende', 'whatsapp', 'sobre', 'ativo', 'naRede', 'pausadoPeloDono', 'externo', 'criadoEm', 'atualizadoEm'])
         && request.resource.data.externo == true
         && request.resource.data.empresaId == pid
         && request.resource.data.empresaNome == request.resource.data.nome
@@ -222,13 +223,13 @@ service cloud.firestore {
       allow update:
         // o administrador edita o perfil, liga/pausa e entra/sai da rede
         if (ehAdmin(pid)
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome', 'servicos', 'todosServicos', 'areas', 'atende', 'whatsapp', 'sobre', 'ativo', 'naRede', 'atualizadoEm'])
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome', 'servicos', 'todosServicos', 'outros', 'areas', 'atende', 'whatsapp', 'sobre', 'ativo', 'naRede', 'atualizadoEm'])
               && request.resource.data.atualizadoEm == request.time
               && perfilPrestadorValido(request.resource.data))
         // o dono edita o cadastro de um prestador sem login que ele mesmo criou (Pacote 59)
         || (ehDonoApp()
               && resource.data.get('externo', false) == true
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome', 'empresaNome', 'servicos', 'todosServicos', 'areas', 'atende', 'whatsapp', 'sobre', 'atualizadoEm'])
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome', 'empresaNome', 'servicos', 'todosServicos', 'outros', 'areas', 'atende', 'whatsapp', 'sobre', 'atualizadoEm'])
               && request.resource.data.empresaNome == request.resource.data.nome
               && request.resource.data.atualizadoEm == request.time
               && perfilPrestadorValido(request.resource.data))

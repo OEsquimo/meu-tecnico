@@ -102,7 +102,7 @@ with sync_playwright() as p:
     ir(a, "/dono/oportunidades/nova"); a.wait_for_selector("#form-op")
     a.click("#campo-servico"); a.wait_for_selector("dialog[open] .lista-opcoes__item")
     itens = [x.strip() for x in a.locator("dialog[open] .lista-opcoes__item:not(.lista-opcoes__item--extra)").all_inner_texts()]
-    ok(len(itens) == 3 and all("ar condicionado" in i for i in itens), f"lista da oportunidade: só os 3 fixos {itens}")
+    ok(len(itens) == 5 and all("ar condicionado" in i for i in itens[:3]) and "Geladeira / freezer" in itens and "Chopeira / câmara fria / balcão" in itens, f"lista da oportunidade: 3 de ar condicionado + geladeira + chopeira {itens}")
     ok("Outro serviço" in a.inner_text("dialog[open]"), "lista da oportunidade tem 'Outro serviço (digitar)'")
     a.fill("dialog[open] [data-busca]", "Carga de gás"); a.press("dialog[open] [data-busca]", "Enter"); a.wait_for_timeout(400)
     ok("fora da lista" in a.inner_text("#form-op").lower() and "Todos os serviços de ar condicionado" in a.inner_text("#form-op"), "aviso: serviço fora da lista só chega a quem faz 'Todos'")
