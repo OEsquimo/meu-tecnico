@@ -20,21 +20,26 @@ export const MAXIMO_SOBRE = 200;
 export const AREAS_DE_ATUACAO = { residencial: 'Residencial', comercial: 'Comercial', industrial: 'Industrial' };
 export const TODAS_AS_AREAS = Object.keys(AREAS_DE_ATUACAO);
 
-/** Serviços da rede (Pacote 60): três fixos para todas as empresas + "Todos" (qualquer serviço de ar condicionado). */
+/** Serviços de ar condicionado (Pacote 60): três fixos. Marcar os três já quer dizer "faz todos" (Pacote 62). */
 export const SERVICOS_FIXOS = ['Instalação de ar condicionado', 'Limpeza de ar condicionado', 'Manutenção de ar condicionado'];
-export const ROTULO_TODOS_OS_SERVICOS = 'Todos os serviços de ar condicionado';
 
-/** Outros equipamentos (Pacote 61): geladeira e chopeira. "Todos os serviços de ar condicionado" NÃO cobre estes. */
-export const OUTROS_SERVICOS_FIXOS = ['Geladeira / freezer', 'Chopeira / câmara fria / balcão'];
+/** Outros equipamentos (Pacote 62): um botão para cada. Quem faz o equipamento faz o serviço dele (o dono descreve). */
+export const OUTROS_EQUIPAMENTOS = ['Geladeira', 'Freezer', 'Chopeira', 'Câmara fria', 'Balcão'];
 export const MAXIMO_OUTROS = 10;
 export const MAXIMO_OUTROS_DIGITADOS = 5;
 
 const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
+/** Rótulos dos Pacotes 61 (um botão para vários equipamentos) lidos no formato novo. */
+const OUTROS_ANTIGOS = { 'geladeira / freezer': ['Geladeira', 'Freezer'], 'chopeira / camara fria / balcao': ['Chopeira', 'Câmara fria', 'Balcão'] };
+
+/** Faz todos os serviços de ar condicionado? (marcou os três) */
+export const fazTodosOsServicos = (p) => SERVICOS_FIXOS.every((s) => (p?.servicos || []).includes(s));
+
 /**
- * Cadastro antigo (lista própria da empresa, de antes do Pacote 60) lido no formato novo: "Instalação…", "Limpeza…" e
- * "Manutenção…" viram os fixos; qualquer outro serviço (carga de gás, visita técnica…) vira "Todos os serviços".
- * Só na leitura: o documento é regravado no formato novo quando o perfil é salvo.
+ * Cadastro antigo lido no formato novo, só na leitura (o documento é regravado quando o perfil é salvo):
+ *  - "Instalação…", "Limpeza…" e "Manutenção…" viram os fixos; qualquer outro serviço antigo e "Todos os serviços" viram os três fixos;
+ *  - os botões do Pacote 61 ("Geladeira / freezer", "Chopeira / câmara fria / balcão") viram um botão por equipamento.
  */
 export function normalizarServicosDoPrestador(p) {
   if (!p) return p;
@@ -44,35 +49,33 @@ export function normalizarServicosDoPrestador(p) {
     const f = SERVICOS_FIXOS.find((x) => semAcento(x) === n) || (n.startsWith('instala') ? SERVICOS_FIXOS[0] : n.startsWith('limpeza') ? SERVICOS_FIXOS[1] : n.startsWith('manuten') ? SERVICOS_FIXOS[2] : null);
     if (f) { if (!fixos.includes(f)) fixos.push(f); } else todos = true;
   }
-  return { ...p, servicos: todos ? [] : fixos, todosServicos: todos };
+  const outros = [];
+  for (const o of p.outros || []) for (const x of OUTROS_ANTIGOS[semAcento(o)] || [o]) if (!outros.some((y) => semAcento(y) === semAcento(x))) outros.push(x);
+  return { ...p, servicos: todos ? [...SERVICOS_FIXOS] : fixos, todosServicos: false, outros };
 }
 
 const texto = (v) => String(v ?? '').trim();
 
 /** Valida o formulário do perfil. Devolve { valido, erros, dados } como as outras validações. */
-export function validarPerfil({ nome, servicos, atende, whatsapp, sobre, ativo, areas, todosServicos, outros, outroTexto }) {
+export function validarPerfil({ nome, servicos, atende, whatsapp, sobre, ativo, areas, outros, outroTexto }) {
   const erros = {};
   const n = texto(nome);
   if (n.length < 2) erros.nome = 'Digite o nome que aparece na rede.';
   else if (n.length > MAXIMO_NOME) erros.nome = `O nome está muito longo (máximo ${MAXIMO_NOME} letras).`;
 
-  const todos = todosServicos === true || todosServicos === 'on' || todosServicos === 'true';
   const lista = [...new Set((Array.isArray(servicos) ? servicos : servicos ? [servicos] : []).map(texto).filter(Boolean))];
   // Outros serviços (Pacote 61): os fixos marcados + os que a pessoa digitou (separados por vírgula)
   const digitados = String(outroTexto ?? '').split(/[,;\n]/).map(texto).filter(Boolean);
   const listaOutros = [];
-  for (const o of [...(Array.isArray(outros) ? outros : outros ? [outros] : []).map(texto).filter((x) => OUTROS_SERVICOS_FIXOS.includes(x)), ...digitados]) {
+  for (const o of [...(Array.isArray(outros) ? outros : outros ? [outros] : []).map(texto).filter((x) => OUTROS_EQUIPAMENTOS.includes(x)), ...digitados]) {
     if (!listaOutros.some((x) => semAcento(x) === semAcento(o))) listaOutros.push(o);
   }
   if (digitados.length > MAXIMO_OUTROS_DIGITADOS) erros.outroTexto = `Digite no máximo ${MAXIMO_OUTROS_DIGITADOS} outros serviços.`;
   else if (digitados.some((x) => x.length > MAXIMO_NOME_SERVICO)) erros.outroTexto = `Cada serviço digitado tem no máximo ${MAXIMO_NOME_SERVICO} letras.`;
   else if (listaOutros.length > MAXIMO_OUTROS) erros.outros = `Escolha no máximo ${MAXIMO_OUTROS} outros serviços.`;
 
-  if (todos || listaOutros.length > 0) {
-    // "Todos" faz qualquer serviço de ar condicionado; "Outros serviços" já conta como serviço que faz
-    if (!todos && lista.length > MAXIMO_SERVICOS) erros.servicos = `Escolha no máximo ${MAXIMO_SERVICOS} serviços.`;
-  }
-  else if (lista.length === 0) erros.servicos = 'Escolha ao menos um serviço que você faz.';
+  // quem só faz outros equipamentos não precisa marcar ar condicionado
+  if (listaOutros.length === 0 && lista.length === 0) erros.servicos = 'Escolha ao menos um serviço que você faz.';
   else if (lista.length > MAXIMO_SERVICOS) erros.servicos = `Escolha no máximo ${MAXIMO_SERVICOS} serviços.`;
   else if (lista.some((s) => s.length > MAXIMO_NOME_SERVICO)) erros.servicos = 'Um dos nomes de serviço é longo demais.';
 
@@ -94,7 +97,7 @@ export function validarPerfil({ nome, servicos, atende, whatsapp, sobre, ativo, 
   const s = texto(sobre);
   if (s.length > MAXIMO_SOBRE) erros.sobre = `Máximo ${MAXIMO_SOBRE} letras (você digitou ${s.length}).`;
 
-  return { valido: Object.keys(erros).length === 0, erros, dados: { nome: n, servicos: todos ? lista.slice(0, MAXIMO_SERVICOS) : lista, todosServicos: todos, outros: listaOutros, areas: listaAreas, atende: a, whatsapp: zap, sobre: s, ativo: ativo !== false && ativo !== 'pausado' } };
+  return { valido: Object.keys(erros).length === 0, erros, dados: { nome: n, servicos: lista, todosServicos: false, outros: listaOutros, areas: listaAreas, atende: a, whatsapp: zap, sobre: s, ativo: ativo !== false && ativo !== 'pausado' } };
 }
 
 /**
@@ -116,7 +119,7 @@ export const areasDoPrestador = (p) => (Array.isArray(p?.areas) && p.areas.lengt
 export const atendeArea = (p, tipo) => !TODAS_AS_AREAS.includes(tipo) || areasDoPrestador(p).includes(tipo);
 
 /** Texto curto dos serviços do prestador. */
-export const resumoDosServicos = (p) => [p?.todosServicos === true ? 'Todos os serviços' : (p?.servicos || []).join(', '), ...(p?.outros || [])].filter(Boolean).join(', ');
+export const resumoDosServicos = (p) => [fazTodosOsServicos(p) ? 'Todos os serviços de ar condicionado' : (p?.servicos || []).join(', '), ...(p?.outros || [])].filter(Boolean).join(', ');
 
 /** Prestador cadastrado pelo dono, sem login: recebe só pelo WhatsApp (Pacote 59). */
 export const ehPrestadorExterno = (p) => p?.externo === true;

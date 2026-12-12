@@ -1,6 +1,6 @@
 """
 PACOTE 61 (modo demonstração): "Outros serviços" (geladeira, chopeira e digitar), recolhido por padrão no cadastro do prestador,
-e usado na oportunidade ("Todos os serviços de ar condicionado" não cobre geladeira).
+e usado na oportunidade ("marcar os três serviços de ar condicionado não cobre geladeira).
 Uso: node scripts/servir-local.mjs &  python3 testes/telas/pacote61.py
 """
 from playwright.sync_api import sync_playwright
@@ -73,13 +73,13 @@ with sync_playwright() as p:
 
     # --- perfil: "Outros serviços" fica recolhido; o resto da tela continua igual ---
     ir(a, "/prestadores/perfil"); a.wait_for_selector("#form-prestador")
-    ok(a.locator("input[name=servicos]").count() == 4, "serviços de ar condicionado continuam: 3 fixos e 'Todos'")
+    ok(a.locator("input[name=servicos]").count() == 3, "serviços de ar condicionado: os 3 fixos (Pacote 62 tirou 'Todos')")
     ok(a.locator("[data-bloco-outros]").count() == 1 and a.get_attribute("[data-bloco-outros]", "open") is None, "'Outros serviços' começa recolhido")
     ok(a.inner_text("[data-resumo-outros]").strip() == "Outros serviços", "recolhido: só o título 'Outros serviços'")
     ok(not a.locator("[data-bloco-outros] label.chip:has-text('Geladeira')").first.is_visible(), "recolhido: os botões não aparecem")
     a.click("[data-resumo-outros]"); a.wait_for_timeout(300)
     rot = [x.strip() for x in a.locator("[data-bloco-outros] label.chip").all_inner_texts()]
-    ok(rot == ["Geladeira / freezer", "Chopeira / câmara fria / balcão"], f"aberto: geladeira e chopeira {rot}")
+    ok(rot == ["Geladeira", "Freezer", "Chopeira", "Câmara fria", "Balcão"], f"aberto: um botão por equipamento (Pacote 62) {rot}")
     ok(a.locator("[data-bloco-outros] input[name=outroTexto]").count() == 1, "aberto: campo 'Outro (digitar)'")
     a.fill("input[name=nome]", "Esquimó Refrigeração"); a.fill("input[name=whatsapp]", "19999990000"); a.fill("input[name=atende]", "Campinas")
     a.locator("label.chip:has-text('Residencial')").first.click()
@@ -114,30 +114,43 @@ with sync_playwright() as p:
     a.locator("label.chip:has-text('Comercial')").first.click()
     a.fill("input[name=atende]", "Campinas")
     a.click("#form-prestador [type=submit]"); a.wait_for_timeout(1800)
-    ok("Chopeira / câmara fria / balcão" in texto(a), "detalhe do prestador mostra o serviço de chopeira")
+    ok("Chopeira" in texto(a), "detalhe do prestador mostra o serviço de chopeira")
 
-    # --- oportunidade: a lista tem geladeira e chopeira; quem recebe respeita ---
+    # --- oportunidade (Pacote 62): um botão por equipamento; quem recebe respeita ---
     ir(a, "/dono/oportunidades/nova"); a.wait_for_selector("#form-op")
     a.click("#campo-servico"); a.wait_for_selector("dialog[open] .lista-opcoes__item")
     itens = [x.strip() for x in a.locator("dialog[open] .lista-opcoes__item:not(.lista-opcoes__item--extra)").all_inner_texts()]
-    ok(len(itens) == 5 and itens[3:] == ["Geladeira / freezer", "Chopeira / câmara fria / balcão"], f"lista da oportunidade: 3 de ar condicionado + geladeira + chopeira {itens}")
-    a.locator("dialog[open] .lista-opcoes__item[data-valor='Geladeira / freezer']").click(); a.wait_for_timeout(500)
-    ok("1 prestador faz estes serviços" in a.inner_text("#form-op"), "geladeira: só o prestador que marcou geladeira")
-    ok("fora da lista" not in a.inner_text("#form-op").lower(), "geladeira é da lista: sem aviso de 'fora da lista'")
-    a.click("[data-servicos-escolhidos] button"); a.wait_for_timeout(400)
+    ok(len(itens) == 3 and all("ar condicionado" in i for i in itens), f"lista de serviços: só os 3 de ar condicionado {itens}")
+    a.keyboard.press("Escape"); a.wait_for_timeout(300)
+    a.locator("label.chip:has-text('Geladeira')").first.click(); a.wait_for_timeout(500)
+    ok(a.locator("#campo-servico").count() == 0, "geladeira: some a lista de serviços")
+    ok("1 prestador faz este equipamento" in a.inner_text("#form-op"), "geladeira: só o prestador que marcou geladeira")
+    a.locator("label.chip:has-text('Comercial')").first.click()   # o prestador da chopeira atende só comercial
+    a.locator("label.chip:has-text('Chopeira')").first.click(); a.wait_for_timeout(500)
+    ok("1 prestador faz este equipamento" in a.inner_text("#form-op"), "chopeira: só o prestador que marcou chopeira")
+    a.locator("label.chip:has-text('Balcão')").first.click(); a.wait_for_timeout(500)
+    ok("Nenhum prestador Ligado faz este equipamento" in a.inner_text("#form-op"), "balcão: ninguém marcou")
+    a.locator("label.chip:has-text('Outro')").first.click(); a.wait_for_timeout(400)
+    a.fill("input[name=equipamentoOutro]", "Bebedouro industrial"); a.fill("input[name=aparelhos]", "1"); a.wait_for_timeout(200)
+    a.locator("label.chip:has-text('Ar condicionado')").first.click(); a.wait_for_timeout(400)
     a.click("#campo-servico"); a.wait_for_selector("dialog[open] .lista-opcoes__item")
     a.locator("dialog[open] .lista-opcoes__item[data-valor='Limpeza de ar condicionado']").click(); a.wait_for_timeout(500)
-    ok("Nenhum prestador Ligado faz estes serviços" in a.inner_text("#form-op"), "limpeza de ar condicionado: ninguém (os dois prestadores só fazem outros serviços)")
-    a.click("[data-servicos-escolhidos] button"); a.wait_for_timeout(400)
-    a.click("#campo-servico"); a.wait_for_selector("dialog[open] [data-busca]")
-    a.fill("dialog[open] [data-busca]", "Bebedouro industrial"); a.locator("dialog[open] .lista-opcoes__item--extra").click(); a.wait_for_timeout(500)
-    ok("fora da lista" in a.inner_text("#form-op").lower() and "Outros serviços" in a.inner_text("#form-op"), "serviço digitado: aviso fala de 'Todos' e de 'Outros serviços'")
-    ok("1 prestador faz estes serviços" in a.inner_text("#form-op"), "digitado 'Bebedouro industrial' chega a quem digitou 'bebedouro'")
+    ok("Nenhum prestador Ligado faz estes serviços" in a.inner_text("#form-op"), "limpeza de ar condicionado: ninguém (os dois prestadores só fazem outros equipamentos)")
 
     # --- fluxo completo com geladeira ---
-    a.click("[data-servicos-escolhidos] button"); a.wait_for_timeout(300)
-    criar_oportunidade(a, "Geladeira", "40", "Maria Cliente", "19988887777")
-    ok("Geladeira / freezer" in texto(a), "oportunidade de geladeira criada")
+    a.evaluate("location.hash='#/dono/oportunidades/nova'"); a.wait_for_selector("#form-op")
+    a.locator("label.chip:has-text('Geladeira')").first.click(); a.wait_for_timeout(400)
+    a.locator("label.chip:has-text('Residencial')").first.click()
+    a.fill("textarea[name=descricao]", "Não está gelando")
+    a.click("#form-op [type=submit]"); a.wait_for_selector("input[name=clienteNome]")
+    a.fill("input[name=clienteNome]", "Maria Cliente"); a.fill("input[name=clienteWhatsapp]", "19988887777")
+    a.fill("input[name=cidade]", "Campinas"); a.fill("input[name=bairro]", "Centro")
+    a.fill("input[name=rua]", "Rua das Flores"); a.fill("input[name=numero]", "10")
+    a.locator("input[name=consentimento]").check(force=True)
+    a.click("#form-op [type=submit]"); a.wait_for_selector("#form-dest"); a.wait_for_timeout(300)
+    a.fill("input[name=valor]", "40"); a.locator("input[name=dest]").first.check()
+    a.click("#form-dest [type=submit]"); a.wait_for_timeout(1500)
+    ok("Geladeira" in texto(a) and "Não está gelando" in texto(a), "oportunidade de geladeira criada")
 
     ok(not erros, f"sem erros no console: {erros[:3]}")
     nav.close()

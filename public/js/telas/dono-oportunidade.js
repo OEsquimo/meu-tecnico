@@ -15,7 +15,7 @@ import { sessao } from '../nucleo/sessao.js';
 import { listarPrestadores } from '../servicos/prestadores.js';
 import { listarReservasDaOportunidade, confirmarReserva, devolverReserva, registrarPagamentoExterno } from '../servicos/reservas.js';
 import { ROTULOS_RESERVA, TONS_RESERVA, pagouForaDoPrazo } from '../dominio/reservas.js';
-import { ROTULOS_STATUS, TONS_STATUS, ROTULOS_ENVIO, TONS_ENVIO, rotuloDoTipo, localDaOportunidade, linkDaOportunidade, mensagemParcial, mensagemContato, dadosPix, situacaoDaOportunidade, vagasDaOportunidade, vagasRestantes, textoAparelhos } from '../dominio/oportunidades.js';
+import { equipamentoDaOportunidade, ACESSOS, ROTULOS_STATUS, TONS_STATUS, ROTULOS_ENVIO, TONS_ENVIO, rotuloDoTipo, localDaOportunidade, linkDaOportunidade, mensagemParcial, mensagemContato, dadosPix, situacaoDaOportunidade, vagasDaOportunidade, vagasRestantes, textoAparelhos } from '../dominio/oportunidades.js';
 import { formatarDataHoraBR } from '../dominio/datas.js';
 import { formatarReais } from '../dominio/dinheiro.js';
 import { formatarTelefone } from '../dominio/telefone.js';
@@ -67,7 +67,9 @@ export default async function montar(ctx) {
         <div class="linha linha--entre"><h2>${o.servico}</h2>${selo(ROTULOS_STATUS[situacao], TONS_STATUS[situacao] || '')}</div>
         ${listaDeDados([
           ['Local', localDaOportunidade(o)],
+          ...(equipamentoDaOportunidade(o) ? [['Equipamento', equipamentoDaOportunidade(o)]] : []),
           ['Atendimento', `${rotuloDoTipo(o.tipoAtendimento)} · ${textoAparelhos(o.aparelhos || 1)}`],
+          ...(o.acesso && ACESSOS[o.acesso] ? [['Acesso', ACESSOS[o.acesso]]] : []),
           ['Vagas', `${o.vagasPreenchidas || 0} de ${vagasDaOportunidade(o)} preenchidas`],
           ...(o.expiraEm ? [['Expira em', formatarDataHoraBR(o.expiraEm)]] : []),
           ['Valor da indicação', formatarReais(o.valorCentavos)],

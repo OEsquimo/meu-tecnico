@@ -1,41 +1,43 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizarServicosDoPrestador, SERVICOS_FIXOS, ROTULO_TODOS_OS_SERVICOS, validarPerfil, areasDoPrestador } from '../../public/js/dominio/prestadores.js';
+import { normalizarServicosDoPrestador, SERVICOS_FIXOS, validarPerfil, areasDoPrestador } from '../../public/js/dominio/prestadores.js';
 import { prestadoresDosServicos, servicosDisponiveis, mensagemContato } from '../../public/js/dominio/oportunidades.js';
 
 const ligado = (extra) => ({ ativo: true, naRede: true, pausadoPeloDono: false, atende: 'Recife', ...extra });
 
-test('serviços da rede: 3 fixos e "Todos os serviços de ar condicionado"', () => {
+// Pacote 62: a opção "Todos os serviços de ar condicionado" saiu (marcar os três já quer dizer isso) e os outros
+// equipamentos deixaram a lista de serviços do pedido.
+test('serviços da rede: 3 fixos de ar condicionado', () => {
   assert.equal(SERVICOS_FIXOS.length, 3);
-  assert.match(ROTULO_TODOS_OS_SERVICOS, /Todos os serviços de ar condicionado/);
-  assert.deepEqual(servicosDisponiveis().slice(0, 3), SERVICOS_FIXOS, 'os 3 de ar condicionado vêm primeiro (Pacote 61 acrescentou os outros)');
+  assert.deepEqual(servicosDisponiveis(), SERVICOS_FIXOS);
 });
 
-test('cadastro antigo: instalação, limpeza e manutenção viram os fixos; qualquer outro serviço vira "Todos"', () => {
+test('cadastro antigo: instalação, limpeza e manutenção viram os fixos; qualquer outro serviço e "Todos" viram os três', () => {
   const n = (servicos, extra = {}) => normalizarServicosDoPrestador({ servicos, ...extra });
-  assert.deepEqual(n(['Limpeza', 'Instalação 9 mil BTUs']), { servicos: ['Limpeza de ar condicionado', 'Instalação de ar condicionado'], todosServicos: false });
-  assert.deepEqual(n(['Manutenção preventiva']), { servicos: ['Manutenção de ar condicionado'], todosServicos: false });
-  assert.deepEqual(n(['Limpeza', 'Carga de gás']), { servicos: [], todosServicos: true });
-  assert.deepEqual(n(['Visita técnica']), { servicos: [], todosServicos: true });
-  assert.deepEqual(n(['Retirada de ar-condicionado']), { servicos: [], todosServicos: true });
-  assert.deepEqual(n([], { todosServicos: true }), { servicos: [], todosServicos: true });
-  assert.deepEqual(n(['Limpeza de ar condicionado']), { servicos: ['Limpeza de ar condicionado'], todosServicos: false });
+  const [I, L, M] = SERVICOS_FIXOS;
+  const igual = (r, servicos) => { assert.deepEqual(r.servicos, servicos); assert.equal(r.todosServicos, false); assert.deepEqual(r.outros, []); };
+  igual(n(['Limpeza', 'Instalação 9 mil BTUs']), [L, I]);
+  igual(n(['Manutenção preventiva']), [M]);
+  igual(n(['Limpeza', 'Carga de gás']), SERVICOS_FIXOS);
+  igual(n(['Visita técnica']), SERVICOS_FIXOS);
+  igual(n(['Retirada de ar-condicionado']), SERVICOS_FIXOS);
+  igual(n([], { todosServicos: true }), SERVICOS_FIXOS);
+  igual(n([L]), [L]);
   assert.equal(normalizarServicosDoPrestador(null), null);
   assert.equal(n(['Limpeza'], { nome: 'Ana' }).nome, 'Ana', 'o resto do cadastro não muda');
 });
 
-test('serviço fora dos 3 só chega a prestador "Todos"; os 3 chegam a quem marcou o serviço', () => {
+test('serviço digitado só chega a quem marcou os três; os 3 chegam a quem marcou o serviço', () => {
+  const [I, L] = SERVICOS_FIXOS;
   const lista = [
-    ligado({ id: 'a', nome: 'Ana', servicos: ['Limpeza de ar condicionado'], todosServicos: false }),
-    ligado({ id: 'b', nome: 'Bia', servicos: [], todosServicos: true }),
-    ligado({ id: 'c', nome: 'Caio', servicos: ['Instalação de ar condicionado'], todosServicos: false }),
+    ligado({ id: 'a', nome: 'Ana', servicos: [L], todosServicos: false }),
+    ligado({ id: 'b', nome: 'Bia', servicos: [...SERVICOS_FIXOS], todosServicos: false }),
+    ligado({ id: 'c', nome: 'Caio', servicos: [I], todosServicos: false }),
   ];
   const nomes = (servicos) => prestadoresDosServicos(lista, { servicos }).map((x) => x.prestador.nome).sort();
-  assert.deepEqual(nomes(['Limpeza de ar condicionado']), ['Ana', 'Bia']);
+  assert.deepEqual(nomes([L]), ['Ana', 'Bia']);
   assert.deepEqual(nomes(['Carga de gás']), ['Bia']);
-  assert.deepEqual(nomes(['Instalação de ar condicionado', 'Carga de gás']), ['Bia', 'Caio']);
-  // oportunidade antiga, com o nome antigo do serviço, continua achando quem faz
-  assert.deepEqual(nomes(['Limpeza']), ['Ana', 'Bia']);
+  assert.deepEqual(nomes([I, 'Carga de gás']), ['Bia', 'Caio']);
 });
 
 test('área de atuação: cadastro novo começa sem nada marcado, e salvar exige ao menos uma', () => {

@@ -1,16 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validarPerfil, areasDoPrestador, atendeArea, resumoDosServicos, gerarIdExterno, ehPrestadorExterno, TODAS_AS_AREAS } from '../../public/js/dominio/prestadores.js';
+import { validarPerfil, fazTodosOsServicos, SERVICOS_FIXOS, areasDoPrestador, atendeArea, resumoDosServicos, gerarIdExterno, ehPrestadorExterno, TODAS_AS_AREAS } from '../../public/js/dominio/prestadores.js';
 import { prestadoresDosServicos, servicosDisponiveis, TIPOS_ATENDIMENTO, rotuloDoTipo, mensagemParcial, ROTULOS_ENVIO, validarPassoServicos } from '../../public/js/dominio/oportunidades.js';
 
 const base = { nome: 'Gelo Norte', servicos: ['Limpeza'], atende: 'Recife', whatsapp: '(81) 99999-0000' };
 
-test('perfil: "todos os serviços" dispensa a lista, e a área de atuação é obrigatória', () => {
+// Pacote 62: sai a opção "Todos os serviços"; marcar os três serviços de ar condicionado já quer dizer "faz todos".
+test('perfil: marcar os três serviços = faz todos, e a área de atuação é obrigatória', () => {
   assert.equal(validarPerfil({ ...base, servicos: [] }).valido, false);
-  const todos = validarPerfil({ ...base, servicos: [], todosServicos: true });
+  const todos = validarPerfil({ ...base, servicos: SERVICOS_FIXOS });
   assert.equal(todos.valido, true);
-  assert.equal(todos.dados.todosServicos, true);
-  assert.equal(validarPerfil({ ...base, todosServicos: 'on' }).dados.todosServicos, true);
+  assert.equal(todos.dados.todosServicos, false);
+  assert.equal(fazTodosOsServicos(todos.dados), true);
+  assert.equal(fazTodosOsServicos({ servicos: [SERVICOS_FIXOS[0]] }), false);
   assert.ok(validarPerfil({ ...base, areas: [] }).erros.areas);
   assert.ok(validarPerfil({ ...base, areas: ['rural'] }).erros.areas);
   const r = validarPerfil({ ...base, areas: ['industrial', 'residencial', 'industrial'] });
@@ -39,21 +41,22 @@ test('tipo de atendimento: Industrial no lugar de Urgente; oportunidade antiga c
 
 const ligado = (extra) => ({ ativo: true, naRede: true, pausadoPeloDono: false, atende: 'Recife', ...extra });
 
-test('Quem recebe: filtra por serviço e por área; "todos" cobre qualquer serviço, até os que não estão na lista', () => {
+test('Quem recebe: filtra por serviço e por área; quem marcou os três cobre também o serviço digitado', () => {
+  const [I, L] = SERVICOS_FIXOS;
   const lista = [
-    ligado({ id: 'a', nome: 'Ana', servicos: ['Limpeza'], areas: ['residencial'] }),
-    ligado({ id: 'b', nome: 'Bia', servicos: ['Limpeza'], areas: ['industrial', 'comercial'] }),
-    ligado({ id: 'c', nome: 'Caio', servicos: [], todosServicos: true, areas: ['industrial'] }),
-    ligado({ id: 'd', nome: 'Davi', servicos: ['Instalação'] }), // cadastro antigo: todas as áreas
-    ligado({ id: 'e', nome: 'Eva', servicos: ['Limpeza'], ativo: false }),
+    ligado({ id: 'a', nome: 'Ana', servicos: [L], areas: ['residencial'] }),
+    ligado({ id: 'b', nome: 'Bia', servicos: [L], areas: ['industrial', 'comercial'] }),
+    ligado({ id: 'c', nome: 'Caio', servicos: [...SERVICOS_FIXOS], areas: ['industrial'] }),
+    ligado({ id: 'd', nome: 'Davi', servicos: [I] }), // cadastro antigo: todas as áreas
+    ligado({ id: 'e', nome: 'Eva', servicos: [L], ativo: false }),
   ];
-  const nomes = (tipo, servicos = ['Limpeza']) => prestadoresDosServicos(lista, { servicos, tipoAtendimento: tipo }).map((x) => x.prestador.nome).sort();
+  const nomes = (tipo, servicos = [L]) => prestadoresDosServicos(lista, { servicos, tipoAtendimento: tipo }).map((x) => x.prestador.nome).sort();
   assert.deepEqual(nomes('residencial'), ['Ana']);
   assert.deepEqual(nomes('industrial'), ['Bia', 'Caio']);
   assert.deepEqual(nomes('comercial'), ['Bia']);
   assert.deepEqual(nomes('industrial', ['Serviço que ninguém listou']), ['Caio']);
-  assert.deepEqual(nomes('', ['Instalação']), ['Caio', 'Davi']);
-  const caio = prestadoresDosServicos(lista, { servicos: ['Limpeza', 'Instalação'], tipoAtendimento: 'industrial' }).find((x) => x.prestador.id === 'c');
+  assert.deepEqual(nomes('', [I]), ['Caio', 'Davi']);
+  const caio = prestadoresDosServicos(lista, { servicos: [L, I], tipoAtendimento: 'industrial' }).find((x) => x.prestador.id === 'c');
   assert.equal(caio.fazTodos, true);
 });
 
@@ -63,7 +66,7 @@ test('prestador sem login: id "ext-…", resumo dos serviços e marca', () => {
   assert.notEqual(id, gerarIdExterno());
   assert.equal(ehPrestadorExterno({ externo: true }), true);
   assert.equal(ehPrestadorExterno({}), false);
-  assert.equal(resumoDosServicos({ todosServicos: true, servicos: ['A'] }), 'Todos os serviços');
+  assert.equal(resumoDosServicos({ servicos: [...SERVICOS_FIXOS] }), 'Todos os serviços de ar condicionado');
   assert.equal(resumoDosServicos({ servicos: ['A', 'B'] }), 'A, B');
 });
 

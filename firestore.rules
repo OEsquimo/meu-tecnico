@@ -293,9 +293,11 @@ service cloud.firestore {
 
       allow create: if ehDonoApp()
         && codigo.matches('^[2-9A-HJKMNP-Z]{8}$')
-        && request.resource.data.keys().hasOnly(['servico', 'servicos', 'tipoAtendimento', 'aparelhos', 'cidade', 'bairro', 'resumo', 'valorCentavos', 'vagas', 'vagasPreenchidas', 'expiraEm', 'destinatarios', 'status', 'criadoEm', 'atualizadoEm'])
+        && request.resource.data.keys().hasOnly(['servico', 'servicos', 'equipamento', 'acesso', 'tipoAtendimento', 'aparelhos', 'cidade', 'bairro', 'resumo', 'valorCentavos', 'vagas', 'vagasPreenchidas', 'expiraEm', 'destinatarios', 'status', 'criadoEm', 'atualizadoEm'])
         && request.resource.data.servico is string && request.resource.data.servico.matches('^.{2,250}$')
         && request.resource.data.servicos is list && request.resource.data.servicos.size() >= 1 && request.resource.data.servicos.size() <= 5
+        && request.resource.data.get('equipamento', 'Ar condicionado') is string && request.resource.data.get('equipamento', 'Ar condicionado').matches('^.{2,60}$')
+        && request.resource.data.get('acesso', 'facil') in ['facil', 'medio', 'dificil']
         && request.resource.data.tipoAtendimento in ['residencial', 'comercial', 'industrial']
         && request.resource.data.aparelhos is int && request.resource.data.aparelhos >= 1 && request.resource.data.aparelhos <= 20
         && request.resource.data.cidade is string && request.resource.data.cidade.matches('^.{2,60}$')

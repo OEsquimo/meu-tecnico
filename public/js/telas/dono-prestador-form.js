@@ -1,7 +1,7 @@
 // =============================================================================
 // TELA: Painel do dono — cadastrar / editar prestador SEM LOGIN (#/dono/prestadores/novo, #/dono/prestadores/ID/editar)
 // =============================================================================
-// O dono cadastra quem recebe as oportunidades só pelo WhatsApp: nome da empresa, WhatsApp, serviços (ou "todos"),
+// O dono cadastra quem recebe as oportunidades só pelo WhatsApp: nome da empresa, WhatsApp, serviços,
 // área de atuação (residencial, comercial, industrial) e cidade/bairros. Mesmo formulário do prestador com login (Pacote 59).
 // =============================================================================
 

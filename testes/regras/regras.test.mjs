@@ -1469,3 +1469,24 @@ test('pacote 61: o administrador e o dono (prestador sem login) editam "outros s
   await assertFails(updateDoc(doc(como(DONO), `prestadores/${EXT}`), { outros: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k'], atualizadoEm: serverTimestamp() }), 'lista grande demais');
   await assertSucceeds(setDoc(doc(como(DONO), `prestadores/ext-bbbbbbbbbbbb`), externoDoc({ empresaId: 'ext-bbbbbbbbbbbb', servicos: [], outros: ['Geladeira / freezer'] })), 'o dono cadastra prestador só de geladeira');
 });
+
+// ---------------------------------------------------------------------------
+// Pacote 62 — equipamento e acesso da oportunidade
+// ---------------------------------------------------------------------------
+test('pacote 62: o dono cria oportunidade com equipamento e acesso; valores inválidos e outros perfis não passam', async () => {
+  const c = (extra) => setDoc(doc(como(DONO), `oportunidades/${COD}`), opDoc(extra));
+  await assertSucceeds(c({ equipamento: 'Geladeira', acesso: 'dificil' }));
+  await env.clearFirestore(); await semear();
+  await assertSucceeds(c({ equipamento: 'Ar condicionado', acesso: 'facil' }));
+  await env.clearFirestore(); await semear();
+  await assertSucceeds(c({ equipamento: 'Bebedouro' }), 'acesso é opcional');
+  await env.clearFirestore(); await semear();
+  await assertSucceeds(c({}), 'oportunidade sem os campos novos continua valendo');
+  await env.clearFirestore(); await semear();
+  await assertFails(c({ acesso: 'impossivel' }), 'acesso fora de fácil/médio/difícil');
+  await assertFails(c({ equipamento: 'x' }), 'equipamento curto demais');
+  await assertFails(c({ equipamento: 'x'.repeat(61) }), 'equipamento longo demais');
+  await assertFails(c({ equipamento: 123 }), 'equipamento tem que ser texto');
+  await assertFails(c({ equipamento: 'Geladeira', segredo: 1 }), 'campo desconhecido');
+  await assertFails(setDoc(doc(como(ADMIN), `oportunidades/${COD}`), opDoc({ equipamento: 'Geladeira', acesso: 'facil' })), 'só o dono cria');
+});
