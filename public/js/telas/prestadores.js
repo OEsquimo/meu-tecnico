@@ -10,7 +10,7 @@ import { html, mostrar, aoClicar, confirmar, comCarregando, toast, mostrarErro }
 import { cabecalho, botao, aviso, selo, listaDeDados, esqueletos, itemLista } from '../nucleo/componentes.js';
 import { empresaId } from '../nucleo/sessao.js';
 import { lerPerfil, sairDaRede } from '../servicos/prestadores.js';
-import { situacaoDoPerfil, ROTULOS_DA_SITUACAO, TONS_DA_SITUACAO } from '../dominio/prestadores.js';
+import { situacaoDoPerfil, resumoDosServicos, ROTULOS_DA_SITUACAO, TONS_DA_SITUACAO } from '../dominio/prestadores.js';
 import { formatarTelefone } from '../dominio/telefone.js';
 import { mostrarFalha, seta } from './_auxiliar-admin.js';
 import { listarDaEmpresa } from '../servicos/oportunidades.js';
@@ -61,7 +61,7 @@ export default async function montar(ctx) {
       <section class="cartao pilha pilha--pequena">
         <div class="linha linha--entre"><h2>${perfil.nome}</h2>${selo(ROTULOS_DA_SITUACAO[situacao], TONS_DA_SITUACAO[situacao])}</div>
         ${listaDeDados([
-          ['Serviços', perfil.servicos.join(', ')],
+          ['Serviços', resumoDosServicos(perfil)],
           ['Atende', perfil.atende],
           ['WhatsApp', formatarTelefone(perfil.whatsapp)],
           ...(perfil.sobre ? [['Sobre', perfil.sobre]] : []),

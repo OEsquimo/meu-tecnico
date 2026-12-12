@@ -1438,3 +1438,31 @@ test('pacote 60: o dono arquiva e desarquiva; só muda o aviso "arquivada"', asy
   await assertFails(updateDoc(ref(DONO), { arquivada: true, valorCentavos: 1, atualizadoEm: serverTimestamp() }), 'não aproveita para mudar o valor');
   await assertFails(updateDoc(ref(DONO), { arquivada: true }), 'sem atualizadoEm');
 });
+
+// ---------------------------------------------------------------------------
+// Pacote 61 — "Outros serviços" (geladeira, chopeira e os que a pessoa digita)
+// ---------------------------------------------------------------------------
+test('pacote 61: o perfil aceita "outros serviços" (sozinhos ou junto com ar condicionado) e recusa lista inválida', async () => {
+  await semear();
+  await assertSucceeds(setDoc(doc(como(ADMIN), `prestadores/${E}`), perfilDoc({ servicos: [], todosServicos: false, outros: ['Geladeira / freezer', 'bebedouro'] })), 'só outros serviços já vale como serviço');
+  await semear();
+  await assertSucceeds(setDoc(doc(como(ADMIN), `prestadores/${E}`), perfilDoc({ servicos: ['Limpeza de ar condicionado'], outros: ['Chopeira / câmara fria / balcão'] })));
+  await semear();
+  await assertSucceeds(setDoc(doc(como(ADMIN), `prestadores/${E}`), perfilDoc()), 'cadastro sem o campo continua valendo');
+  await semear();
+  await assertFails(setDoc(doc(como(ADMIN), `prestadores/${E}`), perfilDoc({ servicos: [], outros: [] })), 'sem nenhum serviço');
+  await semear();
+  await assertFails(setDoc(doc(como(ADMIN), `prestadores/${E}`), perfilDoc({ outros: 'geladeira' })), 'tem que ser lista');
+  await semear();
+  await assertFails(setDoc(doc(como(ADMIN), `prestadores/${E}`), perfilDoc({ outros: Array.from({ length: 11 }, (_, i) => `x${i}`) })), 'lista grande demais');
+});
+
+test('pacote 61: o administrador e o dono (prestador sem login) editam "outros serviços"; outro dado não passa', async () => {
+  await semearPerfil();
+  await assertSucceeds(updateDoc(doc(como(ADMIN), `prestadores/${E}`), { outros: ['Geladeira / freezer'], atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(doc(como(OUTRO), `prestadores/${E}`), { outros: ['Geladeira / freezer'], atualizadoEm: serverTimestamp() }), 'outra empresa não edita');
+  await semearExterno();
+  await assertSucceeds(updateDoc(doc(como(DONO), `prestadores/${EXT}`), { outros: ['Chopeira / câmara fria / balcão'], atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(doc(como(DONO), `prestadores/${EXT}`), { outros: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k'], atualizadoEm: serverTimestamp() }), 'lista grande demais');
+  await assertSucceeds(setDoc(doc(como(DONO), `prestadores/ext-bbbbbbbbbbbb`), externoDoc({ empresaId: 'ext-bbbbbbbbbbbb', servicos: [], outros: ['Geladeira / freezer'] })), 'o dono cadastra prestador só de geladeira');
+});

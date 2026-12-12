@@ -10,7 +10,7 @@
 import { reaisParaCentavos, formatarReais } from './dinheiro.js';
 import { normalizarWhatsappBR } from './telefone.js';
 import { MAXIMO_CENTAVOS } from './valores.js';
-import { recebeIndicacoes, atendeArea, SERVICOS_FIXOS } from './prestadores.js';
+import { recebeIndicacoes, atendeArea, SERVICOS_FIXOS, OUTROS_SERVICOS_FIXOS } from './prestadores.js';
 import { mascararTelefoneParcial, formatarTelefone } from './telefone.js';
 
 export const MAXIMO_SERVICO = 60;
@@ -49,15 +49,26 @@ export const PRAZOS_EXPIRACAO = [{ horas: 6, rotulo: '6 horas' }, { horas: 24, r
 export const EXPIRACAO_PADRAO_HORAS = 24;
 export const TIPOS_CHAVE_PIX = { cpf_cnpj: 'CPF/CNPJ', celular: 'Celular', email: 'E-mail', aleatoria: 'Aleatória' };
 
-/** Serviços que o dono pode pedir: os 3 fixos da rede. Outro serviço ele digita (só chega a prestador "Todos"). */
+/** Serviços que o dono pode pedir: os 3 de ar condicionado e os outros fixos (Pacote 61). Outro serviço ele digita. */
 export function servicosDisponiveis() {
-  return [...SERVICOS_FIXOS];
+  return [...SERVICOS_FIXOS, ...OUTROS_SERVICOS_FIXOS];
 }
 
+const parecidos = (a, b) => a !== '' && b !== '' && (a.includes(b) || b.includes(a));
+const OUTROS_FIXOS_NORMALIZADOS = OUTROS_SERVICOS_FIXOS.map(normalizar);
+
+/**
+ * O prestador faz este serviço? Geladeira e chopeira só quem marcou em "Outros serviços". Os de ar condicionado, quem
+ * marcou o serviço ou "Todos". Serviço digitado: quem marcou "Todos" ou digitou algo parecido em "Outros serviços".
+ */
 const fazEste = (p, servico) => {
   const s = normalizar(servico);
-  if (p.todosServicos === true) return s !== '';
-  return s !== '' && (p.servicos || []).some((x) => { const n = normalizar(x); return n !== '' && (n.includes(s) || s.includes(n)); });
+  if (s === '') return false;
+  const outros = (p.outros || []).map(normalizar);
+  if (OUTROS_FIXOS_NORMALIZADOS.includes(s)) return outros.includes(s);
+  if (outros.some((o) => parecidos(o, s))) return true;
+  if (p.todosServicos === true) return true;
+  return (p.servicos || []).some((x) => parecidos(normalizar(x), s));
 };
 
 /**

@@ -8,7 +8,7 @@ const ligado = (extra) => ({ ativo: true, naRede: true, pausadoPeloDono: false, 
 test('serviços da rede: 3 fixos e "Todos os serviços de ar condicionado"', () => {
   assert.equal(SERVICOS_FIXOS.length, 3);
   assert.match(ROTULO_TODOS_OS_SERVICOS, /Todos os serviços de ar condicionado/);
-  assert.deepEqual(servicosDisponiveis(), SERVICOS_FIXOS);
+  assert.deepEqual(servicosDisponiveis().slice(0, 3), SERVICOS_FIXOS, 'os 3 de ar condicionado vêm primeiro (Pacote 61 acrescentou os outros)');
 });
 
 test('cadastro antigo: instalação, limpeza e manutenção viram os fixos; qualquer outro serviço vira "Todos"', () => {

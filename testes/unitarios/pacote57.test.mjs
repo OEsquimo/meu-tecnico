@@ -18,8 +18,8 @@ const lista = [
   P('f', 'Fábio', ['Reparo'], 'Recife', { naRede: false }),
 ];
 
-test('serviços disponíveis: os 3 fixos da rede (Pacote 60)', () => {
-  assert.deepEqual(servicosDisponiveis(), ['Instalação de ar condicionado', 'Limpeza de ar condicionado', 'Manutenção de ar condicionado']);
+test('serviços disponíveis: os 3 de ar condicionado e os outros fixos (Pacotes 60 e 61)', () => {
+  assert.deepEqual(servicosDisponiveis(), ['Instalação de ar condicionado', 'Limpeza de ar condicionado', 'Manutenção de ar condicionado', 'Geladeira / freezer', 'Chopeira / câmara fria / balcão']);
 });
 
 test('quem recebe: só Ligados que fazem pelo menos um serviço; outra região só marca', () => {

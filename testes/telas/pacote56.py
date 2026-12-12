@@ -87,7 +87,7 @@ with sync_playwright() as p:
     ok("Escolha pelo menos um serviço" in texto(a), "sem escolher, avisa no campo")
     a.click("#campo-servico"); a.wait_for_selector("dialog[open] [data-busca]"); a.wait_for_timeout(300)
     itens = a.locator("dialog[open] .lista-opcoes__item[data-valor]").all_inner_texts()
-    ok("Limpeza de ar condicionado" in [i.strip() for i in itens] and "Instalação de ar condicionado" in [i.strip() for i in itens] and len(itens) == 3, f"lista mostra os 3 serviços fixos (Pacote 60) ({len(itens)})")
+    ok("Limpeza de ar condicionado" in [i.strip() for i in itens] and "Instalação de ar condicionado" in [i.strip() for i in itens] and len(itens) == 5, f"lista mostra os 5 serviços fixos (Pacotes 60 e 61) ({len(itens)})")
     caixa = a.locator("dialog[open]").bounding_box()
     ok(caixa["y"] + caixa["height"] >= 735 and caixa["width"] >= 358, "lista sobe de baixo, na largura da tela")
     a.fill("dialog[open] [data-busca]", "inst"); a.wait_for_timeout(200)
