@@ -539,3 +539,10 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Nova oportunidade:** um equipamento por oportunidade (Ar condicionado, Geladeira, Freezer, Chopeira, Câmara fria, Balcão ou Outro, que o dono digita). Só ar condicionado tem a lista de serviços (3 fixos + "Outro serviço"); nos demais o dono descreve o serviço (obrigatório) e o serviço da oportunidade é o próprio equipamento. Cliente com ar condicionado e geladeira = duas oportunidades.
 - **Acesso ao equipamento (opcional):** Fácil (ao alcance, sem escada), Médio (escada pequena), Difícil (escada grande, andaime ou risco de queda). Sem escolha, a linha não aparece. O prestador vê Equipamento e Acesso antes de pagar; a localização continua só cidade e bairro.
 - **Quem recebe:** ar condicionado = quem marcou o serviço (serviço digitado = quem marcou os três); outro equipamento = quem marcou esse equipamento (ou digitou algo parecido). O raio de atuação (esconder quem está fora) é do Pacote 63.
+
+## Pacote 63 — Serviços por equipamento
+
+- **Nova oportunidade:** todo equipamento tem "Serviços pedidos" (vários), com a lista própria dele. Ar condicionado: os 3 fixos + "Outro serviço (digitar)". Geladeira, Freezer, Chopeira, Câmara fria e Balcão: lista própria (carga de gás, troca do compressor etc.) terminando em "Outros", para quando o cliente não sabe informar; sem digitar. Equipamento "Outro" (digitado): só "Outros" ou o serviço digitado. Trocar de equipamento limpa os serviços escolhidos. A descrição voltou a ser opcional em todos.
+- **Só da oportunidade:** o cadastro do prestador continua marcando apenas o equipamento; quem faz o equipamento recebe qualquer serviço dele.
+- **Dados:** `servicos` = serviços escolhidos; `servico` (título) = "Geladeira · Carga de gás + Outros" nos outros equipamentos; `equipamento` separado.
+- **Mensagem e telas:** o equipamento vem antes do serviço; a linha "Equipamento" só aparece na página quando o título ainda não o traz (ar condicionado).

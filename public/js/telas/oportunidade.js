@@ -52,8 +52,9 @@ export default async function montar(ctx) {
     <section class="cartao pilha pilha--pequena">
       <div class="linha linha--entre"><h2>${o.servico}</h2>${selo(ROTULOS_STATUS[situacao], TONS_STATUS[situacao] || '')}</div>
       ${listaDeDados([
+        // o título já traz o equipamento nos que não são ar condicionado ("Geladeira · Carga de gás"); a linha só aparece quando falta
+        ...(equipamentoDaOportunidade(o) && !String(o.servico).startsWith(equipamentoDaOportunidade(o)) ? [['Equipamento', equipamentoDaOportunidade(o)]] : []),
         ['Local', localDaOportunidade(o)],
-        ...(equipamentoDaOportunidade(o) ? [['Equipamento', equipamentoDaOportunidade(o)]] : []),
         ['Atendimento', `${rotuloDoTipo(o.tipoAtendimento)} · ${textoAparelhos(o.aparelhos || 1)}`],
         ...(o.acesso && ACESSOS[o.acesso] ? [['Acesso', ACESSOS[o.acesso]]] : []),
         ...(o.resumo ? [['Descrição', o.resumo]] : []),

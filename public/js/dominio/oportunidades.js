@@ -58,9 +58,22 @@ export const EQUIPAMENTOS = [EQUIPAMENTO_AR, ...OUTROS_EQUIPAMENTOS, EQUIPAMENTO
 export const ACESSOS = { facil: 'Fácil', medio: 'Médio', dificil: 'Difícil' };
 export const AJUDA_ACESSO = ['Fácil: ao alcance, sem escada.', 'Médio: precisa de escada pequena.', 'Difícil: precisa de escada grande ou andaime, ou há risco de queda.'];
 
-/** Serviços que o dono pode pedir para ar condicionado. Outro serviço ele digita. Para os demais equipamentos ele descreve. */
-export function servicosDisponiveis() {
-  return [...SERVICOS_FIXOS];
+/** Serviço para quando o cliente não sabe informar (Pacote 63). Fica sempre por último na lista dos outros equipamentos. */
+export const SERVICO_OUTROS = 'Outros';
+
+/** Serviços pedidos por equipamento (Pacote 63). Só da oportunidade: o prestador marca apenas o equipamento no cadastro. */
+export const SERVICOS_POR_EQUIPAMENTO = {
+  Geladeira: ['Não gela / gela pouco', 'Congela demais', 'Carga de gás', 'Troca do compressor', 'Troca do termostato / placa eletrônica', 'Borracha de vedação', 'Gelo excessivo (degelo)', 'Vazamento de água', 'Barulho', 'Não liga', SERVICO_OUTROS],
+  Freezer: ['Não congela', 'Carga de gás', 'Troca do compressor', 'Troca do termostato / controlador', 'Borracha de vedação', 'Gelo excessivo (degelo)', 'Vazamento de água', 'Barulho', 'Não liga', SERVICO_OUTROS],
+  Chopeira: ['Chopp quente / não gela', 'Higienização das linhas', 'Troca de mangueira / torneira', 'Regulagem de pressão (CO₂)', 'Carga de gás', 'Troca do compressor', 'Vazamento', 'Instalação', SERVICO_OUTROS],
+  'Câmara fria': ['Instalação', 'Manutenção preventiva', 'Carga de gás', 'Troca do compressor', 'Limpeza do evaporador / condensador', 'Degelo', 'Gaxeta e porta', 'Controlador / termostato', 'Dreno', SERVICO_OUTROS],
+  Balcão: ['Não gela', 'Carga de gás', 'Troca do compressor', 'Ventilador do evaporador', 'Controlador / termostato', 'Borracha de vedação', 'Gelo excessivo (degelo)', 'Limpeza do condensador', 'Vazamento de água', SERVICO_OUTROS],
+};
+
+/** Serviços que o dono pode pedir: ar condicionado = os 3 fixos (+ digitar); outro equipamento = a lista dele; "Outro" equipamento = só "Outros". */
+export function servicosDisponiveis(equipamento = EQUIPAMENTO_AR) {
+  if (equipamento === EQUIPAMENTO_AR) return [...SERVICOS_FIXOS];
+  return [...(SERVICOS_POR_EQUIPAMENTO[equipamento] || [SERVICO_OUTROS])];
 }
 
 /** Equipamento mostrado ao prestador. Oportunidade antiga (sem o campo) só com serviços de ar condicionado é ar condicionado. */
@@ -102,29 +115,25 @@ export function prestadoresDosServicos(prestadores, { servicos, equipamento = EQ
 
 /**
  * Passo 1: equipamento, serviços, tipo, aparelhos, descrição e acesso (opcional).
- * Ar condicionado: escolhe os serviços. Outro equipamento: o serviço é o próprio equipamento e a descrição é obrigatória.
+ * Todo equipamento tem lista de serviços (ar condicionado: os 3 fixos; os outros: a lista do equipamento, com "Outros"). A descrição é opcional.
  */
 export function validarPassoServicos({ servicos, tipoAtendimento, aparelhos, descricao, equipamento = EQUIPAMENTO_AR, equipamentoOutro = '', acesso = '' }) {
   const erros = {};
-  const ar = equipamento === EQUIPAMENTO_AR;
   let nomeEquip = equipamento;
   if (equipamento === EQUIPAMENTO_OUTRO) {
     nomeEquip = texto(equipamentoOutro);
     if (nomeEquip.length < 2) erros.equipamento = 'Digite o nome do equipamento.';
     else if (nomeEquip.length > MAXIMO_SERVICO) erros.equipamento = `Máximo ${MAXIMO_SERVICO} letras.`;
   } else if (!EQUIPAMENTOS.includes(equipamento)) erros.equipamento = 'Escolha o equipamento.';
-  const lista = ar ? [...new Set((servicos || []).map(texto).filter(Boolean))] : [nomeEquip].filter(Boolean);
-  if (ar) {
-    if (lista.length === 0) erros.servicos = 'Escolha pelo menos um serviço.';
-    else if (lista.length > MAXIMO_SERVICOS_POR_PEDIDO) erros.servicos = `No máximo ${MAXIMO_SERVICOS_POR_PEDIDO} serviços.`;
-    else if (lista.some((x) => x.length > MAXIMO_SERVICO)) erros.servicos = `Cada serviço tem no máximo ${MAXIMO_SERVICO} letras.`;
-  }
+  const lista = [...new Set((servicos || []).map(texto).filter(Boolean))];
+  if (lista.length === 0) erros.servicos = 'Escolha pelo menos um serviço.';
+  else if (lista.length > MAXIMO_SERVICOS_POR_PEDIDO) erros.servicos = `No máximo ${MAXIMO_SERVICOS_POR_PEDIDO} serviços.`;
+  else if (lista.some((x) => x.length > MAXIMO_SERVICO)) erros.servicos = `Cada serviço tem no máximo ${MAXIMO_SERVICO} letras.`;
   if (!Object.hasOwn(TIPOS_ATENDIMENTO, tipoAtendimento)) erros.tipoAtendimento = 'Escolha o tipo de atendimento.';
   const n = Number(texto(aparelhos));
   if (!Number.isInteger(n) || n < 1 || n > MAXIMO_APARELHOS) erros.aparelhos = `Informe de 1 a ${MAXIMO_APARELHOS} aparelhos.`;
   const d = texto(descricao);
   if (d.length > MAXIMO_RESUMO) erros.descricao = `Máximo ${MAXIMO_RESUMO} letras (você digitou ${d.length}).`;
-  else if (!ar && d.length < 3) erros.descricao = 'Descreva o serviço que o cliente precisa.';
   const ac = texto(acesso);
   if (ac !== '' && !Object.hasOwn(ACESSOS, ac)) erros.acesso = 'Escolha fácil, médio ou difícil.';
   return { valido: Object.keys(erros).length === 0, erros, dados: { equipamento: nomeEquip, servicos: lista, tipoAtendimento, aparelhos: n, resumo: d, acesso: ac } };
@@ -187,7 +196,7 @@ export function montarOportunidade({ servicos, cliente, envio, agora = new Date(
   const lista = servicos.dados.servicos;
   return {
     dados: {
-      servico: lista.join(' + '), servicos: lista, equipamento: servicos.dados.equipamento || EQUIPAMENTO_AR, ...(servicos.dados.acesso ? { acesso: servicos.dados.acesso } : {}), tipoAtendimento: servicos.dados.tipoAtendimento, aparelhos: servicos.dados.aparelhos,
+      servico: servicos.dados.equipamento && servicos.dados.equipamento !== EQUIPAMENTO_AR ? `${servicos.dados.equipamento} · ${lista.join(' + ')}` : lista.join(' + '), servicos: lista, equipamento: servicos.dados.equipamento || EQUIPAMENTO_AR, ...(servicos.dados.acesso ? { acesso: servicos.dados.acesso } : {}), tipoAtendimento: servicos.dados.tipoAtendimento, aparelhos: servicos.dados.aparelhos,
       resumo: servicos.dados.resumo, cidade: cliente.dados.cidade, bairro: cliente.dados.bairro,
       valorCentavos: envio.dados.valorCentavos, vagas: envio.dados.vagas, vagasPreenchidas: 0,
       expiraEm: new Date(agora.getTime() + envio.dados.expiraHoras * 3600000),
@@ -251,8 +260,8 @@ export function mensagemParcial({ prestadorNome, oportunidade: o, clienteNome, c
   const mascara = mascararTelefoneParcial(clienteWhatsapp);
   return [
     `Olá, ${prestadorNome}! Nova oportunidade de serviço na rede Meu Técnico:`, '',
-    `🔧 ${o.servicos?.join(', ') || o.servico}`,
     ...(equipamentoDaOportunidade(o) ? [`🧊 Equipamento: ${equipamentoDaOportunidade(o)}`] : []),
+    `🔧 ${o.servicos?.join(', ') || o.servico}`,
     ...(o.acesso && ACESSOS[o.acesso] ? [`🪜 Acesso: ${ACESSOS[o.acesso]}`] : []),
     `📍 ${localDaOportunidade(o)}`,
     `🔢 ${textoAparelhos(o.aparelhos || 1)} · ${rotuloDoTipo(o.tipoAtendimento)}`,
