@@ -978,7 +978,7 @@ test('pacote 54: o prestador lista só as oportunidades enviadas à empresa dele
   await assertFails(getDocs(collection(como(ADMIN), 'oportunidades')), 'lista sem filtro não é permitida');
 });
 
-test('pacote 54: o dono só cancela; ninguém apaga', async () => {
+test('pacote 54: o dono só cancela; só o dono apaga, e sem pagamento confirmado (Pacote 60)', async () => {
   await semearOportunidade();
   const ref = (u) => doc(como(u), `oportunidades/${COD}`);
   await assertFails(updateDoc(ref(ADMIN), { status: 'cancelada', atualizadoEm: serverTimestamp() }));
@@ -986,8 +986,9 @@ test('pacote 54: o dono só cancela; ninguém apaga', async () => {
   await assertFails(updateDoc(ref(DONO), { destinatarios: [E, 'emp2'], atualizadoEm: serverTimestamp() }));
   await assertFails(updateDoc(ref(DONO), { status: 'paga', atualizadoEm: serverTimestamp() }));
   await assertSucceeds(updateDoc(ref(DONO), { status: 'cancelada', atualizadoEm: serverTimestamp() }));
-  await assertFails(deleteDoc(ref(DONO)));
-  await assertFails(deleteDoc(ref(ADMIN)));
+  await assertFails(deleteDoc(ref(ADMIN)), 'prestador não apaga');
+  await assertFails(deleteDoc(ref(TEC)), 'técnico não apaga');
+  await assertSucceeds(deleteDoc(ref(DONO)), 'o dono apaga o que não rendeu pagamento (Pacote 60)');
 });
 
 test('pacote 54: o contato do cliente é só do dono (criar e ler)', async () => {
@@ -1111,7 +1112,8 @@ test('pacote 55: o dono devolve e a vaga fica livre; só o dono apaga a devolvid
   await assertFails(updateDoc(doc(como(DONO), `reservas/${MT1}`), { status: 'confirmado', atualizadoEm: serverTimestamp() }), 'devolvida não volta');
   await assertFails(deleteDoc(doc(como(ADMIN), `reservas/${MT1}`)), 'prestador não apaga');
   await assertSucceeds(deleteDoc(doc(como(DONO), `reservas/${MT1}`)));
-  await assertFails(deleteDoc(vagaRef(como(DONO))));
+  await assertFails(deleteDoc(vagaRef(como(ADMIN))), 'prestador não apaga a vaga');
+  await assertSucceeds(deleteDoc(vagaRef(como(DONO))), 'o dono apaga a vaga de oportunidade sem pagamento (Pacote 60)');
 });
 
 test('pacote 55: cada empresa lê só as próprias reservas; o dono lê todas', async () => {
@@ -1410,8 +1412,9 @@ test('pacote 60: o dono exclui a oportunidade sem pagamento confirmado, com tudo
   await assertFails(lote(TEC), 'técnico não exclui');
   await assertSucceeds(lote(DONO));
   await env.withSecurityRulesDisabled(async (ctx) => {
-    assert.equal((await getDoc(doc(ctx.firestore(), `oportunidades/${COD}`))).exists(), false);
-    assert.equal((await getDoc(doc(ctx.firestore(), `reservas/${MT1}`))).exists(), false);
+    const db = ctx.firestore();
+    assert.equal((await getDoc(doc(db, `oportunidades/${COD}`))).exists(), false);
+    assert.equal((await getDoc(doc(db, `reservas/${MT1}`))).exists(), false);
   });
 });
 
@@ -1437,4 +1440,32 @@ test('pacote 60: o dono arquiva e desarquiva; só muda o aviso "arquivada"', asy
   await assertFails(updateDoc(ref(DONO), { arquivada: 'sim', atualizadoEm: serverTimestamp() }), 'tem que ser verdadeiro/falso');
   await assertFails(updateDoc(ref(DONO), { arquivada: true, valorCentavos: 1, atualizadoEm: serverTimestamp() }), 'não aproveita para mudar o valor');
   await assertFails(updateDoc(ref(DONO), { arquivada: true }), 'sem atualizadoEm');
+});
+
+// ---------------------------------------------------------------------------
+// Pacote 61 — "Outros serviços" (geladeira, chopeira e os que a pessoa digita)
+// ---------------------------------------------------------------------------
+test('pacote 61: o perfil aceita "outros serviços" (sozinhos ou junto com ar condicionado) e recusa lista inválida', async () => {
+  await env.clearFirestore(); await semear();
+  await assertSucceeds(setDoc(doc(como(ADMIN), `prestadores/${E}`), perfilDoc({ servicos: [], todosServicos: false, outros: ['Geladeira / freezer', 'bebedouro'] })), 'só outros serviços já vale como serviço');
+  await env.clearFirestore(); await semear();
+  await assertSucceeds(setDoc(doc(como(ADMIN), `prestadores/${E}`), perfilDoc({ servicos: ['Limpeza de ar condicionado'], outros: ['Chopeira / câmara fria / balcão'] })));
+  await env.clearFirestore(); await semear();
+  await assertSucceeds(setDoc(doc(como(ADMIN), `prestadores/${E}`), perfilDoc()), 'cadastro sem o campo continua valendo');
+  await env.clearFirestore(); await semear();
+  await assertFails(setDoc(doc(como(ADMIN), `prestadores/${E}`), perfilDoc({ servicos: [], outros: [] })), 'sem nenhum serviço');
+  await env.clearFirestore(); await semear();
+  await assertFails(setDoc(doc(como(ADMIN), `prestadores/${E}`), perfilDoc({ outros: 'geladeira' })), 'tem que ser lista');
+  await env.clearFirestore(); await semear();
+  await assertFails(setDoc(doc(como(ADMIN), `prestadores/${E}`), perfilDoc({ outros: Array.from({ length: 11 }, (_, i) => `x${i}`) })), 'lista grande demais');
+});
+
+test('pacote 61: o administrador e o dono (prestador sem login) editam "outros serviços"; outro dado não passa', async () => {
+  await semearPerfil();
+  await assertSucceeds(updateDoc(doc(como(ADMIN), `prestadores/${E}`), { outros: ['Geladeira / freezer'], atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(doc(como(OUTRO), `prestadores/${E}`), { outros: ['Geladeira / freezer'], atualizadoEm: serverTimestamp() }), 'outra empresa não edita');
+  await semearExterno();
+  await assertSucceeds(updateDoc(doc(como(DONO), `prestadores/${EXT}`), { outros: ['Chopeira / câmara fria / balcão'], atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(doc(como(DONO), `prestadores/${EXT}`), { outros: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k'], atualizadoEm: serverTimestamp() }), 'lista grande demais');
+  await assertSucceeds(setDoc(doc(como(DONO), `prestadores/ext-bbbbbbbbbbbb`), externoDoc({ empresaId: 'ext-bbbbbbbbbbbb', servicos: [], outros: ['Geladeira / freezer'] })), 'o dono cadastra prestador só de geladeira');
 });

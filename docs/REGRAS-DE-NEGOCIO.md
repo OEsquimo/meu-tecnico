@@ -523,3 +523,12 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Oportunidade**: o dono escolhe entre os três fixos ou digita um **outro serviço**. Serviço fora dos três só é indicado a prestador que faz "Todos". A lista de serviços não depende mais do que o administrador cadastrou em tipos de serviço.
 - **Contato do cliente**: depois do pagamento confirmado há um botão, **"Enviar contato do cliente"**, que abre a conversa do WhatsApp do prestador com o nome do cliente e o link `wa.me` dele; tocar marca "Enviada" e o botão vira "Enviar de novo". Acabaram o cartão .vcf, o menu de compartilhar e o arquivo baixado.
 - **Lista de oportunidades (dono)**: um botão só por caso. **Excluir** quando nenhum pagamento foi confirmado (apaga a oportunidade, o contato do cliente, os envios, a vaga e as reservas não pagas; pede confirmação e avisa se há pagamento esperando conferência). **Arquivar** quando houve pagamento confirmado e a oportunidade já não está aberta (cancelada, expirada ou com vagas preenchidas); fica na aba **Arquivadas**, de onde se **Desarquivar**. Aberta com pagamento confirmado: sem botão (cancele antes). Regras do Firestore: o dono só apaga se `vagasPreenchidas == 0`; reserva confirmada nunca é apagada; arquivar muda só `arquivada`.
+
+
+## Pacote 61 — Prestadores (Beta): "Outros serviços"
+
+- No cadastro do prestador (o próprio e o feito pelo dono) entra o bloco **"Outros serviços"**, **recolhido por padrão**: toca no título para abrir. Dentro: **Geladeira / freezer**, **Chopeira / câmara fria / balcão** e **Outro (digitar)** (nomes separados por vírgula, até 5). Fechado, o título mostra quantos itens há ("Outros serviços (2)"); ao editar quem já tem itens, vem aberto. Nada vem marcado.
+- "Serviços que faz" (ar condicionado) não muda. Basta ter **um** serviço de ar condicionado, "Todos" **ou** algum item de "Outros serviços".
+- **Oportunidade**: a lista de serviços tem os 3 de ar condicionado, Geladeira / freezer e Chopeira / câmara fria / balcão, mais "Outro serviço (digitar)".
+- **Quem recebe**: geladeira e chopeira só chegam a quem marcou esse item em "Outros serviços" ("Todos os serviços de ar condicionado" **não** cobre). Serviço digitado chega a quem faz "Todos" ou digitou algo parecido em "Outros serviços". Os de ar condicionado seguem como no Pacote 60.
+- Cadastros antigos não mudam (sem o campo `outros`).

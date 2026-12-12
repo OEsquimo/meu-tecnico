@@ -11,7 +11,7 @@ import { cabecalho, campoTexto, campoTextoLongo, campoSelecao, campoPilulas, int
 import { mostrarFalha } from './_auxiliar-admin.js';
 import { campoListaComBusca, ligarListaComBusca } from './_lista-com-busca.js';
 import { listarPrestadores } from '../servicos/prestadores.js';
-import { recebeIndicacoes, SERVICOS_FIXOS, ROTULO_TODOS_OS_SERVICOS } from '../dominio/prestadores.js';
+import { recebeIndicacoes, ROTULO_TODOS_OS_SERVICOS } from '../dominio/prestadores.js';
 import { lerRegras } from '../servicos/planos.js';
 import { criarOportunidade } from '../servicos/oportunidades.js';
 import {
@@ -54,7 +54,7 @@ export default async function montar(ctx) {
           ${campoListaComBusca({ nome: 'servico', rotulo: 'Serviços pedidos', valor: '', vazio: '+ Adicionar serviço' })}
           ${!haPrestadorLigado && aviso({ tom: 'amarelo', titulo: 'Nenhum prestador Ligado', texto: 'Ligue ou cadastre um prestador primeiro.' })}
         </div>
-        ${ficha.servicos.some((s) => !SERVICOS_FIXOS.includes(s)) && html`<p class="texto-suave" data-aviso-outro>Serviço fora da lista só chega a prestador que faz "${ROTULO_TODOS_OS_SERVICOS}".</p>`}
+        ${ficha.servicos.some((s) => !opcoesDeServico.includes(s)) && html`<p class="texto-suave" data-aviso-outro>Serviço fora da lista chega a quem faz "${ROTULO_TODOS_OS_SERVICOS}" ou cadastrou esse serviço em "Outros serviços".</p>`}
         ${ficha.servicos.length > 0 && (quem.length > 0
           ? html`<p class="texto-suave" data-quantos>${quem.length === 1 ? '1 prestador faz' : `${quem.length} prestadores fazem`} estes serviços.</p>`
           : aviso({ tom: 'amarelo', texto: 'Nenhum prestador Ligado faz estes serviços.' }))}
