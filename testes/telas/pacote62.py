@@ -2,6 +2,9 @@
 PACOTE 62 (modo demonstração): equipamento por botão (um só), acesso ao equipamento (opcional), "Todos" fora do
 perfil, e o prestador vê Equipamento e Acesso antes de pagar.
 """
+import sys, os
+sys.path.insert(0, os.path.dirname(__file__))
+from _local import escolher_local
 from playwright.sync_api import sync_playwright
 
 BASE = "http://localhost:5173/?demo=1"
@@ -59,7 +62,7 @@ def texto(pag):
 def preencher_cliente_e_enviar(a, valor="40"):
     a.click("#form-op [type=submit]"); a.wait_for_selector("input[name=clienteNome]")
     a.fill("input[name=clienteNome]", "Maria Cliente"); a.fill("input[name=clienteWhatsapp]", "19988887777")
-    a.fill("input[name=cidade]", "Campinas"); a.fill("input[name=bairro]", "Centro")
+    escolher_local(a, "Campinas"); a.fill("input[name=bairro]", "Centro")
     a.fill("input[name=rua]", "Rua das Flores"); a.fill("input[name=numero]", "10")
     a.locator("input[name=consentimento]").check(force=True)
     a.click("#form-op [type=submit]"); a.wait_for_selector("#form-dest"); a.wait_for_timeout(300)
@@ -86,7 +89,7 @@ with sync_playwright() as p:
     a.click("[data-resumo-outros]"); a.wait_for_timeout(300)
     rot = [x.strip() for x in a.locator("[data-bloco-outros] label.chip").all_inner_texts()]
     ok(rot == ["Geladeira", "Freezer", "Chopeira", "Câmara fria", "Balcão"], f"um botão por equipamento {rot}")
-    a.fill("input[name=nome]", "Esquimó Refrigeração"); a.fill("input[name=whatsapp]", "19999990000"); a.fill("input[name=atende]", "Campinas")
+    a.fill("input[name=nome]", "Esquimó Refrigeração"); a.fill("input[name=whatsapp]", "19999990000"); escolher_local(a, "Campinas")
     for n in ("Instalação", "Limpeza", "Manutenção"):
         a.locator(f"#form-prestador label.chip:has-text('{n}')").first.click()
     ok(a.locator("input[name=servicos]:checked").count() == 3, "marcar os 3 serviços é permitido (= faz todos)")

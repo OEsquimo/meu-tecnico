@@ -3,6 +3,9 @@ PACOTE 56 (modo demonstração): Prestadores — ajustes de tela.
 Filtros numa linha, detalhe empilhado (sem "Empresa" repetida), "Serviço pedido" como campo que abre a lista por cima.
 Uso: node scripts/servir-local.mjs &  python3 testes/telas/pacote56.py
 """
+import sys, os
+sys.path.insert(0, os.path.dirname(__file__))
+from _local import escolher_local
 from playwright.sync_api import sync_playwright
 
 BASE = "http://localhost:5173/?demo=1"
@@ -49,7 +52,7 @@ with sync_playwright() as p:
     a.locator("label.chip:has-text('Limpeza')").first.click()
     a.locator("label.chip:has-text('Instalação')").first.click()
     a.locator("label.chip:has-text('Residencial')").first.click()
-    a.fill("input[name=atende]", "Campinas")
+    escolher_local(a, "Campinas")
     a.fill("input[name=whatsapp]", "19999990000")
     a.click("#form-prestador [type=submit]"); a.wait_for_timeout(1500)
 

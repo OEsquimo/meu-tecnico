@@ -26,9 +26,9 @@ export function campoListaComBusca({ nome, rotulo, valor = '', vazio = 'Escolha'
 /**
  * Liga o campo: opcoes = lista de textos (ou função que devolve a lista no momento de abrir). maximo = tamanho do texto livre.
  * O valor escolhido fica em form.elements[nome]. Com `aoEscolher`, o campo vira um "adicionar": cada escolha é entregue
- * à função e o campo não guarda valor (usado para escolher vários serviços). Com `livre: false`, só vale o que está na lista. Enter escolhe a primeira sugestão; texto livre só se nada combinar.
+ * à função e o campo não guarda valor (usado para escolher vários serviços). `depoisDeEscolher(valor)` avisa depois que o valor do campo mudou. Com `livre: false`, só vale o que está na lista. Enter escolhe a primeira sugestão; texto livre só se nada combinar.
  */
-export function ligarListaComBusca(form, nome, { opcoes, titulo, vazio = 'Escolha', maximo = 60, outro = 'Outro (digitar)', livre = true, aoEscolher = null }) {
+export function ligarListaComBusca(form, nome, { opcoes, titulo, vazio = 'Escolha', maximo = 60, outro = 'Outro (digitar)', livre = true, aoEscolher = null, depoisDeEscolher = null }) {
   const campo = form.querySelector(`[data-campo="${nome}"]`);
   const botao = campo.querySelector('.seletor-campo');
   const escondido = campo.querySelector(`input[name="${nome}"]`);
@@ -41,6 +41,7 @@ export function ligarListaComBusca(form, nome, { opcoes, titulo, vazio = 'Escolh
     texto.classList.toggle('seletor-campo__texto--vazio', !valor);
     campo.classList.remove('campo--erro');
     campo.querySelector('.campo__erro')?.remove();
+    depoisDeEscolher?.(valor);
   }
 
   botao.addEventListener('click', () => {
@@ -62,7 +63,7 @@ export function ligarListaComBusca(form, nome, { opcoes, titulo, vazio = 'Escolh
       const igual = todas.some((o) => normalizar(o) === n);
       lista.innerHTML = String(html`
         ${filtradas.map((o) => html`<button type="button" class="lista-opcoes__item ${o === escondido.value ? 'lista-opcoes__item--marcada' : ''}" data-valor="${o}">${o}${o === escondido.value ? html`<span aria-hidden="true">✓</span>` : ''}</button>`)}
-        ${!livre ? (filtradas.length === 0 ? html`<p class="texto-suave">Nenhum serviço encontrado.</p>` : '') : termo && !igual
+        ${!livre ? (filtradas.length === 0 ? html`<p class="texto-suave">Nada encontrado.</p>` : '') : termo && !igual
           ? html`<button type="button" class="lista-opcoes__item lista-opcoes__item--extra" data-valor="${termo}">+ Usar “${termo}”</button>`
           : (termo === '' ? html`<button type="button" class="lista-opcoes__item lista-opcoes__item--extra" data-digitar>+ ${outro}</button>` : '')}`);
     }

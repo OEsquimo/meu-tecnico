@@ -3,6 +3,9 @@ PACOTE 60 (modo demonstração): serviços fixos + "Todos", "Outro serviço" só
 UM botão por caso (Excluir sem pagamento confirmado; Arquivar com pagamento confirmado; nada se aberta com pagamento).
 Uso: node scripts/servir-local.mjs &  python3 testes/telas/pacote60.py
 """
+import sys, os
+sys.path.insert(0, os.path.dirname(__file__))
+from _local import escolher_local
 from playwright.sync_api import sync_playwright
 
 BASE = "http://localhost:5173/?demo=1"
@@ -27,7 +30,7 @@ def criar_oportunidade(pag, servico, valor, nome, zap, cidade="Campinas", vagas=
     escolher_servico(pag, servico)
     pag.click("#form-op [type=submit]"); pag.wait_for_selector("input[name=clienteNome]")
     pag.fill("input[name=clienteNome]", nome); pag.fill("input[name=clienteWhatsapp]", zap)
-    pag.fill("input[name=cidade]", cidade); pag.fill("input[name=bairro]", "Centro")
+    escolher_local(pag, cidade); pag.fill("input[name=bairro]", "Centro")
     pag.fill("input[name=rua]", "Rua das Flores"); pag.fill("input[name=numero]", "10")
     pag.locator("input[name=consentimento]").check(force=True)
     pag.click("#form-op [type=submit]"); pag.wait_for_selector("#form-dest"); pag.wait_for_timeout(300)
@@ -83,7 +86,7 @@ with sync_playwright() as p:
     ok(a.locator("input[name=servicos]:checked").count() == 2, "marcar serviços soma (sem 'Todos' que desmarque os outros)")
     a.locator("label.chip:has-text('Limpeza')").first.click()
     a.locator("label.chip:has-text('Residencial')").first.click()
-    a.fill("input[name=atende]", "Campinas"); a.fill("input[name=whatsapp]", "19999990000")
+    escolher_local(a, "Campinas"); a.fill("input[name=whatsapp]", "19999990000")
     a.click("#form-prestador [type=submit]"); a.wait_for_timeout(1500)
     empresa = a.evaluate("import('/js/nucleo/sessao.js').then((m) => m.empresaId())")
 

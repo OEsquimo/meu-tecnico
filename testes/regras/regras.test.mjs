@@ -1490,3 +1490,37 @@ test('pacote 62: o dono cria oportunidade com equipamento e acesso; valores inv�
   await assertFails(c({ equipamento: 'Geladeira', segredo: 1 }), 'campo desconhecido');
   await assertFails(setDoc(doc(como(ADMIN), `oportunidades/${COD}`), opDoc({ equipamento: 'Geladeira', acesso: 'facil' })), 'só o dono cria');
 });
+
+// Pacote 64 — estado, cidade, ponto e raio de atuação
+const LOCAL_OK = { estado: 'SP', cidade: 'Campinas', lat: -22.905, lng: -47.066, raioKm: 30 };
+test('pacote 64: o perfil do prestador aceita estado/cidade/ponto/raio válidos e recusa os inválidos', async () => {
+  const c = (extra) => setDoc(doc(como(ADMIN), `prestadores/${E}`), perfilDoc({ ...LOCAL_OK, ...extra }));
+  await assertSucceeds(c({}));
+  await env.clearFirestore(); await semear();
+  await assertSucceeds(c({ raioKm: 5 }), 'raio mínimo');
+  await env.clearFirestore(); await semear();
+  await assertSucceeds(c({ raioKm: 100 }), 'raio máximo');
+  await env.clearFirestore(); await semear();
+  await assertSucceeds(setDoc(doc(como(ADMIN), `prestadores/${E}`), perfilDoc()), 'perfil antigo (só "atende") continua valendo');
+  await env.clearFirestore(); await semear();
+  await assertFails(c({ raioKm: 4 }), 'raio abaixo de 5');
+  await assertFails(c({ raioKm: 101 }), 'raio acima de 100');
+  await assertFails(c({ raioKm: 30.5 }), 'raio não inteiro');
+  await assertFails(c({ estado: 'sp' }), 'sigla em minúscula');
+  await assertFails(c({ estado: 'SPP' }), 'sigla grande');
+  await assertFails(c({ cidade: 'x'.repeat(81) }), 'cidade longa');
+  await assertFails(c({ lat: 50 }), 'latitude fora do Brasil');
+  await assertFails(c({ lng: -10 }), 'longitude fora do Brasil');
+  await assertFails(c({ lat: '1' }), 'latitude tem que ser número');
+});
+
+test('pacote 64: a oportunidade aceita estado e ponto da cidade do cliente; valores inválidos não passam', async () => {
+  const c = (extra) => setDoc(doc(como(DONO), `oportunidades/${COD}`), opDoc(extra));
+  await assertSucceeds(c({ estado: 'SP', lat: -22.905, lng: -47.066 }));
+  await env.clearFirestore(); await semear();
+  await assertSucceeds(c({}), 'oportunidade antiga sem estado/ponto continua valendo');
+  await env.clearFirestore(); await semear();
+  await assertFails(c({ estado: 'Sao Paulo' }), 'estado tem que ser a sigla');
+  await assertFails(c({ estado: 'SP', lat: 99, lng: -47 }), 'latitude fora do Brasil');
+  await assertFails(c({ estado: 'SP', lat: -22.9, lng: 10 }), 'longitude fora do Brasil');
+});

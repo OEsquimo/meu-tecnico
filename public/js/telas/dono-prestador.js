@@ -4,6 +4,7 @@
 // O dono vê os dados, fala com o prestador pelo WhatsApp e PAUSA/LIGA. Não edita o perfil dele.
 // =============================================================================
 
+import { textoDoLocal, textoDoRaio } from '../dominio/local.js';
 import { html, mostrar, aoClicar, confirmar, comCarregando, toast, mostrarErro } from '../nucleo/ui.js';
 import { cabecalho, botao, aviso, selo, listaDeDados, esqueletos, estadoVazio } from '../nucleo/componentes.js';
 import { mostrarFalha } from './_auxiliar-admin.js';
@@ -41,7 +42,7 @@ export default async function montar(ctx) {
           ...(p.empresaNome && p.empresaNome !== p.nome ? [['Empresa', p.empresaNome]] : []),
           ...(ehPrestadorExterno(p) ? [['Cadastro', 'Feito por você · recebe só pelo WhatsApp']] : [['E-mail do administrador', p.emailAdmin]]),
           ['WhatsApp', formatarTelefone(p.whatsapp)],
-          ['Atende', p.atende],
+          ['Atende', `${textoDoLocal(p)} · ${textoDoRaio(p)}`],
           ['Serviços', resumoDosServicos(p)],
           ['Área de atuação', areasDoPrestador(p).map((a) => AREAS_DE_ATUACAO[a]).join(', ')],
           ...(p.sobre ? [['Sobre', p.sobre]] : []),

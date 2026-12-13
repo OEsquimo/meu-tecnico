@@ -17,16 +17,18 @@ import { lerRegras } from '../servicos/planos.js';
 import { criarOportunidade } from '../servicos/oportunidades.js';
 import {
   servicosDisponiveis, prestadoresDosServicos, EQUIPAMENTOS, EQUIPAMENTO_AR, EQUIPAMENTO_OUTRO, ACESSOS, AJUDA_ACESSO, validarPassoServicos, validarPassoCliente, validarPassoEnvio, montarOportunidade, mensagemParcial,
-  dadosPix, localDaOportunidade, TIPOS_ATENDIMENTO, PRAZOS_EXPIRACAO, EXPIRACAO_PADRAO_HORAS, MAXIMO_SERVICO, MAXIMO_CIDADE, MAXIMO_BAIRRO, MAXIMO_RESUMO,
+  dadosPix, localDaOportunidade, TIPOS_ATENDIMENTO, PRAZOS_EXPIRACAO, EXPIRACAO_PADRAO_HORAS, MAXIMO_SERVICO, MAXIMO_BAIRRO, MAXIMO_RESUMO,
   MAXIMO_RUA, MAXIMO_NUMERO, MAXIMO_COMPLEMENTO, MAXIMO_REFERENCIA, MAXIMO_OBSERVACOES, MAXIMO_NOME_CLIENTE, MAXIMO_VAGAS, MAXIMO_APARELHOS,
 } from '../dominio/oportunidades.js';
 import { formatarReais, centavosParaCampo } from '../dominio/dinheiro.js';
 import { mascararTelefoneDigitando } from '../dominio/telefone.js';
+import { camposDeLocal, ligarLocal, lerLocalDoFormulario } from './_local-mapa.js';
+import { textoDoLocal, arredondarKm } from '../dominio/local.js';
 import { traduzirErro } from '../nucleo/erros.js';
 
 const FICHA_VAZIA = {
   equipamento: EQUIPAMENTO_AR, equipamentoOutro: '', acesso: '', servicos: [], tipoAtendimento: 'residencial', aparelhos: '1', descricao: '',
-  clienteNome: '', clienteWhatsapp: '', cidade: '', bairro: '', rua: '', numero: '', complemento: '', referencia: '', observacoes: '', consentimento: false,
+  clienteNome: '', clienteWhatsapp: '', estado: '', cidade: '', lat: '', lng: '', bairro: '', rua: '', numero: '', complemento: '', referencia: '', observacoes: '', consentimento: false,
   valor: '', vagas: '1', expiraHoras: String(EXPIRACAO_PADRAO_HORAS),
 };
 
@@ -117,7 +119,7 @@ export default async function montar(ctx) {
         <div data-erros-gerais></div>
         ${campoTexto({ nome: 'clienteNome', rotulo: 'Nome do cliente', valor: ficha.clienteNome, maximo: MAXIMO_NOME_CLIENTE, autocompletar: 'off' })}
         ${campoTexto({ nome: 'clienteWhatsapp', rotulo: 'WhatsApp do cliente', tipo: 'tel', modo: 'tel', valor: ficha.clienteWhatsapp, placeholder: '(11) 91234-5678', ajuda: 'O prestador só recebe o número completo depois do Pix confirmado.' })}
-        ${campoTexto({ nome: 'cidade', rotulo: 'Cidade', valor: ficha.cidade, maximo: MAXIMO_CIDADE, autocompletar: 'off' })}
+        ${camposDeLocal({ valor: { estado: ficha.estado, cidade: ficha.cidade, lat: ficha.lat, lng: ficha.lng }, rotuloCidade: 'Cidade do cliente' })}
         ${campoTexto({ nome: 'bairro', rotulo: 'Bairro', valor: ficha.bairro, maximo: MAXIMO_BAIRRO, autocompletar: 'off' })}
         ${campoTexto({ nome: 'rua', rotulo: 'Rua ou avenida', valor: ficha.rua, maximo: MAXIMO_RUA, autocompletar: 'off' })}
         <div class="linha-campos">
@@ -131,7 +133,8 @@ export default async function montar(ctx) {
         ${botao({ texto: 'Voltar e editar', variante: 'secundario', acao: 'voltar-ao-passo-1', bloco: true })}
       </form>`);
     const form = raiz.querySelector('#form-op');
-    const guardar = () => { const c = lerCampos(form); ficha = { ...ficha, ...c, consentimento: c.consentimento === true || c.consentimento === 'on' }; };
+    const guardar = () => { const c = lerCampos(form); ficha = { ...ficha, ...c, ...lerLocalDoFormulario(form), consentimento: c.consentimento === true || c.consentimento === 'on' }; };
+    ligarLocal(form);
     form.elements.clienteWhatsapp.addEventListener('input', (e) => { e.target.value = mascararTelefoneDigitando(e.target.value); });
     aoClicar(raiz, { 'voltar-ao-passo-1': () => { guardar(); passo1(); } });
     aoEnviar(form, async () => {
@@ -144,12 +147,12 @@ export default async function montar(ctx) {
 
   // ---------------------------------------------------------------- passo 3: taxa, vagas, prazo e quem recebe
   function passo3() {
-    const itens = prestadoresDosServicos(prestadores, { servicos: pedidos(), equipamento: ehAr() ? EQUIPAMENTO_AR : 'outro', cidade: ficha.cidade, tipoAtendimento: ficha.tipoAtendimento });
+    const itens = prestadoresDosServicos(prestadores, { servicos: pedidos(), equipamento: ehAr() ? EQUIPAMENTO_AR : 'outro', ponto: { lat: Number(ficha.lat), lng: Number(ficha.lng) }, tipoAtendimento: ficha.tipoAtendimento });
     const cli = validarPassoCliente(ficha);
     const base = location.origin + location.pathname;
     const previa = (valor) => {
       const p1 = validarPassoServicos(ficha); const p3 = validarPassoEnvio({ valor, vagas: ficha.vagas, expiraHoras: ficha.expiraHoras, destinatarios: ['x'] });
-      const o = { servico: p1.dados.servicos.join(' + '), servicos: p1.dados.servicos, equipamento: p1.dados.equipamento, acesso: p1.dados.acesso, tipoAtendimento: p1.dados.tipoAtendimento, aparelhos: p1.dados.aparelhos, resumo: p1.dados.resumo, cidade: cli.dados.cidade, bairro: cli.dados.bairro, valorCentavos: p3.dados.valorCentavos };
+      const o = { servico: p1.dados.servicos.join(' + '), servicos: p1.dados.servicos, equipamento: p1.dados.equipamento, acesso: p1.dados.acesso, tipoAtendimento: p1.dados.tipoAtendimento, aparelhos: p1.dados.aparelhos, resumo: p1.dados.resumo, estado: cli.dados.estado, cidade: cli.dados.cidade, bairro: cli.dados.bairro, valorCentavos: p3.dados.valorCentavos };
       return mensagemParcial({ prestadorNome: 'NOME DO PRESTADOR', oportunidade: o, clienteNome: cli.contato.nome, clienteWhatsapp: cli.contato.whatsapp, pix, link: `${base}#/o/CÓDIGO` });
     };
     mostrar(raiz, html`
@@ -159,7 +162,7 @@ export default async function montar(ctx) {
         <div data-erros-gerais></div>
         <section class="cartao pilha pilha--pequena">
           <strong>${ehAr() ? ficha.servicos.join(' + ') : `${nomeEquip()} · ${ficha.servicos.join(' + ')}`}</strong>
-          <span class="texto-suave">${localDaOportunidade({ cidade: cli.dados.cidade, bairro: cli.dados.bairro })}</span>
+          <span class="texto-suave">${localDaOportunidade(cli.dados)}</span>
         </section>
         ${campoTexto({ nome: 'valor', rotulo: 'Taxa de indicação (R$)', valor: ficha.valor, modo: 'decimal', placeholder: '40,00', ajuda: regras?.taxaPadraoCentavos ? 'Já vem a taxa padrão. Mude se precisar.' : 'O prestador paga este valor para receber o contato do cliente.' })}
         <div class="linha-campos">
@@ -169,12 +172,13 @@ export default async function montar(ctx) {
         ${!pix.chave && aviso({ tom: 'amarelo', titulo: 'Chave Pix não configurada', texto: html`A mensagem sai sem o Pix. Configure em <a href="#/dono/planos">Planos e regras</a>.` })}
         <div class="campo" data-campo="destinatarios">
           <div class="linha linha--entre"><span class="campo__rotulo">Quem recebe</span>${itens.length > 1 ? botao({ texto: 'Marcar todos', variante: 'secundario', acao: 'marcar-todos' }) : ''}</div>
+          ${itens.length === 0 && aviso({ tom: 'amarelo', titulo: 'Ninguém atende esta cidade', texto: 'Nenhum prestador Ligado tem esta cidade no raio. Volte e escolha outra cidade.' })}
           <div class="pilha">${itens.map((i) => html`
             <label class="cartao linha linha--entre">
               <span class="pilha pilha--pequena">
                 <strong>${i.prestador.nome}</strong>
-                <span class="texto-pequeno texto-suave">${i.fazTodos ? 'Faz os serviços pedidos' : `Faz só: ${i.cobre.join(', ')}`} · ${i.prestador.atende}${i.prestador.externo === true ? ' · só WhatsApp' : ''}</span>
-                ${i.outraRegiao ? html`<span class="texto-pequeno texto-suave" data-regiao>Outra região</span>` : ''}
+                <span class="texto-pequeno texto-suave">${i.fazTodos ? 'Faz os serviços pedidos' : `Faz só: ${i.cobre.join(', ')}`} · ${textoDoLocal(i.prestador)}${i.prestador.externo === true ? ' · só WhatsApp' : ''}</span>
+                ${i.situacao === 'sem-raio' ? html`<span class="texto-pequeno texto-suave" data-regiao>sem raio definido</span>` : i.km !== null ? html`<span class="texto-pequeno texto-suave" data-regiao>a ${arredondarKm(i.km)} km da cidade do cliente</span>` : ''}
               </span>
               <input type="checkbox" name="dest" value="${i.prestador.id}" ${destinatarios.includes(i.prestador.id) ? 'checked' : ''} aria-label="Enviar para ${i.prestador.nome}" />
             </label>`)}</div>

@@ -8,12 +8,12 @@
 // Só aparece nas escolhas de indicação quem está na rede, ligado e não pausado pelo dono.
 // =============================================================================
 
+import { validarLocalDoPrestador } from './local.js';
 import { normalizarWhatsappBR } from './telefone.js';
 
 export const MAXIMO_NOME = 60;
 export const MAXIMO_SERVICOS = 10;
 export const MAXIMO_NOME_SERVICO = 40;
-export const MAXIMO_ATENDE = 120;
 export const MAXIMO_SOBRE = 200;
 
 /** Onde o prestador atua (Pacote 59). É o mesmo tipo de atendimento da oportunidade. */
@@ -57,7 +57,7 @@ export function normalizarServicosDoPrestador(p) {
 const texto = (v) => String(v ?? '').trim();
 
 /** Valida o formulário do perfil. Devolve { valido, erros, dados } como as outras validações. */
-export function validarPerfil({ nome, servicos, atende, whatsapp, sobre, ativo, areas, outros, outroTexto }) {
+export function validarPerfil({ nome, servicos, whatsapp, sobre, ativo, areas, outros, outroTexto, estado, cidade, lat, lng, raioKm }) {
   const erros = {};
   const n = texto(nome);
   if (n.length < 2) erros.nome = 'Digite o nome que aparece na rede.';
@@ -83,9 +83,8 @@ export function validarPerfil({ nome, servicos, atende, whatsapp, sobre, ativo, 
   const listaAreas = areas === undefined ? [...TODAS_AS_AREAS] : [...new Set((Array.isArray(areas) ? areas : areas ? [areas] : []).map(texto))].filter((x) => TODAS_AS_AREAS.includes(x));
   if (listaAreas.length === 0) erros.areas = 'Marque onde você atua: residencial, comercial ou industrial.';
 
-  const a = texto(atende);
-  if (a.length < 2) erros.atende = 'Informe a cidade (e bairros, se quiser) que você atende.';
-  else if (a.length > MAXIMO_ATENDE) erros.atende = `Texto muito longo (máximo ${MAXIMO_ATENDE} letras).`;
+  const local = validarLocalDoPrestador({ estado, cidade, lat, lng, raioKm });
+  Object.assign(erros, local.erros);
 
   let zap = '';
   if (!texto(whatsapp)) erros.whatsapp = 'Informe seu WhatsApp. É por ele que o dono fala com você.';
@@ -97,7 +96,7 @@ export function validarPerfil({ nome, servicos, atende, whatsapp, sobre, ativo, 
   const s = texto(sobre);
   if (s.length > MAXIMO_SOBRE) erros.sobre = `Máximo ${MAXIMO_SOBRE} letras (você digitou ${s.length}).`;
 
-  return { valido: Object.keys(erros).length === 0, erros, dados: { nome: n, servicos: lista, todosServicos: false, outros: listaOutros, areas: listaAreas, atende: a, whatsapp: zap, sobre: s, ativo: ativo !== false && ativo !== 'pausado' } };
+  return { valido: Object.keys(erros).length === 0, erros, dados: { nome: n, servicos: lista, todosServicos: false, outros: listaOutros, areas: listaAreas, atende: `${local.dados.cidade}/${local.dados.estado}`, ...local.dados, whatsapp: zap, sobre: s, ativo: ativo !== false && ativo !== 'pausado' } };
 }
 
 /**

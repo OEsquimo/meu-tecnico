@@ -9,14 +9,15 @@ import { estadoDoPrestador } from '../../public/js/dominio/reservas.js';
 import { validarRegrasGlobais } from '../../public/js/dominio/validacoes.js';
 
 const L = 'Limpeza de ar condicionado'; const I = 'Instalação de ar condicionado'; const M = 'Manutenção de ar condicionado';
-const P = (id, nome, servicos, atende, extra = {}) => ({ id, nome, servicos, atende, ativo: true, naRede: true, pausadoPeloDono: false, ...extra });
+const RECIFE = { lat: -8.054, lng: -34.881 };
+const P = (id, nome, servicos, local, extra = {}) => ({ id, nome, servicos, ...local, ativo: true, naRede: true, pausadoPeloDono: false, ...extra });
 const lista = [
-  P('a', 'Ana', [L, I], 'Recife'),
-  P('b', 'Bia', [I, L, M], 'Olinda'),
-  P('c', 'Caio', [L], 'Caruaru'),
-  P('d', 'Dani', [M], 'Recife', { ativo: false }),
-  P('e', 'Edu', [M], 'Recife', { pausadoPeloDono: true }),
-  P('f', 'Fábio', [M], 'Recife', { naRede: false }),
+  P('a', 'Ana', [L, I], { cidade: 'Recife', estado: 'PE', ...RECIFE, raioKm: 30 }),
+  P('b', 'Bia', [I, L, M], { cidade: 'Olinda', estado: 'PE', lat: -8.009, lng: -34.855, raioKm: 30 }),
+  P('c', 'Caio', [L], { cidade: 'Caruaru', estado: 'PE', lat: -8.284, lng: -35.976, raioKm: 30 }), // ~130 km: fora do raio
+  P('d', 'Dani', [M], { cidade: 'Recife', estado: 'PE', ...RECIFE, raioKm: 30 }, { ativo: false }),
+  P('e', 'Edu', [M], { cidade: 'Recife', estado: 'PE', ...RECIFE, raioKm: 30 }, { pausadoPeloDono: true }),
+  P('f', 'Fábio', [M], { cidade: 'Recife', estado: 'PE', ...RECIFE, raioKm: 30 }, { naRede: false }),
 ];
 
 // Pacote 62: a lista de serviços do pedido é só a de ar condicionado; os outros equipamentos têm botão próprio.
@@ -24,16 +25,19 @@ test('serviços disponíveis: só os 3 de ar condicionado (Pacote 62)', () => {
   assert.deepEqual(servicosDisponiveis(), ['Instalação de ar condicionado', 'Limpeza de ar condicionado', 'Manutenção de ar condicionado']);
 });
 
-test('quem recebe: só Ligados que fazem pelo menos um serviço; outra região só marca', () => {
-  const r = prestadoresDosServicos(lista, { servicos: [L, 'Carga de gás'], cidade: 'Recife' });
-  assert.deepEqual(r.map((x) => x.prestador.id), ['a', 'b', 'c'], 'serviço digitado só conta para quem faz os três; "Limpeza" para quem marcou');
-  assert.deepEqual(r.map((x) => x.outraRegiao), [false, true, true]);
-  assert.deepEqual(r.map((x) => x.fazTodos), [false, true, false]);
+// Pacote 64: quem está fora do raio fica escondido (antes só era marcado como "outra região").
+test('quem recebe: só Ligados que fazem pelo menos um serviço e estão dentro do raio', () => {
+  const r = prestadoresDosServicos(lista, { servicos: [L, 'Carga de gás'], ponto: RECIFE });
+  assert.deepEqual(r.map((x) => x.prestador.id), ['a', 'b'], 'Caio (Caruaru) está fora do raio; serviço digitado só conta para quem faz os três');
+  assert.deepEqual(r.map((x) => x.situacao), ['dentro', 'dentro']);
+  assert.deepEqual(r.map((x) => x.fazTodos), [false, true]);
   assert.deepEqual(r[0].cobre, [L]);
-  assert.deepEqual(prestadoresDosServicos(lista, { servicos: [L], cidade: 'Recife' }).map((x) => x.prestador.id), ['a', 'b', 'c']);
-  assert.equal(prestadoresDosServicos(lista, { servicos: [L, I] })[0].fazTodos, true);
-  assert.deepEqual(prestadoresDosServicos(lista, { servicos: ['Reparo'] }).map((x) => x.prestador.id), ['b'], 'pausados e fora da rede não entram');
-  assert.deepEqual(prestadoresDosServicos(lista, { servicos: [] }), []);
+  assert.ok(r[0].km < 1 && r[1].km > 5 && r[1].km < 15, 'ordenados do mais perto');
+  assert.deepEqual(prestadoresDosServicos(lista, { servicos: [L], ponto: RECIFE }).map((x) => x.prestador.id), ['a', 'b']);
+  assert.equal(prestadoresDosServicos(lista, { servicos: [L, I], ponto: RECIFE })[0].fazTodos, true);
+  assert.deepEqual(prestadoresDosServicos(lista, { servicos: ['Reparo'], ponto: RECIFE }).map((x) => x.prestador.id), ['b'], 'pausados e fora da rede não entram');
+  assert.deepEqual(prestadoresDosServicos(lista, { servicos: [], ponto: RECIFE }), []);
+  assert.deepEqual(prestadoresDosServicos(lista, { servicos: [L] }).map((x) => x.prestador.id), ['a', 'b', 'c'], 'sem o ponto da cidade (oportunidade antiga) não dá para esconder');
 });
 
 test('passo serviços: valida e limpa', () => {
@@ -50,7 +54,7 @@ test('passo serviços: valida e limpa', () => {
   assert.ok(e({ descricao: 'x'.repeat(201) }).descricao);
 });
 
-const cliente = { clienteNome: 'Mariana Souza', clienteWhatsapp: '(81) 98877-4321', cidade: 'Recife', bairro: 'Boa Viagem', rua: 'Av. Conselheiro Aguiar', numero: '1520', complemento: 'Apto 804', referencia: 'Em frente ao Shopping', observacoes: 'Portaria até 17h', consentimento: true };
+const cliente = { clienteNome: 'Mariana Souza', clienteWhatsapp: '(81) 98877-4321', estado: 'PE', cidade: 'Recife', lat: -8.054, lng: -34.881, bairro: 'Boa Viagem', rua: 'Av. Conselheiro Aguiar', numero: '1520', complemento: 'Apto 804', referencia: 'Em frente ao Shopping', observacoes: 'Portaria até 17h', consentimento: true };
 
 test('passo cliente: endereço completo e autorização obrigatória', () => {
   const ok = validarPassoCliente(cliente);
@@ -58,13 +62,15 @@ test('passo cliente: endereço completo e autorização obrigatória', () => {
   assert.equal(ok.contato.whatsapp, '5581988774321');
   assert.equal(ok.contato.rua, 'Av. Conselheiro Aguiar');
   assert.equal(ok.contato.consentimento, true);
-  assert.deepEqual(ok.dados, { cidade: 'Recife', bairro: 'Boa Viagem' });
+  assert.deepEqual(ok.dados, { estado: 'PE', cidade: 'Recife', lat: -8.054, lng: -34.881, bairro: 'Boa Viagem' });
   const e = (x) => validarPassoCliente({ ...cliente, ...x }).erros;
   assert.ok(e({ consentimento: false }).consentimento, 'sem autorização do cliente não cria');
   assert.ok(e({ consentimento: undefined }).consentimento);
   assert.ok(e({ clienteNome: '' }).clienteNome);
   assert.ok(e({ clienteWhatsapp: '123' }).clienteWhatsapp);
   assert.ok(e({ cidade: '' }).cidade);
+  assert.ok(e({ estado: '' }).estado);
+  assert.ok(e({ lat: '' }).cidade, 'sem o ponto da cidade');
   assert.ok(e({ bairro: '' }).bairro);
   assert.ok(e({ rua: '' }).rua);
   assert.ok(e({ numero: '' }).numero);

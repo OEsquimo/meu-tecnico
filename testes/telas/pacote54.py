@@ -4,6 +4,9 @@ Administrador cria perfil -> dono cadastra oportunidade, vê sugestões, cria, v
 oportunidade (sem contato) -> dono cancela. Técnico não abre.
 Uso: node scripts/servir-local.mjs &  python3 testes/telas/pacote54.py
 """
+import sys, os
+sys.path.insert(0, os.path.dirname(__file__))
+from _local import escolher_local
 from playwright.sync_api import sync_playwright
 
 BASE = "http://localhost:5173/?demo=1"
@@ -25,7 +28,7 @@ def escolher_servico(pag, texto):
 def preencher_cliente(pag, nome="Maria Cliente", zap="19988887777", cidade="Campinas"):
     pag.wait_for_selector("input[name=clienteNome]")
     pag.fill("input[name=clienteNome]", nome); pag.fill("input[name=clienteWhatsapp]", zap)
-    pag.fill("input[name=cidade]", cidade); pag.fill("input[name=bairro]", "Centro")
+    escolher_local(pag, cidade); pag.fill("input[name=bairro]", "Centro")
     pag.fill("input[name=rua]", "Rua das Flores"); pag.fill("input[name=numero]", "10")
     pag.locator("input[name=consentimento]").check(force=True)
 
@@ -69,7 +72,7 @@ with sync_playwright() as p:
     a.fill("input[name=nome]", "Esquimó Refrigeração")
     a.locator("label.chip:has-text('Limpeza')").first.click()
     a.locator("label.chip:has-text('Residencial')").first.click()
-    a.fill("input[name=atende]", "Campinas — Centro")
+    escolher_local(a, "Campinas")
     a.fill("input[name=whatsapp]", "19999990000")
     a.click("#form-prestador [type=submit]"); a.wait_for_timeout(1500)
     t = texto(a)
@@ -93,7 +96,7 @@ with sync_playwright() as p:
     a.click("#form-op [type=submit]"); a.wait_for_selector("input[name=clienteNome]"); a.wait_for_timeout(300)
     a.click("#form-op [type=submit]"); a.wait_for_timeout(500)
     t = texto(a)
-    ok("Digite o nome do cliente" in t and "Informe o WhatsApp do cliente" in t and "Informe a cidade" in t and "Informe a rua" in t and "Informe o número" in t and "autorizou" in t, "passo 2: campos obrigatórios e a autorização avisam")
+    ok("Digite o nome do cliente" in t and "Informe o WhatsApp do cliente" in t and "Escolha o estado" in t and "Informe a rua" in t and "Informe o número" in t and "autorizou" in t, "passo 2: campos obrigatórios e a autorização avisam")
     preencher_cliente(a)
     ok(a.input_value("input[name=clienteWhatsapp]") == "(19) 98888-7777", "WhatsApp do cliente ganha máscara")
     a.click("#form-op [type=submit]"); a.wait_for_selector("#form-dest"); a.wait_for_timeout(400)
@@ -105,13 +108,17 @@ with sync_playwright() as p:
     ok("Marque pelo menos um prestador" in texto(a), "sem prestador marcado avisa")
     a.click("button:has-text('Voltar e editar')"); a.wait_for_selector("input[name=clienteNome]"); a.wait_for_timeout(300)
     ok(a.input_value("input[name=rua]") == "Rua das Flores" and a.locator("input[name=consentimento]").is_checked(), "voltar mantém o que foi digitado")
-    a.fill("input[name=cidade]", "Sorocaba")
+    escolher_local(a, "Sorocaba")
     a.click("#form-op [type=submit]"); a.wait_for_selector("#form-dest"); a.wait_for_timeout(400)
-    ok(a.locator("[data-regiao]").count() == 1 and a.locator("input[name=dest]:checked").count() == 0, "outra cidade: aparece 'Outra região', sem marcar")
+    ok(a.locator("input[name=dest]").count() == 0 and "Ninguém atende esta cidade" in texto(a), "cidade fora do raio (Sorocaba): prestador escondido e aviso (Pacote 64)")
+    a.click("button:has-text('Voltar e editar')"); a.wait_for_selector("input[name=clienteNome]"); a.wait_for_timeout(300)
+    escolher_local(a, "Campinas")
+    a.click("#form-op [type=submit]"); a.wait_for_selector("#form-dest"); a.wait_for_timeout(400)
+    ok(a.locator("[data-regiao]").count() == 1 and a.locator("input[name=dest]:checked").count() == 0, "dentro do raio: aparece a distância, sem marcar")
     a.locator("input[name=dest]").first.check(); a.fill("input[name=valor]", "40")
     a.click("#form-dest [type=submit]"); a.wait_for_timeout(1500)
     t = texto(a)
-    ok("/dono/oportunidades/" in a.url and "Limpeza" in t and "Sorocaba — Centro" in t and "R$ 40,00" in t, "criada: abre o detalhe")
+    ok("/dono/oportunidades/" in a.url and "Limpeza" in t and "Campinas/SP — Centro" in t and "R$ 40,00" in t, "criada: abre o detalhe")
     ok("Maria Cliente" in t and "(19) 98888-7777" in t and "Rua das Flores, 10" in t and "autorizou" in t, "dono vê o contato completo e a autorização")
     a.evaluate("window.__abertos = []; window.open = (u) => { window.__abertos.push(u); return null; }")
     a.click("button:has-text('Abrir WhatsApp')"); a.wait_for_timeout(1200)
@@ -128,7 +135,7 @@ with sync_playwright() as p:
     trocar(a, "demo@meutecnico.app")
     ir(a, "/prestadores")
     t = texto(a)
-    ok("Limpeza" in t and "Sorocaba — Centro" in t and "R$ 40,00" in t, "prestador vê a oportunidade na lista")
+    ok("Limpeza" in t and "Campinas/SP — Centro" in t and "R$ 40,00" in t, "prestador vê a oportunidade na lista")
     a.locator(".item-lista:has-text('Limpeza')").first.click(); a.wait_for_timeout(1200)
     t = texto(a)
     ok("#/o/" + codigo in a.url and "Split 12000 BTU" in t and "R$ 40,00" in t, "prestador abre o detalhe")

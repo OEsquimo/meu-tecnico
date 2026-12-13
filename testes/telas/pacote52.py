@@ -3,6 +3,9 @@ PACOTE 52 (modo demonstração): Prestadores (Beta) — etapa 1 (perfil + lista 
 Administrador cria/edita/sai da rede; técnico não vê; dono lista, abre, pausa e liga.
 Uso: node scripts/servir-local.mjs &  python3 testes/telas/pacote52.py
 """
+import sys, os
+sys.path.insert(0, os.path.dirname(__file__))
+from _local import escolher_local
 from playwright.sync_api import sync_playwright
 
 BASE = "http://localhost:5173/?demo=1"
@@ -63,11 +66,11 @@ with sync_playwright() as p:
     a.fill("input[name=nome]", "")
     a.click("#form-prestador [type=submit]"); a.wait_for_timeout(500)
     t = texto(a)
-    ok("#/prestadores/perfil" in a.url and "Digite o nome" in t and "Escolha ao menos um serviço" in t and "Informe a cidade" in t and "Informe seu WhatsApp" in t, "campos obrigatórios avisam")
+    ok("#/prestadores/perfil" in a.url and "Digite o nome" in t and "Escolha ao menos um serviço" in t and "Escolha o estado" in t and "Informe seu WhatsApp" in t, "campos obrigatórios avisam")
     a.fill("input[name=nome]", "Esquimó Refrigeração")
     a.locator("label.chip:has-text('Limpeza')").first.click()
     a.locator("label.chip:has-text('Residencial')").first.click()
-    a.fill("input[name=atende]", "Campinas — Centro")
+    escolher_local(a, "Campinas")
     a.fill("input[name=whatsapp]", "123")
     a.fill("textarea[name=sobre]", "12 anos de experiência.")
     a.click("#form-prestador [type=submit]"); a.wait_for_timeout(500)
@@ -81,7 +84,7 @@ with sync_playwright() as p:
 
     # --- editar e pausar ---
     a.click("a:has-text('Editar perfil')"); a.wait_for_selector("#form-prestador"); a.wait_for_timeout(500)
-    ok(a.input_value("input[name=atende]") == "Campinas — Centro" and a.locator("input[name=servicos]:checked").count() == 1, "edição abre com os dados gravados")
+    ok("Campinas" in a.inner_text("#campo-cidade") and a.input_value("input[name=raioKm]") == "30" and a.locator("input[name=servicos]:checked").count() == 1, "edição abre com os dados gravados")
     a.locator("label.chip:has-text('Pausado')").click()
     a.click("#form-prestador [type=submit]"); a.wait_for_timeout(1500)
     t = texto(a)
@@ -103,7 +106,7 @@ with sync_playwright() as p:
     ok(a.locator(".menu-topo__item:has-text('Prestadores')").count() == 1, "menu do dono tem Prestadores")
     ir(a, "/dono/prestadores")
     t = texto(a)
-    ok("Esquimó Refrigeração" in t and "Campinas — Centro" in t and "Ligado" in t, "dono vê o prestador na lista, com cidade e selo")
+    ok("Esquimó Refrigeração" in t and "Campinas/SP" in t and "raio 30 km" in t and "Ligado" in t, "dono vê o prestador na lista, com cidade e selo")
     ok("Todos (1)" in t and "Ligados (1)" in t and "Pausados (0)" in t, "contagens dos filtros")
     a.click("button:has-text('Pausados')"); a.wait_for_timeout(500)
     ok("Nada encontrado" in texto(a), "filtro Pausados sem ninguém")

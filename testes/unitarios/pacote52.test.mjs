@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validarPerfil, situacaoDoPerfil, recebeIndicacoes, filtrarPrestadores, MAXIMO_SOBRE, MAXIMO_SERVICOS } from '../../public/js/dominio/prestadores.js';
 
-const ok = { nome: 'Esquimó Refrigeração', servicos: ['Limpeza', 'Instalação'], atende: 'Campinas — Centro', whatsapp: '(19) 99999-0000', sobre: '', ativo: 'ligado' };
+const ok = { nome: 'Esquimó Refrigeração', servicos: ['Limpeza', 'Instalação'], estado: 'SP', cidade: 'Campinas', lat: -22.905, lng: -47.066, raioKm: 30, whatsapp: '(19) 99999-0000', sobre: '', ativo: 'ligado' };
 
 test('perfil válido: normaliza WhatsApp (55 + DDD), tira espaços e repetidos', () => {
   const r = validarPerfil({ ...ok, nome: '  Esquimó  ', servicos: ['Limpeza', ' Limpeza ', 'Instalação', ''] });
@@ -11,6 +11,8 @@ test('perfil válido: normaliza WhatsApp (55 + DDD), tira espaços e repetidos',
   assert.deepEqual(r.dados.servicos, ['Limpeza', 'Instalação']);
   assert.equal(r.dados.whatsapp, '5519999990000');
   assert.equal(r.dados.ativo, true);
+  assert.equal(r.dados.atende, 'Campinas/SP', 'o texto "atende" é montado a partir da cidade');
+  assert.equal(r.dados.raioKm, 30);
 });
 
 test('Ligado/Pausado vira ativo true/false', () => {
@@ -27,8 +29,10 @@ test('campos obrigatórios e limites', () => {
   assert.ok(erros({ servicos: undefined }).servicos);
   assert.ok(erros({ servicos: Array.from({ length: MAXIMO_SERVICOS + 1 }, (_, i) => `S${i}`) }).servicos, 'serviços demais');
   assert.ok(erros({ servicos: ['x'.repeat(41)] }).servicos);
-  assert.ok(erros({ atende: '' }).atende);
-  assert.ok(erros({ atende: 'x'.repeat(121) }).atende);
+  // Pacote 64: o texto livre "cidade e bairros" deu lugar a estado, cidade e raio
+  assert.ok(erros({ estado: '' }).estado);
+  assert.ok(erros({ cidade: '' }).cidade);
+  assert.ok(erros({ raioKm: '' }).raioKm);
   assert.ok(erros({ whatsapp: '' }).whatsapp, 'WhatsApp é obrigatório');
   assert.ok(erros({ whatsapp: '123' }).whatsapp);
   assert.ok(erros({ whatsapp: '(11) 21234-5678' }).whatsapp, 'celular precisa começar com 9');

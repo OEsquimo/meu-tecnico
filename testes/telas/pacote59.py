@@ -2,6 +2,9 @@
 PACOTE 59 (modo demonstração): área de atuação, "todos os serviços", tipo Industrial, prestador cadastrado pelo dono (sem login), registro do pagamento e um botão só para enviar o contato.
 Uso: node scripts/servir-local.mjs &  python3 testes/telas/pacote59.py
 """
+import sys, os
+sys.path.insert(0, os.path.dirname(__file__))
+from _local import escolher_local
 from playwright.sync_api import sync_playwright
 
 BASE = "http://localhost:5173/?demo=1"
@@ -27,7 +30,7 @@ def criar_oportunidade(pag, servico, valor, nome, zap, tipo="Residencial", quem=
     pag.locator(f"label.chip:has-text('{tipo}')").first.click()
     pag.click("#form-op [type=submit]"); pag.wait_for_selector("input[name=clienteNome]")
     pag.fill("input[name=clienteNome]", nome); pag.fill("input[name=clienteWhatsapp]", zap)
-    pag.fill("input[name=cidade]", cidade); pag.fill("input[name=bairro]", "Centro")
+    escolher_local(pag, cidade); pag.fill("input[name=bairro]", "Centro")
     pag.fill("input[name=rua]", "Rua das Flores"); pag.fill("input[name=numero]", "10")
     pag.locator("input[name=consentimento]").check(force=True)
     pag.click("#form-op [type=submit]"); pag.wait_for_selector("#form-dest"); pag.wait_for_timeout(300)
@@ -77,7 +80,7 @@ with sync_playwright() as p:
     a.fill("input[name=nome]", "Esquimó Refrigeração")
     a.locator("label.chip:has-text('Limpeza')").first.click()
     a.locator("label.chip:has-text('Residencial')").first.click()  # o prestador marca só a que atende
-    a.fill("input[name=atende]", "Recife"); a.fill("input[name=whatsapp]", "81999990000")
+    escolher_local(a, "Recife"); a.fill("input[name=whatsapp]", "81999990000")
     a.click("#form-prestador [type=submit]"); a.wait_for_timeout(1500)
     ir(a, "/prestadores/perfil"); a.wait_for_selector("#form-prestador")
     ok(a.locator("input[name=areas]:checked").count() == 1 and a.locator("input[name=areas][value=residencial]:checked").count() == 1, "perfil: guardou só a área Residencial")
@@ -101,8 +104,8 @@ with sync_playwright() as p:
     ir(a, "/dono/prestadores")
     ok(a.locator("a:has-text('Novo prestador'), button:has-text('Novo prestador')").count() == 1, "a lista do dono tem 'Novo prestador'")
     a.click("a:has-text('Novo prestador')"); a.wait_for_selector("#form-prestador")
-    ordem = [e.get_attribute("name") for e in a.query_selector_all("#form-prestador [name]") if e.get_attribute("name") in ("nome", "whatsapp", "servicos", "areas", "atende")]
-    ok(ordem[:3] == ["nome", "whatsapp", "servicos"] and "areas" in ordem and ordem.index("areas") < ordem.index("atende"), "cadastro na ordem pedida: nome, WhatsApp, serviços, área e local")
+    ordem = [e.get_attribute("name") for e in a.query_selector_all("#form-prestador [name]") if e.get_attribute("name") in ("nome", "whatsapp", "servicos", "areas", "estado")]
+    ok(ordem[:3] == ["nome", "whatsapp", "servicos"] and "areas" in ordem and ordem.index("areas") < ordem.index("estado"), "cadastro na ordem pedida: nome, WhatsApp, serviços, área e local")
     ok("Nome da empresa" in a.inner_text("#form-prestador") and a.locator("input[name=ativo]").count() == 0, "cadastro do dono: 'Nome da empresa' e sem 'Receber indicações'")
     a.click("#form-prestador [type=submit]"); a.wait_for_timeout(600)
     ok(a.locator("[data-erro], .campo__erro").count() > 0, "cadastro vazio mostra os avisos")
@@ -111,7 +114,7 @@ with sync_playwright() as p:
     a.locator("label.chip:has-text('Instalação')").first.click(); a.locator("label.chip:has-text('Manutenção')").first.click()
     ok(a.locator("input[name=servicos]:checked").count() == 3, "marcar os 3 serviços de ar condicionado (Pacote 62: já quer dizer 'faz todos')")
     a.locator("label.chip:has-text('Comercial')").first.click(); a.locator("label.chip:has-text('Industrial')").first.click()
-    a.fill("input[name=atende]", "Recife — Boa Viagem")
+    escolher_local(a, "Recife")
     a.click("#form-prestador [type=submit]"); a.wait_for_timeout(1800)
     t = texto(a)
     idext = a.url.split("/dono/prestadores/")[1]
@@ -134,7 +137,7 @@ with sync_playwright() as p:
     a.locator("label.chip:has-text('Industrial')").first.click()
     a.click("#form-op [type=submit]"); a.wait_for_selector("input[name=clienteNome]")
     a.fill("input[name=clienteNome]", "Maria Cliente"); a.fill("input[name=clienteWhatsapp]", "19988887777")
-    a.fill("input[name=cidade]", "Recife"); a.fill("input[name=bairro]", "Boa Viagem")
+    escolher_local(a, "Recife"); a.fill("input[name=bairro]", "Boa Viagem")
     a.fill("input[name=rua]", "Rua das Flores"); a.fill("input[name=numero]", "10")
     a.locator("input[name=consentimento]").check(force=True)
     a.click("#form-op [type=submit]"); a.wait_for_selector("#form-dest"); a.wait_for_timeout(300)

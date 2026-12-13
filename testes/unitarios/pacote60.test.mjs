@@ -41,7 +41,7 @@ test('serviço digitado só chega a quem marcou os três; os 3 chegam a quem mar
 });
 
 test('área de atuação: cadastro novo começa sem nada marcado, e salvar exige ao menos uma', () => {
-  const base = { nome: 'Gelo Norte', servicos: ['Limpeza de ar condicionado'], atende: 'Recife', whatsapp: '(81) 99999-0000' };
+  const base = { nome: 'Gelo Norte', servicos: ['Limpeza de ar condicionado'], estado: 'PE', cidade: 'Recife', lat: -8.054, lng: -34.881, raioKm: 30, whatsapp: '(81) 99999-0000' };
   assert.ok(validarPerfil({ ...base, areas: [] }).erros.areas);
   assert.deepEqual(validarPerfil({ ...base, areas: ['comercial'] }).dados.areas, ['comercial']);
   assert.equal(areasDoPrestador({ areas: ['industrial'] }).length, 1);
