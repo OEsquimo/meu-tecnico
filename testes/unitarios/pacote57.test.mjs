@@ -21,21 +21,27 @@ const lista = [
 ];
 
 // Pacote 62: a lista de serviços do pedido é só a de ar condicionado; os outros equipamentos têm botão próprio.
-test('serviços disponíveis: só os 3 de ar condicionado (Pacote 62)', () => {
-  assert.deepEqual(servicosDisponiveis(), ['Instalação de ar condicionado', 'Limpeza de ar condicionado', 'Manutenção de ar condicionado']);
+// Pacote 65: ar condicionado tem lista completa, como os outros equipamentos, com "Outros" por último.
+test('serviços disponíveis: lista completa de ar condicionado, "Outros" no fim (Pacote 65)', () => {
+  const l = servicosDisponiveis();
+  assert.equal(l.length, 17);
+  assert.deepEqual(l.slice(0, 2), ['Instalação', 'Limpeza (higienização)']);
+  assert.ok(l.includes('Carga de gás (recarga)') && l.includes('Troca do compressor'));
+  assert.equal(l.at(-1), 'Outros');
+  assert.equal(new Set(l).size, l.length, 'sem repetidos');
 });
 
 // Pacote 64: quem está fora do raio fica escondido (antes só era marcado como "outra região").
 test('quem recebe: só Ligados que fazem pelo menos um serviço e estão dentro do raio', () => {
   const r = prestadoresDosServicos(lista, { servicos: [L, 'Carga de gás'], ponto: RECIFE });
-  assert.deepEqual(r.map((x) => x.prestador.id), ['a', 'b'], 'Caio (Caruaru) está fora do raio; serviço digitado só conta para quem faz os três');
+  assert.deepEqual(r.map((x) => x.prestador.id), ['a', 'b'], 'Caio (Caruaru) está fora do raio; qualquer prestador de ar condicionado recebe qualquer serviço (Pacote 65)');
   assert.deepEqual(r.map((x) => x.situacao), ['dentro', 'dentro']);
-  assert.deepEqual(r.map((x) => x.fazTodos), [false, true]);
-  assert.deepEqual(r[0].cobre, [L]);
+  assert.deepEqual(r.map((x) => x.fazTodos), [true, true]);
+  assert.deepEqual(r[0].cobre, [L, 'Carga de gás']);
   assert.ok(r[0].km < 1 && r[1].km > 5 && r[1].km < 15, 'ordenados do mais perto');
   assert.deepEqual(prestadoresDosServicos(lista, { servicos: [L], ponto: RECIFE }).map((x) => x.prestador.id), ['a', 'b']);
   assert.equal(prestadoresDosServicos(lista, { servicos: [L, I], ponto: RECIFE })[0].fazTodos, true);
-  assert.deepEqual(prestadoresDosServicos(lista, { servicos: ['Reparo'], ponto: RECIFE }).map((x) => x.prestador.id), ['b'], 'pausados e fora da rede não entram');
+  assert.deepEqual(prestadoresDosServicos(lista, { servicos: ['Reparo'], ponto: RECIFE }).map((x) => x.prestador.id), ['a', 'b'], 'pausados e fora da rede não entram');
   assert.deepEqual(prestadoresDosServicos(lista, { servicos: [], ponto: RECIFE }), []);
   assert.deepEqual(prestadoresDosServicos(lista, { servicos: [L] }).map((x) => x.prestador.id), ['a', 'b', 'c'], 'sem o ponto da cidade (oportunidade antiga) não dá para esconder');
 });
@@ -97,7 +103,7 @@ test('montar: dados públicos sem cliente; contato separado; prazo a partir de a
     servicos: validarPassoServicos({ servicos: ['Limpeza', 'Carga de gás'], tipoAtendimento: 'residencial', aparelhos: 2, descricao: '' }),
     cliente: validarPassoCliente(cliente), envio: validarPassoEnvio({ valor: '40', vagas: 2, expiraHoras: 48, destinatarios: ['a'] }), agora,
   });
-  assert.equal(m.dados.servico, 'Limpeza + Carga de gás');
+  assert.equal(m.dados.servico, 'Ar condicionado · Limpeza + Carga de gás');
   assert.deepEqual(m.dados.servicos, ['Limpeza', 'Carga de gás']);
   assert.equal(m.dados.vagas, 2); assert.equal(m.dados.vagasPreenchidas, 0);
   assert.equal(m.dados.expiraEm.toISOString(), '2026-12-12T12:00:00.000Z');

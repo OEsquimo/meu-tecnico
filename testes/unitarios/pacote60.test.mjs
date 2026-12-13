@@ -7,9 +7,9 @@ const ligado = (extra) => ({ ativo: true, naRede: true, pausadoPeloDono: false, 
 
 // Pacote 62: a opção "Todos os serviços de ar condicionado" saiu (marcar os três já quer dizer isso) e os outros
 // equipamentos deixaram a lista de serviços do pedido.
-test('serviços da rede: 3 fixos de ar condicionado', () => {
+test('serviços da rede: 3 fixos no perfil do prestador; a oportunidade tem lista completa (Pacote 65)', () => {
   assert.equal(SERVICOS_FIXOS.length, 3);
-  assert.deepEqual(servicosDisponiveis(), SERVICOS_FIXOS);
+  assert.ok(servicosDisponiveis().length > 3);
 });
 
 test('cadastro antigo: instalação, limpeza e manutenção viram os fixos; qualquer outro serviço e "Todos" viram os três', () => {
@@ -27,7 +27,8 @@ test('cadastro antigo: instalação, limpeza e manutenção viram os fixos; qual
   assert.equal(n(['Limpeza'], { nome: 'Ana' }).nome, 'Ana', 'o resto do cadastro não muda');
 });
 
-test('serviço digitado só chega a quem marcou os três; os 3 chegam a quem marcou o serviço', () => {
+// Pacote 65: qualquer prestador de ar condicionado recebe qualquer serviço da lista (antes, o digitado só ia a quem marcou os três).
+test('qualquer prestador de ar condicionado recebe qualquer serviço do pedido', () => {
   const [I, L] = SERVICOS_FIXOS;
   const lista = [
     ligado({ id: 'a', nome: 'Ana', servicos: [L], todosServicos: false }),
@@ -35,9 +36,9 @@ test('serviço digitado só chega a quem marcou os três; os 3 chegam a quem mar
     ligado({ id: 'c', nome: 'Caio', servicos: [I], todosServicos: false }),
   ];
   const nomes = (servicos) => prestadoresDosServicos(lista, { servicos }).map((x) => x.prestador.nome).sort();
-  assert.deepEqual(nomes([L]), ['Ana', 'Bia']);
-  assert.deepEqual(nomes(['Carga de gás']), ['Bia']);
-  assert.deepEqual(nomes([I, 'Carga de gás']), ['Bia', 'Caio']);
+  assert.deepEqual(nomes([L]), ['Ana', 'Bia', 'Caio']);
+  assert.deepEqual(nomes(['Carga de gás (recarga)']), ['Ana', 'Bia', 'Caio']);
+  assert.deepEqual(nomes([I, 'Carga de gás (recarga)']), ['Ana', 'Bia', 'Caio']);
 });
 
 test('área de atuação: cadastro novo começa sem nada marcado, e salvar exige ao menos uma', () => {

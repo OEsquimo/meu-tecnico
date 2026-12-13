@@ -56,7 +56,7 @@ export default async function montar(ctx) {
         ...(equipamentoDaOportunidade(o) && !String(o.servico).startsWith(equipamentoDaOportunidade(o)) ? [['Equipamento', equipamentoDaOportunidade(o)]] : []),
         ['Local', localDaOportunidade(o)],
         ['Atendimento', `${rotuloDoTipo(o.tipoAtendimento)} · ${textoAparelhos(o.aparelhos || 1)}`],
-        ...(o.acesso && ACESSOS[o.acesso] ? [['Acesso', ACESSOS[o.acesso]]] : []),
+        ...(o.acesso && ACESSOS[o.acesso] ? [['Dificuldade de acesso', ACESSOS[o.acesso]]] : []),
         ...(o.resumo ? [['Descrição', o.resumo]] : []),
         ['Valor da indicação', formatarReais(o.valorCentavos)],
         ...(vagasDaOportunidade(o) > 1 ? [['Vagas', `${vagasDaOportunidade(o) - (o.vagasPreenchidas || 0)} de ${vagasDaOportunidade(o)} livres`]] : []),

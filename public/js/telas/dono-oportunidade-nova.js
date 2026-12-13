@@ -16,7 +16,7 @@ import { recebeIndicacoes } from '../dominio/prestadores.js';
 import { lerRegras } from '../servicos/planos.js';
 import { criarOportunidade } from '../servicos/oportunidades.js';
 import {
-  servicosDisponiveis, prestadoresDosServicos, EQUIPAMENTOS, EQUIPAMENTO_AR, EQUIPAMENTO_OUTRO, ACESSOS, AJUDA_ACESSO, validarPassoServicos, validarPassoCliente, validarPassoEnvio, montarOportunidade, mensagemParcial,
+  servicosDisponiveis, prestadoresDosServicos, EQUIPAMENTOS, EQUIPAMENTO_AR, EQUIPAMENTO_OUTRO, ACESSOS, ROTULO_ACESSO, validarPassoServicos, validarPassoCliente, validarPassoEnvio, montarOportunidade, mensagemParcial,
   dadosPix, localDaOportunidade, TIPOS_ATENDIMENTO, PRAZOS_EXPIRACAO, EXPIRACAO_PADRAO_HORAS, MAXIMO_SERVICO, MAXIMO_BAIRRO, MAXIMO_RESUMO,
   MAXIMO_RUA, MAXIMO_NUMERO, MAXIMO_COMPLEMENTO, MAXIMO_REFERENCIA, MAXIMO_OBSERVACOES, MAXIMO_NOME_CLIENTE, MAXIMO_VAGAS, MAXIMO_APARELHOS,
 } from '../dominio/oportunidades.js';
@@ -49,7 +49,6 @@ export default async function montar(ctx) {
   const nomeEquip = () => (ficha.equipamento === EQUIPAMENTO_OUTRO ? ficha.equipamentoOutro.trim() : ficha.equipamento);
   /** Para achar quem faz: os serviços de ar condicionado ou, nos outros equipamentos, o próprio equipamento (o prestador marca só ele). */
   const pedidos = () => {
-    if (ehAr()) return ficha.servicos;
     return nomeEquip().length >= 2 ? [nomeEquip()] : [];
   };
   const quemFaz = () => prestadoresDosServicos(prestadores, { servicos: pedidos(), equipamento: ehAr() ? EQUIPAMENTO_AR : 'outro', tipoAtendimento: ficha.tipoAtendimento });
@@ -70,12 +69,10 @@ export default async function montar(ctx) {
           ${campoListaComBusca({ nome: 'servico', rotulo: 'Serviços pedidos', valor: '', vazio: '+ Adicionar serviço' })}
           ${!haPrestadorLigado && aviso({ tom: 'amarelo', titulo: 'Nenhum prestador Ligado', texto: 'Ligue ou cadastre um prestador primeiro.' })}
         </div>
-        ${ar && ficha.servicos.some((s) => !opcoesDeServico().includes(s)) && html`<p class="texto-suave" data-aviso-outro>Serviço fora da lista chega a quem marcou os três serviços de ar condicionado.</p>`}
         ${pedidos().length > 0 && (quem.length > 0
-          ? html`<p class="texto-suave" data-quantos>${textoQuem()} ${ar ? 'estes serviços' : 'este equipamento'}.</p>`
-          : aviso({ tom: 'amarelo', texto: ar ? 'Nenhum prestador Ligado faz estes serviços.' : 'Nenhum prestador Ligado faz este equipamento.' }))}
-        ${campoPilulas({ nome: 'acesso', rotulo: 'Acesso ao equipamento (opcional)', opcoes: Object.entries(ACESSOS).map(([valor, rotulo]) => ({ valor, rotulo })), valor: ficha.acesso })}
-        <p class="texto-suave" data-ajuda-acesso>${AJUDA_ACESSO.map((l) => html`${l}<br />`)}</p>
+          ? html`<p class="texto-suave" data-quantos>${textoQuem()} este equipamento.</p>`
+          : aviso({ tom: 'amarelo', texto: 'Nenhum prestador Ligado faz este equipamento.' }))}
+        ${campoPilulas({ nome: 'acesso', rotulo: `${ROTULO_ACESSO} (opcional)`, opcoes: Object.entries(ACESSOS).map(([valor, rotulo]) => ({ valor, rotulo })), valor: ficha.acesso })}
         ${campoPilulas({ nome: 'tipoAtendimento', rotulo: 'Tipo de atendimento', opcoes: Object.entries(TIPOS_ATENDIMENTO).map(([valor, rotulo]) => ({ valor, rotulo })), valor: ficha.tipoAtendimento })}
         ${campoTexto({ nome: 'aparelhos', rotulo: 'Quantidade de aparelhos', tipo: 'number', modo: 'numeric', valor: ficha.aparelhos, minimo: 1, maximo: MAXIMO_APARELHOS })}
         ${campoTextoLongo({ nome: 'descricao', rotulo: 'Descrição do serviço', opcional: true, valor: ficha.descricao, maximo: MAXIMO_RESUMO, linhas: 3, placeholder: 'Sem dados pessoais do cliente.' })}
@@ -96,7 +93,7 @@ export default async function montar(ctx) {
     });
     ligarListaComBusca(form, 'servico', {
       opcoes: () => opcoesDeServico().filter((s) => !ficha.servicos.includes(s)), titulo: `Serviço pedido · ${ar ? 'Ar condicionado' : nomeEquip() || 'Equipamento'}`, vazio: '+ Adicionar serviço', maximo: MAXIMO_SERVICO,
-      outro: 'Outro serviço (digitar)', livre: ar || ficha.equipamento === EQUIPAMENTO_OUTRO,
+      outro: 'Outro serviço (digitar)', livre: ficha.equipamento === EQUIPAMENTO_OUTRO,
       aoEscolher: (s) => { guardar(); if (!ficha.servicos.includes(s)) ficha = { ...ficha, servicos: [...ficha.servicos, s] }; passo1(); },
     });
     aoClicar(form, { 'tirar-servico': (el) => { guardar(); ficha = { ...ficha, servicos: ficha.servicos.filter((s) => s !== el.dataset.servico) }; passo1(); } });
@@ -104,7 +101,7 @@ export default async function montar(ctx) {
       limparErrosGerais(form); guardar();
       const r = validarPassoServicos(ficha);
       if (!r.valido) { mostrarErrosNosCampos(form, r.erros); return; }
-      if (prestadoresDosServicos(prestadores, { servicos: pedidos(), equipamento: ehAr() ? EQUIPAMENTO_AR : 'outro', tipoAtendimento: ficha.tipoAtendimento }).length === 0) { mostrarErrosNosCampos(form, { [ar ? 'servicos' : 'equipamento']: `Nenhum prestador Ligado faz ${ar ? 'estes serviços' : 'este equipamento'} neste tipo de atendimento.` }); return; }
+      if (prestadoresDosServicos(prestadores, { servicos: pedidos(), equipamento: ehAr() ? EQUIPAMENTO_AR : 'outro', tipoAtendimento: ficha.tipoAtendimento }).length === 0) { mostrarErrosNosCampos(form, { equipamento: 'Nenhum prestador Ligado faz este equipamento neste tipo de atendimento.' }); return; }
       ficha = { ...ficha, servicos: r.dados.servicos };
       passo2();
     });
@@ -161,7 +158,7 @@ export default async function montar(ctx) {
         <p class="texto-suave">Passo 3 de 3 · Taxa e prestadores</p>
         <div data-erros-gerais></div>
         <section class="cartao pilha pilha--pequena">
-          <strong>${ehAr() ? ficha.servicos.join(' + ') : `${nomeEquip()} · ${ficha.servicos.join(' + ')}`}</strong>
+          <strong>${nomeEquip()} · ${ficha.servicos.join(' + ')}</strong>
           <span class="texto-suave">${localDaOportunidade(cli.dados)}</span>
         </section>
         ${campoTexto({ nome: 'valor', rotulo: 'Taxa de indicação (R$)', valor: ficha.valor, modo: 'decimal', placeholder: '40,00', ajuda: regras?.taxaPadraoCentavos ? 'Já vem a taxa padrão. Mude se precisar.' : 'O prestador paga este valor para receber o contato do cliente.' })}

@@ -106,7 +106,7 @@ with sync_playwright() as p:
     ir(a, "/dono/oportunidades/nova"); a.wait_for_selector("#form-op")
     a.locator("button:has-text('Ar condicionado'), label:has-text('Ar condicionado')").first.click()
     a.click("#campo-servico"); a.wait_for_selector("dialog[open] .lista-opcoes__item")
-    a.locator("dialog[open] .lista-opcoes__item[data-valor='Limpeza de ar condicionado']").click(); a.wait_for_timeout(400)
+    a.locator("dialog[open] .lista-opcoes__item[data-valor='Limpeza (higienização)']").click(); a.wait_for_timeout(400)
     a.click("#form-op [type=submit]"); a.wait_for_selector("input[name=clienteNome]")
     ok(a.locator("input[name=cidade][type=text]").count() == 0 and a.locator("#campo-cidade").count() == 1, "passo 2: cidade é lista (sem texto livre)")
     ok(a.locator("input[name=raioKm]").count() == 0, "passo 2: sem raio")

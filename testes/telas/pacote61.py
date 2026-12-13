@@ -123,7 +123,7 @@ with sync_playwright() as p:
     ir(a, "/dono/oportunidades/nova"); a.wait_for_selector("#form-op")
     a.click("#campo-servico"); a.wait_for_selector("dialog[open] .lista-opcoes__item")
     itens = [x.strip() for x in a.locator("dialog[open] .lista-opcoes__item:not(.lista-opcoes__item--extra)").all_inner_texts()]
-    ok(len(itens) == 3 and all("ar condicionado" in i for i in itens), f"lista de serviços: só os 3 de ar condicionado {itens}")
+    ok(len(itens) == 17 and itens[-1] == "Outros", f"lista da oportunidade: ar condicionado com lista completa (Pacote 65) {len(itens)}")
     a.keyboard.press("Escape"); a.wait_for_timeout(300)
     a.locator("label.chip:has-text('Geladeira')").first.click(); a.wait_for_timeout(500)
     a.click("#campo-servico"); a.wait_for_selector("dialog[open] .lista-opcoes__item")
@@ -140,8 +140,8 @@ with sync_playwright() as p:
     a.fill("input[name=equipamentoOutro]", "Bebedouro industrial"); a.fill("input[name=aparelhos]", "1"); a.wait_for_timeout(200)
     a.locator("label.chip:has-text('Ar condicionado')").first.click(); a.wait_for_timeout(400)
     a.click("#campo-servico"); a.wait_for_selector("dialog[open] .lista-opcoes__item")
-    a.locator("dialog[open] .lista-opcoes__item[data-valor='Limpeza de ar condicionado']").click(); a.wait_for_timeout(500)
-    ok("Nenhum prestador Ligado faz estes serviços" in a.inner_text("#form-op"), "limpeza de ar condicionado: ninguém (os dois prestadores só fazem outros equipamentos)")
+    a.locator("dialog[open] .lista-opcoes__item[data-valor='Limpeza (higienização)']").click(); a.wait_for_timeout(500)
+    ok("Nenhum prestador Ligado faz este equipamento" in a.inner_text("#form-op"), "limpeza de ar condicionado: ninguém (os dois prestadores só fazem outros equipamentos)")
 
     # --- fluxo completo com geladeira ---
     a.evaluate("location.hash='#/dono/oportunidades/nova'"); a.wait_for_selector("#form-op")

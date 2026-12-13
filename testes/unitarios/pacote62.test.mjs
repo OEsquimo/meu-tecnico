@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SERVICOS_FIXOS } from '../../public/js/dominio/prestadores.js';
 import {
-  EQUIPAMENTOS, ACESSOS, AJUDA_ACESSO, validarPassoServicos, validarPassoCliente, validarPassoEnvio, montarOportunidade, mensagemParcial,
+  EQUIPAMENTOS, ACESSOS, ROTULO_ACESSO, validarPassoServicos, validarPassoCliente, validarPassoEnvio, montarOportunidade, mensagemParcial,
   prestadoresDosServicos, equipamentoDaOportunidade, servicosDisponiveis,
 } from '../../public/js/dominio/oportunidades.js';
 
@@ -14,10 +14,10 @@ test('equipamentos: ar condicionado, os cinco outros e "Outro"', () => {
   assert.deepEqual(EQUIPAMENTOS, ['Ar condicionado', 'Geladeira', 'Freezer', 'Chopeira', 'Câmara fria', 'Balcão', 'Outro']);
 });
 
-test('acesso: fácil, médio ou difícil, e a ajuda tem uma linha para cada, nessa ordem', () => {
+// Pacote 65: as explicações saíram; o campo se chama "Dificuldade de acesso ao equipamento".
+test('acesso: fácil, médio ou difícil, sem texto de ajuda', () => {
   assert.deepEqual(ACESSOS, { facil: 'Fácil', medio: 'Médio', dificil: 'Difícil' });
-  assert.equal(AJUDA_ACESSO.length, 3);
-  assert.match(AJUDA_ACESSO[0], /^Fácil/); assert.match(AJUDA_ACESSO[1], /^Médio/); assert.match(AJUDA_ACESSO[2], /^Difícil.*risco de queda/);
+  assert.equal(ROTULO_ACESSO, 'Dificuldade de acesso ao equipamento');
 });
 
 test('passo 1 com ar condicionado: serviços obrigatórios, acesso opcional', () => {
@@ -42,7 +42,7 @@ test('passo 1 com outro equipamento: escolhe serviços da lista dele; descriçã
 });
 
 test('lista de serviços por equipamento: cada um tem a sua e "Outros" por último', () => {
-  assert.deepEqual(servicosDisponiveis(), SERVICOS_FIXOS);
+  assert.equal(servicosDisponiveis().at(-1), 'Outros', 'Pacote 65: ar condicionado também termina em "Outros"');
   for (const e of ['Geladeira', 'Freezer', 'Chopeira', 'Câmara fria', 'Balcão']) {
     const l = servicosDisponiveis(e);
     assert.ok(l.length >= 8 && l.includes('Carga de gás'), e);
@@ -84,8 +84,8 @@ test('oportunidade guarda equipamento e acesso (acesso só se informado)', () =>
 test('1ª mensagem mostra equipamento e acesso; sem acesso, sem a linha', () => {
   const o = { servico: 'Geladeira · Carga de gás', servicos: ['Carga de gás'], equipamento: 'Geladeira', acesso: 'dificil', aparelhos: 1, tipoAtendimento: 'comercial', cidade: 'Recife', bairro: 'Boa Viagem', resumo: 'Não gela', valorCentavos: 4000 };
   const m = (x) => mensagemParcial({ prestadorNome: 'Ana', oportunidade: { ...o, ...x }, clienteNome: 'Maria Souza', clienteWhatsapp: '5581988774321', pix: null, link: '' });
-  assert.match(m(), /Equipamento: Geladeira/); assert.match(m(), /Acesso: Difícil/); assert.match(m(), /Não gela/);
-  assert.doesNotMatch(m({ acesso: undefined }), /Acesso/);
+  assert.match(m(), /Equipamento: Geladeira/); assert.match(m(), /Dificuldade de acesso: Difícil/); assert.match(m(), /Não gela/);
+  assert.doesNotMatch(m({ acesso: undefined }), /Dificuldade de acesso/);
   assert.ok(m().indexOf('Equipamento') < m().indexOf('🔧'), 'equipamento vem antes do serviço (Pacote 63)');
 });
 

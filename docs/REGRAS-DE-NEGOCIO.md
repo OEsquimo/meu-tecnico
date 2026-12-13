@@ -555,3 +555,9 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - O texto antigo `atende` passa a ser derivado ("Cidade/UF") e só continua sendo mostrado nos cadastros antigos.
 - Dados das cidades: 5.571 municípios (nome e coordenadas do centro) embutidos no app, de https://github.com/kelvins/municipios-brasileiros (MIT, a partir do IBGE); gerados por `scripts/gerar-municipios.py`.
 - Mapa: OpenStreetMap (ladrilhos de `tile.openstreetmap.org`, com crédito "© OpenStreetMap"); o CSP libera só esse endereço para imagens.
+
+## Pacote 65 — Ar condicionado com lista completa e "Dificuldade de acesso"
+- **Nova oportunidade:** ar condicionado passa a se comportar como os outros equipamentos: lista própria de serviços (Instalação, Limpeza (higienização), Manutenção preventiva e corretiva, Carga de gás, trocas de capacitor, compressor, placa, motor do ventilador e sensor, desentupimento do dreno, reparo de vazamento/solda, tubulação, desinstalação, mudança, visita técnica) com **"Outros"** no fim. Sem "Outro serviço (digitar)": quem não sabe informar escolhe "Outros".
+- **Quem recebe:** todo prestador de ar condicionado (marcou ao menos um dos 3 serviços do perfil) recebe qualquer serviço da lista. O perfil do prestador não muda. A contagem "N prestadores fazem este equipamento" aparece ao escolher o equipamento, como nos outros.
+- **Título da oportunidade:** sempre "Equipamento · serviços" (ex.: "Ar condicionado · Carga de gás (recarga)"). Oportunidades antigas continuam como estavam.
+- **Dificuldade de acesso ao equipamento (opcional):** só os três botões Fácil, Médio e Difícil, sem as explicações. Aparece como "Dificuldade de acesso" no detalhe do dono, na página do prestador e na 1ª mensagem.
