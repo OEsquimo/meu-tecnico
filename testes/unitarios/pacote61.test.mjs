@@ -30,8 +30,8 @@ test('perfil: texto digitado vira itens (vírgula), sem repetir e com limites', 
   assert.equal(validarPerfil({ ...base, servicos: [], outros: ['Qualquer coisa inventada'] }).valido, false, 'só os equipamentos da lista valem como marcação');
 });
 
-test('oportunidade de ar condicionado: lista com os 3 serviços, e outros equipamentos não entram', () => {
-  assert.equal(servicosDisponiveis().length, 3);
+test('oportunidade de ar condicionado: quem só faz outro equipamento não entra (Pacote 65: lista completa)', () => {
+  assert.equal(servicosDisponiveis().length, 17);
   const lista = [
     ligado({ id: 'a', nome: 'Ana', servicos: [L], outros: [] }),
     ligado({ id: 'c', nome: 'Caio', servicos: [], outros: ['Geladeira'] }),

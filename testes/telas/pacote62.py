@@ -114,14 +114,15 @@ with sync_playwright() as p:
     ok(rot == ["Ar condicionado", "Geladeira", "Freezer", "Chopeira", "Câmara fria", "Balcão", "Outro"], f"equipamentos {rot}")
     ok(a.locator("input[name=equipamento]:checked").count() == 1 and a.locator("input[name=equipamento][value='Ar condicionado']").is_checked(), "ar condicionado vem marcado e só um pode ser marcado")
     ok(a.locator("#campo-servico").count() == 1, "ar condicionado mostra 'Serviços pedidos'")
-    ok("Acesso ao equipamento" in a.inner_text("#form-op") and a.locator("input[name=acesso]").count() == 3 and a.locator("input[name=acesso]:checked").count() == 0, "acesso: 3 botões, nenhum marcado (opcional)")
-    ajuda = a.inner_text("[data-ajuda-acesso]")
-    ok(ajuda.index("Fácil") < ajuda.index("Médio") < ajuda.index("Difícil") and "risco de queda" in ajuda, "ajuda do acesso: fácil, médio, difícil")
+    ok("Dificuldade de acesso ao equipamento" in a.inner_text("#form-op") and a.locator("input[name=acesso]").count() == 3 and a.locator("input[name=acesso]:checked").count() == 0, "acesso: 3 botões, nenhum marcado (opcional)")
+    ok(a.locator("[data-ajuda-acesso]").count() == 0 and "risco de queda" not in a.inner_text("#form-op"), "sem explicações do acesso (Pacote 65)")
+    rot_ac = [x.strip() for x in a.locator("input[name=acesso] + .chip__texto").all_inner_texts()]
+    ok(rot_ac == ["Fácil", "Médio", "Difícil"], f"3 botões: {rot_ac}")
     a.locator("label.chip:has-text('Médio')").first.click()
     ok(a.locator("input[name=acesso][value=medio]").is_checked(), "marcou 'Médio'")
     a.locator("label.chip:has-text('Médio')").first.click()
     ok(a.locator("input[name=acesso]:checked").count() == 0, "tocar de novo desmarca (acesso é opcional)")
-    ok("Acesso" in a.inner_text("#form-op").split("Serviços pedidos")[1].split("Tipo de atendimento")[0], "acesso vem depois de 'Serviços pedidos'")
+    ok("Dificuldade de acesso" in a.inner_text("#form-op").split("Serviços pedidos")[1].split("Tipo de atendimento")[0], "acesso vem depois de 'Serviços pedidos'")
 
     # ar condicionado + acesso difícil + 1ª mensagem
     a.click("#campo-servico"); a.wait_for_selector("dialog[open] [data-busca]")
@@ -129,12 +130,12 @@ with sync_playwright() as p:
     a.locator("label.chip:has-text('Difícil')").first.click()
     a.locator("label.chip:has-text('Residencial')").first.click()
     destino = preencher_cliente_e_enviar(a)
-    ok("Equipamento: Ar condicionado" in destino and "Acesso: Difícil" in destino, "prévia da 1ª mensagem inclui Equipamento e Acesso")
+    ok("Equipamento: Ar condicionado" in destino and "Dificuldade de acesso: Difícil" in destino, "prévia da 1ª mensagem inclui Equipamento e Acesso")
     ok(destino.index("Equipamento:") < destino.index("🔧"), "na 1ª mensagem o equipamento vem antes do serviço (Pacote 63)")
     ok("Esquimó Refrigeração" in destino, "o prestador de ar condicionado aparece em 'Quem recebe'")
     a.click("#form-dest [type=submit]"); a.wait_for_timeout(1500)
     t = texto(a)
-    ok("Equipamento" in t and "Ar condicionado" in t and "Acesso" in t and "Difícil" in t, "detalhe do dono mostra Equipamento e Acesso")
+    ok("Ar condicionado · " in t and "Dificuldade de acesso" in t and "Difícil" in t, "detalhe do dono mostra o equipamento (no título) e a dificuldade de acesso")
 
     # geladeira: lista própria de serviços (Pacote 63), descrição opcional, sem acesso
     ir(a, "/dono/oportunidades/nova"); a.wait_for_selector("#form-op")
@@ -154,14 +155,14 @@ with sync_playwright() as p:
     a.click("#form-dest [type=submit]"); a.wait_for_timeout(1500)
     t = texto(a)
     ok("Geladeira · Carga de gás + Outros" in t, "oportunidade de geladeira: título com equipamento e serviços")
-    ok("Acesso" not in t, "sem acesso informado, a linha não aparece")
+    ok("Dificuldade de acesso" not in t, "sem acesso informado, a linha não aparece")
     cod = a.url.split("/dono/oportunidades/")[1].split("?")[0]
 
     # prestador vê Equipamento (e Acesso quando houver) antes de pagar
     trocar(a, "demo@meutecnico.app")
     ir(a, "/o/" + cod); a.wait_for_timeout(1200)
     t = texto(a)
-    ok("Geladeira · Carga de gás" in t and "Acesso" not in t, "prestador vê equipamento e serviços (sem acesso, sem a linha)")
+    ok("Geladeira · Carga de gás" in t and "Dificuldade de acesso" not in t, "prestador vê equipamento e serviços (sem acesso, sem a linha)")
     ok("Rua das Flores" not in t, "antes de pagar: sem rua")
 
     ok(not erros, f"sem erros no console: {erros[:3]}")

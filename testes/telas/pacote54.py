@@ -91,7 +91,7 @@ with sync_playwright() as p:
     a.click("#form-op [type=submit]"); a.wait_for_timeout(500)
     ok("Escolha pelo menos um serviço" in texto(a), "passo 1: sem serviço avisa")
     escolher_servico(a, "Limpeza")
-    ok(a.locator("[data-servicos-escolhidos] button:has-text('Limpeza')").count() == 1 and "1 prestador faz estes serviços" in texto(a), "serviço escolhido vira etiqueta e mostra quantos prestadores fazem")
+    ok(a.locator("[data-servicos-escolhidos] button:has-text('Limpeza')").count() == 1 and "1 prestador faz este equipamento" in texto(a), "serviço escolhido vira etiqueta e mostra quantos prestadores fazem")
     a.fill("textarea[name=descricao]", "Split 12000 BTU")
     a.click("#form-op [type=submit]"); a.wait_for_selector("input[name=clienteNome]"); a.wait_for_timeout(300)
     a.click("#form-op [type=submit]"); a.wait_for_timeout(500)

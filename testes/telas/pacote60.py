@@ -103,11 +103,10 @@ with sync_playwright() as p:
     ir(a, "/dono/oportunidades/nova"); a.wait_for_selector("#form-op")
     a.click("#campo-servico"); a.wait_for_selector("dialog[open] .lista-opcoes__item")
     itens = [x.strip() for x in a.locator("dialog[open] .lista-opcoes__item:not(.lista-opcoes__item--extra)").all_inner_texts()]
-    ok(len(itens) == 3 and all("ar condicionado" in i for i in itens), f"lista da oportunidade: só os 3 de ar condicionado (Pacote 62) {itens}")
-    ok("Outro serviço" in a.inner_text("dialog[open]"), "lista da oportunidade tem 'Outro serviço (digitar)'")
-    a.fill("dialog[open] [data-busca]", "Carga de gás"); a.press("dialog[open] [data-busca]", "Enter"); a.wait_for_timeout(400)
-    ok("fora da lista" in a.inner_text("#form-op").lower() and "os três serviços" in a.inner_text("#form-op"), "aviso: serviço fora da lista só chega a quem marcou os três")
-    ok("Nenhum prestador Ligado faz estes serviços" in a.inner_text("#form-op"), "o prestador só de Manutenção não recebe 'Carga de gás'")
+    ok(len(itens) == 17 and itens[-1] == "Outros", f"lista da oportunidade: ar condicionado com lista completa (Pacote 65) {len(itens)}")
+    ok("Outro serviço" not in a.inner_text("dialog[open]"), "lista da oportunidade não tem 'Outro serviço (digitar)' (Pacote 65: usa 'Outros')")
+    a.locator("dialog[open] .lista-opcoes__item[data-valor='Carga de gás (recarga)']").click(); a.wait_for_timeout(400)
+    ok("1 prestador faz este equipamento" in a.inner_text("#form-op"), "o prestador só de Manutenção também recebe 'Carga de gás' (Pacote 65)")
 
     # --- sem pagamento: botão "Excluir" (e só ele) ---
     criar_oportunidade(a, "Manutenção", "40", "Maria Cliente", "19988887777")

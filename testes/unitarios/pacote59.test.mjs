@@ -41,7 +41,8 @@ test('tipo de atendimento: Industrial no lugar de Urgente; oportunidade antiga c
 
 const ligado = (extra) => ({ ativo: true, naRede: true, pausadoPeloDono: false, atende: 'Recife', ...extra });
 
-test('Quem recebe: filtra por serviço e por área; quem marcou os três cobre também o serviço digitado', () => {
+// Pacote 65: quem faz ar condicionado recebe qualquer serviço da lista; o filtro que sobra é a área de atuação.
+test('Quem recebe: filtra por área; qualquer prestador de ar condicionado recebe qualquer serviço', () => {
   const [I, L] = SERVICOS_FIXOS;
   const lista = [
     ligado({ id: 'a', nome: 'Ana', servicos: [L], areas: ['residencial'] }),
@@ -51,11 +52,11 @@ test('Quem recebe: filtra por serviço e por área; quem marcou os três cobre t
     ligado({ id: 'e', nome: 'Eva', servicos: [L], ativo: false }),
   ];
   const nomes = (tipo, servicos = [L]) => prestadoresDosServicos(lista, { servicos, tipoAtendimento: tipo }).map((x) => x.prestador.nome).sort();
-  assert.deepEqual(nomes('residencial'), ['Ana']);
-  assert.deepEqual(nomes('industrial'), ['Bia', 'Caio']);
-  assert.deepEqual(nomes('comercial'), ['Bia']);
-  assert.deepEqual(nomes('industrial', ['Serviço que ninguém listou']), ['Caio']);
-  assert.deepEqual(nomes('', [I]), ['Caio', 'Davi']);
+  assert.deepEqual(nomes('residencial'), ['Ana', 'Davi']);
+  assert.deepEqual(nomes('industrial'), ['Bia', 'Caio', 'Davi']);
+  assert.deepEqual(nomes('comercial'), ['Bia', 'Davi']);
+  assert.deepEqual(nomes('industrial', ['Serviço que ninguém listou']), ['Bia', 'Caio', 'Davi']);
+  assert.deepEqual(nomes('', [I]), ['Ana', 'Bia', 'Caio', 'Davi']);
   const caio = prestadoresDosServicos(lista, { servicos: [L, I], tipoAtendimento: 'industrial' }).find((x) => x.prestador.id === 'c');
   assert.equal(caio.fazTodos, true);
 });
