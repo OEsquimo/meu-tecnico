@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { validarPerfil, resumoDosServicos, normalizarServicosDoPrestador, OUTROS_EQUIPAMENTOS } from '../../public/js/dominio/prestadores.js';
 import { prestadoresDosServicos, servicosDisponiveis } from '../../public/js/dominio/oportunidades.js';
 
-const base = { nome: 'Gelo Norte', atende: 'Recife', whatsapp: '(81) 99999-0000', areas: ['residencial'] };
+const base = { nome: 'Gelo Norte', estado: 'PE', cidade: 'Recife', lat: -8.054, lng: -34.881, raioKm: 30, whatsapp: '(81) 99999-0000', areas: ['residencial'] };
 const ligado = (extra) => ({ ativo: true, naRede: true, pausadoPeloDono: false, atende: 'Recife', ...extra });
 const L = 'Limpeza de ar condicionado';
 

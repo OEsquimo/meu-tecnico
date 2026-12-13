@@ -3,6 +3,9 @@ PACOTE 61 (modo demonstração): "Outros serviços" (geladeira, chopeira e digit
 e usado na oportunidade ("marcar os três serviços de ar condicionado não cobre geladeira).
 Uso: node scripts/servir-local.mjs &  python3 testes/telas/pacote61.py
 """
+import sys, os
+sys.path.insert(0, os.path.dirname(__file__))
+from _local import escolher_local
 from playwright.sync_api import sync_playwright
 
 BASE = "http://localhost:5173/?demo=1"
@@ -27,7 +30,7 @@ def criar_oportunidade(pag, servico, valor, nome, zap, cidade="Campinas", vagas=
     escolher_servico(pag, servico)
     pag.click("#form-op [type=submit]"); pag.wait_for_selector("input[name=clienteNome]")
     pag.fill("input[name=clienteNome]", nome); pag.fill("input[name=clienteWhatsapp]", zap)
-    pag.fill("input[name=cidade]", cidade); pag.fill("input[name=bairro]", "Centro")
+    escolher_local(pag, cidade); pag.fill("input[name=bairro]", "Centro")
     pag.fill("input[name=rua]", "Rua das Flores"); pag.fill("input[name=numero]", "10")
     pag.locator("input[name=consentimento]").check(force=True)
     pag.click("#form-op [type=submit]"); pag.wait_for_selector("#form-dest"); pag.wait_for_timeout(300)
@@ -81,7 +84,7 @@ with sync_playwright() as p:
     rot = [x.strip() for x in a.locator("[data-bloco-outros] label.chip").all_inner_texts()]
     ok(rot == ["Geladeira", "Freezer", "Chopeira", "Câmara fria", "Balcão"], f"aberto: um botão por equipamento (Pacote 62) {rot}")
     ok(a.locator("[data-bloco-outros] input[name=outroTexto]").count() == 1, "aberto: campo 'Outro (digitar)'")
-    a.fill("input[name=nome]", "Esquimó Refrigeração"); a.fill("input[name=whatsapp]", "19999990000"); a.fill("input[name=atende]", "Campinas")
+    a.fill("input[name=nome]", "Esquimó Refrigeração"); a.fill("input[name=whatsapp]", "19999990000"); escolher_local(a, "Campinas")
     a.locator("label.chip:has-text('Residencial')").first.click()
     a.click("#form-prestador [type=submit]"); a.wait_for_timeout(700)
     ok("Escolha ao menos um serviço" in a.inner_text("#form-prestador"), "sem nenhum serviço o app avisa")
@@ -112,7 +115,7 @@ with sync_playwright() as p:
     a.click("[data-resumo-outros]"); a.wait_for_timeout(300)
     a.locator("[data-bloco-outros] label.chip:has-text('Chopeira')").first.click()
     a.locator("label.chip:has-text('Comercial')").first.click()
-    a.fill("input[name=atende]", "Campinas")
+    escolher_local(a, "Campinas")
     a.click("#form-prestador [type=submit]"); a.wait_for_timeout(1800)
     ok("Chopeira" in texto(a), "detalhe do prestador mostra o serviço de chopeira")
 
@@ -149,7 +152,7 @@ with sync_playwright() as p:
     a.fill("textarea[name=descricao]", "Não está gelando")
     a.click("#form-op [type=submit]"); a.wait_for_selector("input[name=clienteNome]")
     a.fill("input[name=clienteNome]", "Maria Cliente"); a.fill("input[name=clienteWhatsapp]", "19988887777")
-    a.fill("input[name=cidade]", "Campinas"); a.fill("input[name=bairro]", "Centro")
+    escolher_local(a, "Campinas"); a.fill("input[name=bairro]", "Centro")
     a.fill("input[name=rua]", "Rua das Flores"); a.fill("input[name=numero]", "10")
     a.locator("input[name=consentimento]").check(force=True)
     a.click("#form-op [type=submit]"); a.wait_for_selector("#form-dest"); a.wait_for_timeout(300)

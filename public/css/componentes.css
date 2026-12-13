@@ -1290,3 +1290,13 @@ body.com-barra-servico .barra-adicionar__espaco { height: 140px; }
   gap: 10px;
 }
 .linha-campos > * { min-width: 0; }
+
+/* Raio de atuação no mapa (Pacote 64) */
+.campo__faixa { width: 100%; accent-color: var(--cor-primaria, #0b6f9a); }
+.mapa-raio { display: flex; justify-content: center; margin-top: 8px; }
+.mapa-raio__quadro { position: relative; overflow: hidden; border-radius: 12px; border: 1px solid #c9d8e2; background: #e8eef2; max-width: 100%; }
+.mapa-raio__ladrilho { position: absolute; width: 256px; height: 256px; max-width: none; }
+.mapa-raio__circulo { position: absolute; border-radius: 50%; border: 2px solid #0b6f9a; background: rgba(11, 111, 154, .18); box-sizing: border-box; }
+.mapa-raio__ponto { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: #0b6f9a; border: 2px solid #fff; box-sizing: content-box; margin: -2px 0 0 -2px; }
+.mapa-raio__credito { position: absolute; right: 4px; bottom: 2px; font-size: 10px; background: rgba(255, 255, 255, .8); padding: 0 4px; border-radius: 4px; }
+.mapa-raio__vazio { padding: 28px 16px; text-align: center; color: #5b6b78; border: 1px dashed #c9d8e2; border-radius: 12px; width: 100%; }

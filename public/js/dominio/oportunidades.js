@@ -10,6 +10,7 @@
 import { reaisParaCentavos, formatarReais } from './dinheiro.js';
 import { normalizarWhatsappBR } from './telefone.js';
 import { MAXIMO_CENTAVOS } from './valores.js';
+import { validarLocalDaOportunidade, situacaoNoRaio } from './local.js';
 import { recebeIndicacoes, atendeArea, SERVICOS_FIXOS, OUTROS_EQUIPAMENTOS, fazTodosOsServicos } from './prestadores.js';
 import { mascararTelefoneParcial, formatarTelefone } from './telefone.js';
 
@@ -98,19 +99,19 @@ const fazEste = (p, servico, equipamento = EQUIPAMENTO_AR) => {
 };
 
 /**
- * Quem recebe? Só prestador LIGADO que faz o equipamento/serviços pedidos e atua nesse tipo de atendimento
- * (residencial, comercial ou industrial). Ninguém vem marcado.
- * Cada item diz quais serviços cobre, se cobre todos e se atende outra região (só marca, não esconde; o raio é do Pacote 63).
+ * Quem recebe? Só prestador LIGADO que faz o equipamento/serviços pedidos, atua nesse tipo de atendimento
+ * (residencial, comercial ou industrial) e está dentro do raio de atuação dele (Pacote 64: quem está fora fica escondido).
+ * `ponto` = {lat, lng} da cidade do cliente. Prestador antigo, sem raio, aparece com situacao 'sem-raio' até configurar.
+ * Cada item diz quais serviços cobre, se cobre todos, a situação no raio e a distância em km. Ninguém vem marcado.
  */
-export function prestadoresDosServicos(prestadores, { servicos, equipamento = EQUIPAMENTO_AR, cidade = '', tipoAtendimento = '' }) {
+export function prestadoresDosServicos(prestadores, { servicos, equipamento = EQUIPAMENTO_AR, ponto = null, tipoAtendimento = '' }) {
   const pedidos = (servicos || []).filter(Boolean);
-  const c = normalizar(cidade);
   return (prestadores || []).filter((p) => recebeIndicacoes(p) && atendeArea(p, tipoAtendimento)).map((p) => {
     const cobre = pedidos.filter((s) => fazEste(p, s, equipamento));
-    const outraRegiao = c !== '' && !normalizar(p.atende).includes(c);
-    return { prestador: p, cobre, fazTodos: cobre.length === pedidos.length && pedidos.length > 0, outraRegiao };
-  }).filter((x) => x.cobre.length > 0)
-    .sort((a, b) => Number(a.outraRegiao) - Number(b.outraRegiao) || String(a.prestador.nome).localeCompare(String(b.prestador.nome), 'pt-BR'));
+    const { situacao, km } = situacaoNoRaio(p, ponto);
+    return { prestador: p, cobre, fazTodos: cobre.length === pedidos.length && pedidos.length > 0, situacao, km };
+  }).filter((x) => x.cobre.length > 0 && x.situacao !== 'fora')
+    .sort((a, b) => (a.km ?? 1e9) - (b.km ?? 1e9) || String(a.prestador.nome).localeCompare(String(b.prestador.nome), 'pt-BR'));
 }
 
 /**
@@ -140,7 +141,7 @@ export function validarPassoServicos({ servicos, tipoAtendimento, aparelhos, des
 }
 
 /** Passo 2: cliente e local. O consentimento do cliente é obrigatório (LGPD). */
-export function validarPassoCliente({ clienteNome, clienteWhatsapp, cidade, bairro, rua, numero, complemento, referencia, observacoes, consentimento }) {
+export function validarPassoCliente({ clienteNome, clienteWhatsapp, estado, cidade, lat, lng, bairro, rua, numero, complemento, referencia, observacoes, consentimento }) {
   const erros = {};
   const nome = texto(clienteNome);
   if (nome.length < 2) erros.clienteNome = 'Digite o nome do cliente.';
@@ -148,9 +149,8 @@ export function validarPassoCliente({ clienteNome, clienteWhatsapp, cidade, bair
   let zap = '';
   if (!texto(clienteWhatsapp)) erros.clienteWhatsapp = 'Informe o WhatsApp do cliente.';
   else { zap = normalizarWhatsappBR(clienteWhatsapp); if (!zap) { erros.clienteWhatsapp = 'Número inválido. Digite com DDD, por exemplo (11) 91234-5678.'; zap = ''; } }
-  const c = texto(cidade);
-  if (c.length < 2) erros.cidade = 'Informe a cidade do cliente.';
-  else if (c.length > MAXIMO_CIDADE) erros.cidade = `Máximo ${MAXIMO_CIDADE} letras.`;
+  const local = validarLocalDaOportunidade({ estado, cidade, lat, lng });
+  Object.assign(erros, local.erros);
   const b = texto(bairro);
   if (b.length < 2) erros.bairro = 'Informe o bairro.';
   else if (b.length > MAXIMO_BAIRRO) erros.bairro = `Máximo ${MAXIMO_BAIRRO} letras.`;
@@ -169,7 +169,7 @@ export function validarPassoCliente({ clienteNome, clienteWhatsapp, cidade, bair
   if (consentimento !== true) erros.consentimento = 'Marque que o cliente autorizou o compartilhamento do contato e do endereço.';
   return {
     valido: Object.keys(erros).length === 0, erros,
-    dados: { cidade: c, bairro: b },
+    dados: { ...local.dados, bairro: b },
     contato: { nome, whatsapp: zap, rua: r, numero: num, complemento: comp, referencia: ref, observacoes: obs, consentimento: consentimento === true },
   };
 }
@@ -197,7 +197,7 @@ export function montarOportunidade({ servicos, cliente, envio, agora = new Date(
   return {
     dados: {
       servico: servicos.dados.equipamento && servicos.dados.equipamento !== EQUIPAMENTO_AR ? `${servicos.dados.equipamento} · ${lista.join(' + ')}` : lista.join(' + '), servicos: lista, equipamento: servicos.dados.equipamento || EQUIPAMENTO_AR, ...(servicos.dados.acesso ? { acesso: servicos.dados.acesso } : {}), tipoAtendimento: servicos.dados.tipoAtendimento, aparelhos: servicos.dados.aparelhos,
-      resumo: servicos.dados.resumo, cidade: cliente.dados.cidade, bairro: cliente.dados.bairro,
+      resumo: servicos.dados.resumo, estado: cliente.dados.estado, cidade: cliente.dados.cidade, lat: cliente.dados.lat, lng: cliente.dados.lng, bairro: cliente.dados.bairro,
       valorCentavos: envio.dados.valorCentavos, vagas: envio.dados.vagas, vagasPreenchidas: 0,
       expiraEm: new Date(agora.getTime() + envio.dados.expiraHoras * 3600000),
     },
@@ -232,7 +232,7 @@ export function acaoDaLista(o, agora = new Date()) {
 export const ROTULOS_STATUS = { aberta: 'Aberta', cancelada: 'Cancelada', expirada: 'Expirada', esgotada: 'Vagas preenchidas' };
 export const TONS_STATUS = { aberta: 'verde', cancelada: '', expirada: 'amarelo', esgotada: '' };
 
-export const localDaOportunidade = (o) => (o.bairro ? `${o.cidade} — ${o.bairro}` : o.cidade);
+export const localDaOportunidade = (o) => { const c = o.estado ? `${o.cidade}/${o.estado}` : o.cidade; return o.bairro ? `${c} — ${o.bairro}` : c; };
 export const textoAparelhos = (n) => (n === 1 ? '1 aparelho' : `${n} aparelhos`);
 export const primeiroNome = (nome) => texto(nome).split(/\s+/)[0] || '';
 

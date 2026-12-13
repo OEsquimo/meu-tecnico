@@ -182,6 +182,11 @@ service cloud.firestore {
         && d.get('outros', []) is list && d.get('outros', []).size() <= 10
         && (d.servicos.size() >= 1 || d.get('todosServicos', false) == true || d.get('outros', []).size() >= 1)
         && d.get('todosServicos', false) is bool
+        && d.get('estado', 'SP') is string && d.get('estado', 'SP').matches('^[A-Z]{2}$')
+        && d.get('cidade', 'x') is string && d.get('cidade', 'xx').size() <= 80
+        && d.get('lat', 0) is number && d.get('lat', 0) >= -34 && d.get('lat', 0) <= 6
+        && d.get('lng', -50) is number && d.get('lng', -50) >= -74 && d.get('lng', -50) <= -28
+        && d.get('raioKm', 5) is int && d.get('raioKm', 5) >= 5 && d.get('raioKm', 5) <= 100
         && d.get('areas', ['residencial', 'comercial', 'industrial']) is list
         && d.get('areas', ['residencial', 'comercial', 'industrial']).size() >= 1
         && d.get('areas', ['residencial', 'comercial', 'industrial']).size() <= 3
@@ -196,7 +201,7 @@ service cloud.firestore {
       allow read: if ehDonoApp() || ehAdmin(pid);
 
       allow create: if ehAdmin(pid)
-        && request.resource.data.keys().hasOnly(['empresaId', 'empresaNome', 'emailAdmin', 'nome', 'servicos', 'todosServicos', 'outros', 'areas', 'atende', 'whatsapp', 'sobre', 'ativo', 'naRede', 'pausadoPeloDono', 'criadoEm', 'atualizadoEm'])
+        && request.resource.data.keys().hasOnly(['empresaId', 'empresaNome', 'emailAdmin', 'nome', 'servicos', 'todosServicos', 'outros', 'areas', 'atende', 'estado', 'cidade', 'lat', 'lng', 'raioKm', 'whatsapp', 'sobre', 'ativo', 'naRede', 'pausadoPeloDono', 'criadoEm', 'atualizadoEm'])
         && request.resource.data.empresaId == pid
         && request.resource.data.empresaNome is string && request.resource.data.empresaNome.size() <= 100
         && request.resource.data.emailAdmin is string && request.resource.data.emailAdmin.size() <= 120
@@ -209,7 +214,7 @@ service cloud.firestore {
       // o dono cadastra um prestador SEM LOGIN (Pacote 59): o id é "ext-…", ele recebe só pelo WhatsApp
       allow create: if ehDonoApp()
         && pid.matches('^ext-[a-z0-9]{12}$')
-        && request.resource.data.keys().hasOnly(['empresaId', 'empresaNome', 'emailAdmin', 'nome', 'servicos', 'todosServicos', 'outros', 'areas', 'atende', 'whatsapp', 'sobre', 'ativo', 'naRede', 'pausadoPeloDono', 'externo', 'criadoEm', 'atualizadoEm'])
+        && request.resource.data.keys().hasOnly(['empresaId', 'empresaNome', 'emailAdmin', 'nome', 'servicos', 'todosServicos', 'outros', 'areas', 'atende', 'estado', 'cidade', 'lat', 'lng', 'raioKm', 'whatsapp', 'sobre', 'ativo', 'naRede', 'pausadoPeloDono', 'externo', 'criadoEm', 'atualizadoEm'])
         && request.resource.data.externo == true
         && request.resource.data.empresaId == pid
         && request.resource.data.empresaNome == request.resource.data.nome
@@ -223,13 +228,13 @@ service cloud.firestore {
       allow update:
         // o administrador edita o perfil, liga/pausa e entra/sai da rede
         if (ehAdmin(pid)
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome', 'servicos', 'todosServicos', 'outros', 'areas', 'atende', 'whatsapp', 'sobre', 'ativo', 'naRede', 'atualizadoEm'])
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome', 'servicos', 'todosServicos', 'outros', 'areas', 'atende', 'estado', 'cidade', 'lat', 'lng', 'raioKm', 'whatsapp', 'sobre', 'ativo', 'naRede', 'atualizadoEm'])
               && request.resource.data.atualizadoEm == request.time
               && perfilPrestadorValido(request.resource.data))
         // o dono edita o cadastro de um prestador sem login que ele mesmo criou (Pacote 59)
         || (ehDonoApp()
               && resource.data.get('externo', false) == true
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome', 'empresaNome', 'servicos', 'todosServicos', 'outros', 'areas', 'atende', 'whatsapp', 'sobre', 'atualizadoEm'])
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome', 'empresaNome', 'servicos', 'todosServicos', 'outros', 'areas', 'atende', 'estado', 'cidade', 'lat', 'lng', 'raioKm', 'whatsapp', 'sobre', 'atualizadoEm'])
               && request.resource.data.empresaNome == request.resource.data.nome
               && request.resource.data.atualizadoEm == request.time
               && perfilPrestadorValido(request.resource.data))
@@ -293,11 +298,14 @@ service cloud.firestore {
 
       allow create: if ehDonoApp()
         && codigo.matches('^[2-9A-HJKMNP-Z]{8}$')
-        && request.resource.data.keys().hasOnly(['servico', 'servicos', 'equipamento', 'acesso', 'tipoAtendimento', 'aparelhos', 'cidade', 'bairro', 'resumo', 'valorCentavos', 'vagas', 'vagasPreenchidas', 'expiraEm', 'destinatarios', 'status', 'criadoEm', 'atualizadoEm'])
+        && request.resource.data.keys().hasOnly(['servico', 'servicos', 'equipamento', 'acesso', 'tipoAtendimento', 'aparelhos', 'estado', 'lat', 'lng', 'cidade', 'bairro', 'resumo', 'valorCentavos', 'vagas', 'vagasPreenchidas', 'expiraEm', 'destinatarios', 'status', 'criadoEm', 'atualizadoEm'])
         && request.resource.data.servico is string && request.resource.data.servico.matches('^.{2,250}$')
         && request.resource.data.servicos is list && request.resource.data.servicos.size() >= 1 && request.resource.data.servicos.size() <= 5
         && request.resource.data.get('equipamento', 'Ar condicionado') is string && request.resource.data.get('equipamento', 'Ar condicionado').matches('^.{2,60}$')
         && request.resource.data.get('acesso', 'facil') in ['facil', 'medio', 'dificil']
+        && request.resource.data.get('estado', 'SP').matches('^[A-Z]{2}$')
+        && request.resource.data.get('lat', 0) is number && request.resource.data.get('lat', 0) >= -34 && request.resource.data.get('lat', 0) <= 6
+        && request.resource.data.get('lng', -50) is number && request.resource.data.get('lng', -50) >= -74 && request.resource.data.get('lng', -50) <= -28
         && request.resource.data.tipoAtendimento in ['residencial', 'comercial', 'industrial']
         && request.resource.data.aparelhos is int && request.resource.data.aparelhos >= 1 && request.resource.data.aparelhos <= 20
         && request.resource.data.cidade is string && request.resource.data.cidade.matches('^.{2,60}$')

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { validarPerfil, fazTodosOsServicos, SERVICOS_FIXOS, areasDoPrestador, atendeArea, resumoDosServicos, gerarIdExterno, ehPrestadorExterno, TODAS_AS_AREAS } from '../../public/js/dominio/prestadores.js';
 import { prestadoresDosServicos, servicosDisponiveis, TIPOS_ATENDIMENTO, rotuloDoTipo, mensagemParcial, ROTULOS_ENVIO, validarPassoServicos } from '../../public/js/dominio/oportunidades.js';
 
-const base = { nome: 'Gelo Norte', servicos: ['Limpeza'], atende: 'Recife', whatsapp: '(81) 99999-0000' };
+const base = { nome: 'Gelo Norte', servicos: ['Limpeza'], estado: 'PE', cidade: 'Recife', lat: -8.054, lng: -34.881, raioKm: 30, whatsapp: '(81) 99999-0000' };
 
 // Pacote 62: sai a opção "Todos os serviços"; marcar os três serviços de ar condicionado já quer dizer "faz todos".
 test('perfil: marcar os três serviços = faz todos, e a área de atuação é obrigatória', () => {

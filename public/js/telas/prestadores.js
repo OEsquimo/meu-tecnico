@@ -6,6 +6,7 @@
 // Liberado para todos os planos. O técnico comum não vê.
 // =============================================================================
 
+import { textoDoLocal, textoDoRaio } from '../dominio/local.js';
 import { html, mostrar, aoClicar, confirmar, comCarregando, toast, mostrarErro } from '../nucleo/ui.js';
 import { cabecalho, botao, aviso, selo, listaDeDados, esqueletos, itemLista } from '../nucleo/componentes.js';
 import { empresaId } from '../nucleo/sessao.js';
@@ -62,7 +63,7 @@ export default async function montar(ctx) {
         <div class="linha linha--entre"><h2>${perfil.nome}</h2>${selo(ROTULOS_DA_SITUACAO[situacao], TONS_DA_SITUACAO[situacao])}</div>
         ${listaDeDados([
           ['Serviços', resumoDosServicos(perfil)],
-          ['Atende', perfil.atende],
+          ['Atende', `${textoDoLocal(perfil)} · ${textoDoRaio(perfil)}`],
           ['WhatsApp', formatarTelefone(perfil.whatsapp)],
           ...(perfil.sobre ? [['Sobre', perfil.sobre]] : []),
         ], { empilhada: true })}

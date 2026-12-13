@@ -4,6 +4,7 @@
 // Todos os prestadores da rede (quem saiu não aparece). Filtros Todos | Ligados | Pausados e busca.
 // =============================================================================
 
+import { textoDoLocal, textoDoRaio } from '../dominio/local.js';
 import { html, mostrar, aoClicar, esperarDigitar } from '../nucleo/ui.js';
 import { cabecalho, botao, esqueletos, estadoVazio, selo, itemLista } from '../nucleo/componentes.js';
 import { mostrarFalha, seta } from './_auxiliar-admin.js';
@@ -35,7 +36,7 @@ export default async function montar(ctx) {
         const sit = situacaoDoPerfil(p);
         return itemLista({
           acao: 'abrir', dados: { id: p.id }, avatarNome: p.nome, titulo: p.nome,
-          sub: `${p.atende} · ${resumoDosServicos(p)}${ehPrestadorExterno(p) ? ' · só WhatsApp' : ''}`,
+          sub: `${textoDoLocal(p)} · ${textoDoRaio(p)} · ${resumoDosServicos(p)}${ehPrestadorExterno(p) ? ' · só WhatsApp' : ''}`,
           direita: html`${selo(ROTULOS_DA_SITUACAO[sit], TONS_DA_SITUACAO[sit])}${seta}`,
         });
       })}`);

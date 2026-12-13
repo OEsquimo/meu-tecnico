@@ -538,7 +538,7 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Perfil do prestador:** sai "Todos os serviços de ar condicionado"; marcar Instalação, Limpeza e Manutenção já quer dizer que faz todos. "Outros serviços" (recolhido) tem um botão por equipamento — Geladeira, Freezer, Chopeira, Câmara fria, Balcão — mais o campo para digitar outros. Cadastros antigos são lidos no formato novo, sem reescrever o banco.
 - **Nova oportunidade:** um equipamento por oportunidade (Ar condicionado, Geladeira, Freezer, Chopeira, Câmara fria, Balcão ou Outro, que o dono digita). Só ar condicionado tem a lista de serviços (3 fixos + "Outro serviço"); nos demais o dono descreve o serviço (obrigatório) e o serviço da oportunidade é o próprio equipamento. Cliente com ar condicionado e geladeira = duas oportunidades.
 - **Acesso ao equipamento (opcional):** Fácil (ao alcance, sem escada), Médio (escada pequena), Difícil (escada grande, andaime ou risco de queda). Sem escolha, a linha não aparece. O prestador vê Equipamento e Acesso antes de pagar; a localização continua só cidade e bairro.
-- **Quem recebe:** ar condicionado = quem marcou o serviço (serviço digitado = quem marcou os três); outro equipamento = quem marcou esse equipamento (ou digitou algo parecido). O raio de atuação (esconder quem está fora) é do Pacote 63.
+- **Quem recebe:** ar condicionado = quem marcou o serviço (serviço digitado = quem marcou os três); outro equipamento = quem marcou esse equipamento (ou digitou algo parecido). O raio de atuação (esconder quem está fora) é do Pacote 64.
 
 ## Pacote 63 — Serviços por equipamento
 
@@ -546,3 +546,12 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Só da oportunidade:** o cadastro do prestador continua marcando apenas o equipamento; quem faz o equipamento recebe qualquer serviço dele.
 - **Dados:** `servicos` = serviços escolhidos; `servico` (título) = "Geladeira · Carga de gás + Outros" nos outros equipamentos; `equipamento` separado.
 - **Mensagem e telas:** o equipamento vem antes do serviço; a linha "Equipamento" só aparece na página quando o título ainda não o traz (ar condicionado).
+
+## Pacote 64 — Estado, cidade e raio de atuação
+- **Prestador:** escolhe Estado e depois Cidade em listas com busca (sem digitar) e o **raio de atuação** de 5 a 100 km (padrão 30) num controle, com o círculo desenhado no mapa. Não existe "atende todo o Brasil".
+- **Oportunidade (dono):** Estado e Cidade do cliente também em listas; o bairro continua digitado.
+- **Quem recebe:** só aparece o prestador cuja cidade-base está a até o raio dele da cidade do cliente (distância em linha reta entre os centros das cidades). **Fora do raio fica escondido**; se ninguém sobra, aparece o aviso "Ninguém atende esta cidade".
+- **Prestadores antigos (sem raio):** continuam aparecendo, com o aviso **"sem raio definido"**, até configurarem Estado, Cidade e raio no perfil.
+- O texto antigo `atende` passa a ser derivado ("Cidade/UF") e só continua sendo mostrado nos cadastros antigos.
+- Dados das cidades: 5.571 municípios (nome e coordenadas do centro) embutidos no app, de https://github.com/kelvins/municipios-brasileiros (MIT, a partir do IBGE); gerados por `scripts/gerar-municipios.py`.
+- Mapa: OpenStreetMap (ladrilhos de `tile.openstreetmap.org`, com crédito "© OpenStreetMap"); o CSP libera só esse endereço para imagens.
