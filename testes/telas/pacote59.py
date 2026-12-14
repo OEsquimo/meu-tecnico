@@ -157,7 +157,7 @@ with sync_playwright() as p:
     from urllib.parse import unquote
     abertos = [u for u in a.evaluate("window.__abertos") if u]
     msg = unquote(abertos[0]) if abertos else ""
-    ok("wa.me/5581988880000" in abertos[0] and "responda PAGUEI" in msg and "toque no link" not in msg and "http" not in msg.replace("https://wa.me", ""), "1ª mensagem do prestador sem login: sem link, só 'responda PAGUEI'")
+    ok("wa.me/5581988880000" in abertos[0] and "Responda *PAGUEI*" in msg and "toque aqui" not in msg and "http" not in msg.replace("https://wa.me", ""), "1ª mensagem do prestador sem login: sem link, só 'responda PAGUEI'")
     ok("Industrial" in msg and "pix@meutecnico.app" in msg, "1ª mensagem leva o tipo e o Pix")
 
     # --- o dono registra o pagamento; contato; uma vaga ---

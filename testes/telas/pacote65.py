@@ -98,7 +98,7 @@ with sync_playwright() as p:
     a.fill("input[name=valor]", "40"); a.locator("input[name=dest]").first.check()
     destino = a.inner_text("#form-dest")
     ok("Ar condicionado · Carga de gás (recarga) + Troca de capacitor" in destino, "título: equipamento · serviços")
-    ok("Dificuldade de acesso: Médio" in destino and destino.index("Equipamento:") < destino.index("🔧"), "1ª mensagem: equipamento antes do serviço e dificuldade de acesso")
+    ok("Dificuldade de acesso: Médio" in destino and destino.index("🧊 Ar condicionado · ") < destino.index("Dificuldade de acesso"), "1ª mensagem: equipamento antes do serviço e dificuldade de acesso")
     a.click("#form-dest [type=submit]"); a.wait_for_timeout(1500)
     cod = a.url.split("/dono/oportunidades/")[1].split("?")[0]
     ok("Dificuldade de acesso" in texto(a) and "Médio" in texto(a), "detalhe do dono")

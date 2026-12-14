@@ -7,6 +7,7 @@
 // sem login: o dono registra o pagamento por aqui. O dono pode cancelar a oportunidade.
 // =============================================================================
 import { html, mostrar, aoClicar, confirmar, comCarregando, toast, mostrarErro } from '../nucleo/ui.js';
+import { minutosDaReserva } from '../dominio/reservas.js';
 import { cabecalho, botao, aviso, selo, listaDeDados, esqueletos, estadoVazio } from '../nucleo/componentes.js';
 import { mostrarFalha } from './_auxiliar-admin.js';
 import { lerOportunidade, lerContato, cancelarOportunidade, lerEnvios, registrarEnvio } from '../servicos/oportunidades.js';
@@ -43,7 +44,7 @@ export default async function montar(ctx) {
   const pix = dadosPix(regras);
   const quem = () => ({ uid: sessao.usuario?.uid, nome: sessao.vinculo?.nome || sessao.usuario?.email || 'Dono' });
   // prestador sem login não tem como abrir o link: a mensagem pede só o "PAGUEI"
-  const textoPrimeira = (p) => mensagemParcial({ prestadorNome: p.nome, oportunidade: o, clienteNome: contato.nome, clienteWhatsapp: contato.whatsapp, pix, link: p.externo === true ? '' : link });
+  const textoPrimeira = (p) => mensagemParcial({ prestadorNome: p.nome, oportunidade: o, clienteNome: contato.nome, clienteWhatsapp: contato.whatsapp, pix, minutos: minutosDaReserva(regras), link: p.externo === true ? '' : link });
 
   // Um botão por passo: tocar já marca "Enviada"; depois ele vira "Enviar de novo" (Pacote 59).
   const passoDeEnvio = ({ titulo, sub, estado, acao, textoAbrir, empresaId }) => {

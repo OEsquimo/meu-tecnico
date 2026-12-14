@@ -263,30 +263,45 @@ export const linhasDoPix = (pix) => [
 /**
  * 1ª mensagem (WhatsApp, só dados PARCIAIS): primeiro nome, telefone com o meio escondido, só bairro e cidade.
  * Rua, número e telefone completo só vão na 2ª mensagem, depois do Pix confirmado.
+ * Pacote 66: abre vendendo o cliente, diz o que o prestador ganha com o Pix (o contato) e termina em passos numerados.
+ * `minutos` (reserva) só entra quando há link, porque a reserva começa ao abrir a página da oportunidade.
  */
-export function mensagemParcial({ prestadorNome, oportunidade: o, clienteNome, clienteWhatsapp, pix, link }) {
+export function mensagemParcial({ prestadorNome, oportunidade: o, clienteNome, clienteWhatsapp, pix, link, minutos }) {
   const mascara = mascararTelefoneParcial(clienteWhatsapp);
+  const equipamento = equipamentoDaOportunidade(o);
+  const servicos = o.servicos?.join(', ') || o.servico;
+  const vagas = vagasDaOportunidade(o);
+  const ordem = vagas === 1 ? 'Atende quem pagar primeiro.' : `São ${vagas} vagas: atende quem pagar primeiro.`;
+  const passos = [
+    ...(pix?.chave ? [['Pague o Pix:', ...linhasDoPix(pix)]] : []),
+    [`Responda *PAGUEI* com o nome da sua empresa${link ? `, ou toque aqui: ${link}` : ''}.`],
+    ['Pronto: você recebe o contato do cliente por aqui.'],
+  ];
+  const teclas = ['1️⃣', '2️⃣', '3️⃣'];
   return [
-    `Olá, ${prestadorNome}! Nova oportunidade de serviço na rede Meu Técnico:`, '',
-    ...(equipamentoDaOportunidade(o) ? [`🧊 Equipamento: ${equipamentoDaOportunidade(o)}`] : []),
-    `🔧 ${o.servicos?.join(', ') || o.servico}`,
+    `Olá, ${prestadorNome}! 👋 Surgiu um cliente para você na rede Meu Técnico.`, '',
+    equipamento ? `🧊 ${equipamento} · ${servicos}` : `🔧 ${servicos}`,
     ...(o.acesso && ACESSOS[o.acesso] ? [`🪜 Dificuldade de acesso: ${ACESSOS[o.acesso]}`] : []),
     `📍 ${localDaOportunidade(o)}`,
     `🔢 ${textoAparelhos(o.aparelhos || 1)} · ${rotuloDoTipo(o.tipoAtendimento)}`,
     `👤 Cliente: ${primeiroNome(clienteNome)}${mascara ? ` · ${mascara}` : ''}`,
-    ...(o.resumo ? [`📝 ${o.resumo}`] : []),
-    `💰 Indicação: ${formatarReais(o.valorCentavos)}`, '',
-    ...(pix?.chave ? [...linhasDoPix(pix), ''] : []),
-    link ? `Depois de pagar, responda PAGUEI com o nome da sua empresa, ou toque no link: ${link}` : 'Depois de pagar, responda PAGUEI com o nome da sua empresa.',
+    ...(o.resumo ? [`📝 ${o.resumo}`] : []), '',
+    `💰 Para receber este cliente, a indicação custa ${formatarReais(o.valorCentavos)}.`,
+    '⚡ O contato completo do cliente (nome e WhatsApp) é liberado assim que o Pix for confirmado.',
+    link && minutos ? `⏳ Ao tocar no link, sua vaga fica reservada por ${minutos} minutos. ${ordem}` : `⏳ ${ordem}`, '',
+    '*Como garantir:*',
+    ...passos.flatMap((linhas, n) => [`${teclas[n]} ${linhas[0]}`, ...linhas.slice(1)]),
   ].join('\n');
 }
 
 /** Mensagem enviada ao prestador depois do pagamento: nome do cliente e o link que abre a conversa com ele (Pacote 60). */
 export function mensagemContato({ prestadorNome, contato }) {
   return [
-    `Olá, ${primeiroNome(prestadorNome)}! Pagamento confirmado. ✅`, '',
-    `Contato do cliente: ${texto(contato.nome)}`,
-    `https://wa.me/${contato.whatsapp}`,
+    `Olá, ${primeiroNome(prestadorNome)}! Pagamento confirmado. ✅ Este cliente é seu.`, '',
+    `👤 Cliente: ${texto(contato.nome)}`,
+    '📲 Toque para chamar no WhatsApp:',
+    `https://wa.me/${contato.whatsapp}`, '',
+    'Dica: fale com o cliente logo. Quem responde rápido fecha mais serviços.',
   ].join('\n');
 }
 
