@@ -35,3 +35,9 @@ Datas "de dia" são texto `AAAA-MM-DD`; momentos são `Timestamp`; dinheiro é *
 - **Tipos padrão** são criados num segundo lote (as regras só reconhecem o admin depois do primeiro lote).
 - Índices: `firestore.indexes.json`.
 - Backup JSON inclui clientes, aparelhos, serviços, tipos e valores (valores só no backup do admin).
+
+## Pacote 67 — `historico/{codigo}`
+Registro em texto de oportunidade paga excluída. O código do documento é o da oportunidade.
+Campos: `oportunidadeId`, `servico`, `local`, `valorCentavos` (inteiro ≥ 0), `pagoPor` (lista de nomes, até 20), `criadaEm`, `excluidaEm` (hora do servidor). Nenhum dado do cliente.
+Regras: só o dono lê e cria; criação só no mesmo lote que apaga a oportunidade paga; nunca se altera nem se apaga.
+`prestadores/{id}`: o dono pode apagar somente quando `externo == true` (sem login).

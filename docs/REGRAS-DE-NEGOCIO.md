@@ -567,3 +567,11 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Reserva:** "Ao tocar no link, sua vaga fica reservada por N minutos" (N vem das regras globais) só aparece quando a mensagem leva o link, porque a reserva começa ao abrir a página. Prestador sem login não recebe link nem aviso de reserva.
 - **2ª mensagem (Pix confirmado):** "Pagamento confirmado. Este cliente é seu.", nome do cliente, link do WhatsApp e uma dica de responder rápido. Continua sem endereço.
 - Sem chave Pix configurada, o passo do Pix some e os passos se renumeram.
+
+## Pacote 67 — Excluir oportunidades e prestadores sem login
+- **Lista de oportunidades limpa:** cada cartão tem um menu ⋮ (Arquivar/Desarquivar, Excluir, Selecionar). Os botões soltos por cartão foram removidos.
+- **Oportunidade aberta com pagamento** não pode ser arquivada nem excluída ("Cancele antes"). Aberta sem pagamento pode ser excluída como antes.
+- **Selecionar:** "Selecionar todas" marca só as oportunidades aptas da aba atual; barra fixa embaixo com "N selecionadas", Arquivar (Desarquivar nas Arquivadas) e Excluir.
+- **Confirmação única** para 1 ou várias: diz quantas deixam um registro no Histórico e quantas somem; dados do cliente são apagados; não dá para desfazer; devolução de Pix é feita fora do app.
+- **Histórico:** excluir uma oportunidade que teve pagamento apaga contato, envios, liberações e reservas e grava `historico/{código}` só em texto: data, serviço, cidade, valor (valor × pagantes) e quem pagou. Nunca guarda dados do cliente. É somente leitura, só o dono vê; aba "Histórico" aparece só quando há registros.
+- **Prestador sem login (externo):** o dono pode editar e excluir ("Excluir prestador", com confirmação; o Histórico mantém o nome). Prestador com login não é editado nem excluído pelo dono.

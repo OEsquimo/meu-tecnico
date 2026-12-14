@@ -156,7 +156,7 @@ export function confirmar({ titulo, mensagem = '', confirmar = 'Confirmar', canc
 
 /**
  * Janela com várias opções (ex.: escolher Waze ou Google Maps).
- * opcoes: [{ id, rotulo, href?, icone? }]. Se a opção tem href, abre o link.
+ * opcoes: [{ id, rotulo, href?, icone?, perigo?, desativado?, dica? }]. Se a opção tem href, abre o link.
  * Retorna o id escolhido ou null se cancelou.
  */
 export function escolher({ titulo, mensagem = '', opcoes, cancelar = 'Cancelar' }) {
@@ -169,7 +169,10 @@ export function escolher({ titulo, mensagem = '', opcoes, cancelar = 'Cancelar' 
       <div class="janela__acoes">
         ${opcoes.map((o) => (o.href
           ? html`<a class="janela__opcao" href="${o.href}" target="_blank" rel="noopener noreferrer" data-escolha="${o.id}">${o.rotulo}</a>`
-          : html`<button type="button" class="janela__opcao" data-escolha="${o.id}">${o.rotulo}</button>`))}
+          // Pacote 67: opção desativada (com a explicação embaixo) e opção em vermelho (Excluir)
+          : o.desativado
+            ? html`<div class="janela__opcao janela__opcao--desativada" aria-disabled="true"><span>${o.rotulo}${o.dica && html`<small>${o.dica}</small>`}</span></div>`
+            : html`<button type="button" class="janela__opcao ${o.perigo ? 'janela__opcao--perigo' : ''}" data-escolha="${o.id}">${o.rotulo}</button>`))}
         <button type="button" class="botao botao--bloco botao--secundario" data-escolha="">${cancelar}</button>
       </div>`);
     let escolhido = null;

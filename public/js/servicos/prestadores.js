@@ -53,3 +53,8 @@ export async function criarPrestadorExterno(dados) {
 export async function salvarPrestadorExterno(id, dados) {
   await gravar([op.atualizar(`${COLECAO}/${id}`, { ...dados, empresaNome: dados.nome, atualizadoEm: AGORA })]);
 }
+
+/** Dono: exclui um prestador SEM LOGIN que ele mesmo cadastrou (Pacote 67). O Histórico continua com o nome dele. */
+export async function excluirPrestadorExterno(id) {
+  await gravar([op.apagar(`${COLECAO}/${id}`)]);
+}

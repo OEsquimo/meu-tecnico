@@ -56,18 +56,21 @@ test('mensagem do contato do cliente: nome e link do WhatsApp, sem telefone solt
   assert.equal(m.split('\n').filter((l) => l.includes('wa.me')).length, 1);
 });
 
-import { acaoDaLista } from '../../public/js/dominio/oportunidades.js';
-test('lista do dono: um botão por caso (excluir, arquivar, desarquivar ou nenhum)', () => {
+import { acoesDaOportunidade } from '../../public/js/dominio/oportunidades.js';
+// Pacote 67: o menu ⋮ e a seleção usam as mesmas regras (antes: um botão por caso). Agora Excluir vale também com pagamento.
+test('lista do dono: o que cada oportunidade permite (arquivar, desarquivar, excluir)', () => {
   const futuro = new Date(Date.now() + 86400000);
   const passado = new Date(Date.now() - 86400000);
   const base = { vagas: 1, status: 'aberta', expiraEm: futuro };
-  assert.equal(acaoDaLista({ ...base, vagasPreenchidas: 0 }), 'excluir');
-  assert.equal(acaoDaLista({ ...base, vagasPreenchidas: 0, status: 'cancelada' }), 'excluir');
-  assert.equal(acaoDaLista({ ...base }), 'excluir', 'oportunidade antiga sem o campo vagasPreenchidas');
-  assert.equal(acaoDaLista({ ...base, vagas: 2, vagasPreenchidas: 1 }), null, 'aberta com pagamento: cancele antes');
-  assert.equal(acaoDaLista({ ...base, vagasPreenchidas: 1 }), 'arquivar', 'vagas preenchidas');
-  assert.equal(acaoDaLista({ ...base, vagas: 2, vagasPreenchidas: 1, status: 'cancelada' }), 'arquivar');
-  assert.equal(acaoDaLista({ ...base, vagas: 2, vagasPreenchidas: 1, expiraEm: passado }), 'arquivar');
-  assert.equal(acaoDaLista({ ...base, vagasPreenchidas: 1, arquivada: true }), 'desarquivar');
-  assert.equal(acaoDaLista({ ...base, vagasPreenchidas: 0, arquivada: true }), 'desarquivar');
+  const so = (o) => { const a = acoesDaOportunidade(o); return ['arquivar', 'desarquivar', 'excluir'].filter((k) => a[k]).join('+') || 'nada'; };
+  assert.equal(so({ ...base, vagasPreenchidas: 0 }), 'arquivar+excluir');
+  assert.equal(so({ ...base, vagasPreenchidas: 0, status: 'cancelada' }), 'arquivar+excluir');
+  assert.equal(so({ ...base }), 'arquivar+excluir', 'oportunidade antiga sem o campo vagasPreenchidas');
+  assert.equal(so({ ...base, vagas: 2, vagasPreenchidas: 1 }), 'nada', 'aberta com pagamento: cancele antes');
+  assert.equal(acoesDaOportunidade({ ...base, vagas: 2, vagasPreenchidas: 1 }).motivo, 'Cancele antes');
+  assert.equal(so({ ...base, vagasPreenchidas: 1 }), 'arquivar+excluir', 'vagas preenchidas');
+  assert.equal(so({ ...base, vagas: 2, vagasPreenchidas: 1, status: 'cancelada' }), 'arquivar+excluir');
+  assert.equal(so({ ...base, vagas: 2, vagasPreenchidas: 1, expiraEm: passado }), 'arquivar+excluir');
+  assert.equal(so({ ...base, vagasPreenchidas: 1, arquivada: true }), 'desarquivar+excluir');
+  assert.equal(so({ ...base, vagasPreenchidas: 0, arquivada: true }), 'desarquivar+excluir');
 });

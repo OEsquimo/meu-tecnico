@@ -1,6 +1,6 @@
 """
 PACOTE 60 (modo demonstração): serviços fixos + "Todos", "Outro serviço" só para quem faz todos, e a lista de oportunidades do dono com
-UM botão por caso (Excluir sem pagamento confirmado; Arquivar com pagamento confirmado; nada se aberta com pagamento).
+Menu ⋮ por cartão (Pacote 67): Arquivar/Desarquivar e Excluir; aberta com pagamento fica com as duas desativadas (cancele antes).
 Uso: node scripts/servir-local.mjs &  python3 testes/telas/pacote60.py
 """
 import sys, os
@@ -66,6 +66,15 @@ def texto(pag):
     return pag.inner_text("#conteudo").replace("\xa0", " ")
 
 
+def abrir_menu(pag, cx):
+    pag.click(cx + " button[aria-label='Mais opções']"); pag.wait_for_selector("dialog[open] .janela__opcao")
+    return [x.strip().replace("\n", " ") for x in pag.locator("dialog[open] .janela__opcao").all_inner_texts()]
+
+
+def no_menu(pag, cx, texto):
+    abrir_menu(pag, cx); pag.locator(f"dialog[open] button.janela__opcao:has-text('{texto}')").first.click(); pag.wait_for_timeout(500)
+
+
 def dialogo(pag, botao):
     pag.locator("dialog[open] button", has_text=botao).first.click(); pag.wait_for_timeout(1000)
 
@@ -113,13 +122,16 @@ with sync_playwright() as p:
     cod1 = a.url.split("/dono/oportunidades/")[1]
     ir(a, "/dono/oportunidades"); a.wait_for_selector("[data-oportunidade]")
     cx = f"[data-oportunidade='{cod1}']"
-    ok(a.locator(cx + " button").count() == 1 and a.locator(cx + " button:has-text('Excluir')").count() == 1, "sem pagamento: um botão só, 'Excluir'")
+    ok(a.locator(cx + " button").count() == 1, "cartão limpo: só o botão ⋮ (Pacote 67)")
+    ops = abrir_menu(a, cx)
+    ok([o.split(" ")[0] for o in ops] == ["Arquivar", "Excluir", "Selecionar"], f"menu ⋮: Arquivar, Excluir, Selecionar ({ops})")
+    a.keyboard.press("Escape"); a.wait_for_timeout(300)
     ok(a.locator("button:has-text('Arquivadas')").count() == 0, "sem arquivadas: não aparece a aba 'Arquivadas'")
-    a.click(cx + " button:has-text('Excluir')"); a.wait_for_timeout(500)
+    no_menu(a, cx, "Excluir")
     ok("não dá para desfazer" in a.inner_text("dialog[open]").lower(), "excluir pede confirmação")
     dialogo(a, "Voltar")
     ok(a.locator(cx).count() == 1, "'Voltar' não exclui")
-    a.click(cx + " button:has-text('Excluir')"); a.wait_for_timeout(400); dialogo(a, "Sim, excluir"); a.wait_for_timeout(800)
+    no_menu(a, cx, "Excluir"); dialogo(a, "Sim, excluir"); a.wait_for_timeout(800)
     ok(a.locator(cx).count() == 0, "excluída: sai da lista")
     resto = a.evaluate("""(c) => import('/js/nucleo/banco.js').then(async (m) => [await m.ler('oportunidades/' + c), await m.ler('oportunidades/' + c + '/privado/contato')])""", cod1)
     ok(resto[0] is None and resto[1] is None, "excluída de vez: oportunidade e contato do cliente apagados")
@@ -132,7 +144,7 @@ with sync_playwright() as p:
     a.click("button:has-text('Reservar por')"); a.wait_for_timeout(1500)
     trocar(a, "dono@meutecnico.app")
     ir(a, "/dono/oportunidades"); a.wait_for_selector(f"[data-oportunidade='{cod2}']")
-    a.click(f"[data-oportunidade='{cod2}'] button:has-text('Excluir')"); a.wait_for_timeout(400); dialogo(a, "Sim, excluir"); a.wait_for_timeout(800)
+    no_menu(a, f"[data-oportunidade='{cod2}']", "Excluir"); dialogo(a, "Sim, excluir"); a.wait_for_timeout(800)
     reservas = a.evaluate("""(c) => import('/js/nucleo/banco.js').then((m) => m.listar('reservas', { onde: [['oportunidadeId', '==', c]], limite: 10 }))""", cod2)
     ok(a.locator(f"[data-oportunidade='{cod2}']").count() == 0 and len(reservas) == 0, "reserva sem pagamento também foi apagada")
 
@@ -149,14 +161,18 @@ with sync_playwright() as p:
     a.locator("[data-reserva] button:has-text('Confirmar pagamento')").first.click(); a.wait_for_timeout(500); dialogo(a, "Sim, confirmar")
     ir(a, "/dono/oportunidades"); a.wait_for_selector(f"[data-oportunidade='{cod3}']")
     c3 = f"[data-oportunidade='{cod3}']"
-    ok(a.locator(c3 + " button").count() == 1 and a.locator(c3 + " button:has-text('Arquivar')").count() == 1 and a.locator(c3 + " button:has-text('Excluir')").count() == 0, "com pagamento confirmado: um botão só, 'Arquivar' (sem 'Excluir')")
-    a.click(c3 + " button:has-text('Arquivar')"); a.wait_for_timeout(1000)
+    ops = abrir_menu(a, c3)
+    ok(any(o.startswith("Arquivar") for o in ops) and any(o.startswith("Excluir") for o in ops), f"com pagamento confirmado: menu com Arquivar e Excluir (Pacote 67) ({ops})")
+    a.keyboard.press("Escape"); a.wait_for_timeout(300)
+    no_menu(a, c3, "Arquivar"); a.wait_for_timeout(600)
     ok(a.locator(c3).count() == 0 and "Arquivadas (1)" in texto(a) and "Ativas (0)" in texto(a), "arquivada: sai da lista principal e aparece a aba 'Arquivadas (1)'")
     a.click("button:has-text('Arquivadas')"); a.wait_for_timeout(400)
-    ok(a.locator(c3).count() == 1 and a.locator(c3 + " button:has-text('Desarquivar')").count() == 1 and a.locator(c3 + " button").count() == 1, "aba 'Arquivadas': a oportunidade, com 'Desarquivar'")
+    ops = abrir_menu(a, c3)
+    ok(a.locator(c3).count() == 1 and ops[0] == "Desarquivar" and ops[1] == "Excluir", f"aba 'Arquivadas': menu com 'Desarquivar' e 'Excluir' ({ops})")
+    a.keyboard.press("Escape"); a.wait_for_timeout(300)
     existe = a.evaluate("(c) => import('/js/nucleo/banco.js').then((m) => m.ler('oportunidades/' + c + '/privado/contato'))", cod3)
     ok(existe is not None, "arquivar não apaga nada (contato continua guardado)")
-    a.click(c3 + " button:has-text('Desarquivar')"); a.wait_for_timeout(1000)
+    no_menu(a, c3, "Desarquivar"); a.wait_for_timeout(1000)
     ok(a.locator(c3).count() == 1 and a.locator("button:has-text('Arquivadas')").count() == 0, "desarquivada: volta para a lista")
 
     # --- aberta com pagamento e mais de uma vaga: sem botão (cancele antes) ---
@@ -171,11 +187,15 @@ with sync_playwright() as p:
     a.wait_for_selector("[data-reserva]")
     a.locator("[data-reserva] button:has-text('Confirmar pagamento')").first.click(); a.wait_for_timeout(500); dialogo(a, "Sim, confirmar")
     ir(a, "/dono/oportunidades"); a.wait_for_selector(f"[data-oportunidade='{cod4}']")
-    ok(a.locator(f"[data-oportunidade='{cod4}'] button").count() == 0, "aberta com pagamento confirmado: sem botão (cancele antes)")
+    ops = abrir_menu(a, f"[data-oportunidade='{cod4}']")
+    ok("Cancele antes" in " ".join(ops) and a.locator("dialog[open] .janela__opcao--desativada").count() == 2, "aberta com pagamento confirmado: Arquivar e Excluir desativados, 'Cancele antes'")
+    a.keyboard.press("Escape"); a.wait_for_timeout(300)
     ir(a, "/dono/oportunidades/" + cod4)
     a.click("button:has-text('Cancelar oportunidade')"); a.wait_for_timeout(500); dialogo(a, "Sim")
     ir(a, "/dono/oportunidades"); a.wait_for_selector(f"[data-oportunidade='{cod4}']")
-    ok(a.locator(f"[data-oportunidade='{cod4}'] button:has-text('Arquivar')").count() == 1, "depois de cancelar aparece 'Arquivar'")
+    ops = abrir_menu(a, f"[data-oportunidade='{cod4}']")
+    ok(a.locator("dialog[open] button.janela__opcao:has-text('Arquivar')").count() == 1, "depois de cancelar o menu libera 'Arquivar'")
+    a.keyboard.press("Escape"); a.wait_for_timeout(300)
 
     ok(not erros, f"sem erros no console: {erros[:3]}")
     nav.close()
