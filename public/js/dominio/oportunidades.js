@@ -227,15 +227,50 @@ export function situacaoDaOportunidade(o, agora = new Date()) {
 }
 
 /**
- * Um botão só na lista do dono, conforme o caso (Pacote 60): 'desarquivar' se já está arquivada; 'excluir' se nenhum
- * pagamento foi confirmado; 'arquivar' se houve pagamento e a oportunidade já não está aberta; nada se está aberta com
- * pagamento (cancele antes).
+ * O que o dono pode fazer com uma oportunidade na lista (Pacote 67, menu ⋮ e barra de seleção):
+ * - arquivada: desarquivar e excluir;
+ * - aberta COM pagamento confirmado: nada (cancele antes);
+ * - qualquer outra: arquivar e excluir.
  */
-export function acaoDaLista(o, agora = new Date()) {
-  if (o.arquivada === true) return 'desarquivar';
-  if ((o.vagasPreenchidas || 0) === 0) return 'excluir';
-  return situacaoDaOportunidade(o, agora) === 'aberta' ? null : 'arquivar';
+export function acoesDaOportunidade(o, agora = new Date()) {
+  if (o.arquivada === true) return { arquivar: false, desarquivar: true, excluir: true, motivo: '' };
+  if ((o.vagasPreenchidas || 0) > 0 && situacaoDaOportunidade(o, agora) === 'aberta') return { arquivar: false, desarquivar: false, excluir: false, motivo: 'Cancele antes' };
+  return { arquivar: true, desarquivar: false, excluir: true, motivo: '' };
 }
+
+const dataCurta = (d) => { const t = ms(d); if (!t) return ''; const x = new Date(t); return `${String(x.getDate()).padStart(2, '0')}/${String(x.getMonth() + 1).padStart(2, '0')}/${x.getFullYear()}`; };
+
+/**
+ * Registro em texto que fica no Histórico quando se exclui uma oportunidade que já teve pagamento (Pacote 67):
+ * só data, serviço, local, valor e quem pagou. Nada do cliente (nome, telefone, endereço).
+ */
+export function registroDoHistorico(o, pagantes = []) {
+  const nomes = [...new Set(pagantes.map((p) => texto(p)).filter(Boolean))].slice(0, 20);
+  return {
+    oportunidadeId: o.id,
+    servico: texto(o.servico).slice(0, 200),
+    local: localDaOportunidade(o).slice(0, 200),
+    valorCentavos: (o.valorCentavos || 0) * Math.max(1, nomes.length),
+    pagoPor: nomes,
+    criadaEm: o.criadoEm,
+  };
+}
+
+/** As duas linhas de um registro do Histórico: "12/12/2026 · serviço" e "Recife/PE · R$ 5,00 · pago por A e B". */
+export function linhasDoHistorico(h) {
+  const quem = h.pagoPor || [];
+  const nomes = quem.length > 1 ? `${quem.slice(0, -1).join(', ')} e ${quem.at(-1)}` : quem[0] || '';
+  return {
+    titulo: [dataCurta(h.criadaEm), h.servico].filter(Boolean).join(' · '),
+    sub: [h.local, formatarReais(h.valorCentavos), nomes && `pago por ${nomes}`].filter(Boolean).join(' · '),
+  };
+}
+
+/** Quantas viram registro no Histórico (já tiveram pagamento) e quantas somem por completo. */
+export const resumoDaExclusao = (lista) => {
+  const comRegistro = lista.filter((o) => (o.vagasPreenchidas || 0) > 0).length;
+  return { comRegistro, completas: lista.length - comRegistro };
+};
 
 export const ROTULOS_STATUS = { aberta: 'Aberta', cancelada: 'Cancelada', expirada: 'Expirada', esgotada: 'Vagas preenchidas' };
 export const TONS_STATUS = { aberta: 'verde', cancelada: '', expirada: 'amarelo', esgotada: '' };

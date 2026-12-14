@@ -1418,7 +1418,8 @@ test('pacote 60: o dono exclui a oportunidade sem pagamento confirmado, com tudo
   });
 });
 
-test('pacote 60: com pagamento confirmado nada é excluído (só arquiva)', async () => {
+// Pacote 67: apagar item solto de uma oportunidade paga continua proibido; só vale junto com o registro no Histórico (testes abaixo)
+test('pacote 60: com pagamento confirmado nada é excluído sem o registro no Histórico', async () => {
   await semear(); await semearOportunidade({ destinatarios: [E], vagasPreenchidas: 1 });
   await semearVaga({ reserva: { status: 'confirmado', decididoPor: DONO, decididoPorNome: 'Dono', decididoEm: dia(-1) } });
   await env.withSecurityRulesDisabled(async (ctx) => {
@@ -1523,4 +1524,70 @@ test('pacote 64: a oportunidade aceita estado e ponto da cidade do cliente; valo
   await assertFails(c({ estado: 'Sao Paulo' }), 'estado tem que ser a sigla');
   await assertFails(c({ estado: 'SP', lat: 99, lng: -47 }), 'latitude fora do Brasil');
   await assertFails(c({ estado: 'SP', lat: -22.9, lng: 10 }), 'longitude fora do Brasil');
+});
+
+// ---------------------------------------------------------------------------
+// Pacote 67 — Excluir oportunidade paga (com registro em texto no Histórico) e excluir prestador sem login
+// ---------------------------------------------------------------------------
+const historicoDoc = (extra = {}) => ({ oportunidadeId: COD, servico: 'Ar condicionado · Instalação', local: 'Recife/PE — Madalena', valorCentavos: 500, pagoPor: ['Eletrical clima'], criadaEm: dia(-3), excluidaEm: serverTimestamp(), ...extra });
+
+async function semearPaga() {
+  await semear(); await semearOportunidade({ destinatarios: [E], vagasPreenchidas: 1 });
+  await semearVaga({ reserva: { status: 'confirmado', decididoPor: DONO, decididoPorNome: 'Dono', decididoEm: dia(-1) } });
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), `oportunidades/${COD}/liberados/${E}`), { codigo: MT1, criadoEm: dia(-1) });
+  });
+}
+
+test('pacote 67: o dono exclui a oportunidade PAGA num lote que cria o registro em texto no Histórico', async () => {
+  const lote = (u, { comHistorico = true, extra = {} } = {}) => {
+    const db = como(u); const b = writeBatch(db);
+    if (comHistorico) b.set(doc(db, `historico/${COD}`), historicoDoc(extra));
+    b.delete(doc(db, `reservas/${MT1}`));
+    b.delete(doc(db, `oportunidades/${COD}/liberados/${E}`));
+    b.delete(doc(db, `oportunidades/${COD}/reserva/atual`));
+    b.delete(doc(db, `oportunidades/${COD}/privado/contato`));
+    b.delete(doc(db, `oportunidades/${COD}`));
+    return b.commit();
+  };
+  await semearPaga(); await assertFails(lote(DONO, { comHistorico: false }), 'sem o registro no mesmo lote não apaga');
+  await semearPaga(); await assertFails(lote(ADMIN), 'prestador não exclui');
+  await semearPaga(); await assertFails(lote(TEC), 'técnico não exclui');
+  await semearPaga(); await assertFails(lote(DONO, { extra: { clienteNome: 'Maria' } }), 'o registro não pode levar dado do cliente');
+  await semearPaga(); await assertSucceeds(lote(DONO));
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    assert.equal((await getDoc(doc(db, `oportunidades/${COD}`))).exists(), false);
+    assert.equal((await getDoc(doc(db, `oportunidades/${COD}/privado/contato`))).exists(), false);
+    assert.equal((await getDoc(doc(db, `reservas/${MT1}`))).exists(), false);
+    assert.equal((await getDoc(doc(db, `historico/${COD}`))).exists(), true);
+  });
+});
+
+test('pacote 67: Histórico — só o dono lê e cria; valores válidos; nunca muda nem some', async () => {
+  const criar = (u, extra) => setDoc(doc(como(u), `historico/${COD}`), historicoDoc(extra));
+  await semear(); await assertFails(criar(ADMIN), 'prestador não cria');
+  await semear(); await assertFails(criar(TEC), 'técnico não cria');
+  await semear(); await assertFails(criar(DONO, { oportunidadeId: 'OUTRO2345' }), 'código diferente do documento');
+  await semear(); await assertFails(criar(DONO, { valorCentavos: 5.5 }), 'valor não inteiro');
+  await semear(); await assertFails(criar(DONO, { valorCentavos: -1 }), 'valor negativo');
+  await semear(); await assertFails(criar(DONO, { servico: 'x'.repeat(201) }), 'serviço longo');
+  await semear(); await assertFails(criar(DONO, { pagoPor: 'Eletrical' }), 'pagoPor tem que ser lista');
+  await semear(); await assertFails(criar(DONO, { excluidaEm: dia(-1) }), 'data da exclusão tem que ser a do servidor');
+  await semear(); await assertFails(criar(DONO, { telefone: '5581999999999' }), 'campo a mais');
+  await semear(); await assertSucceeds(criar(DONO));
+  await assertFails(criar(DONO), 'não recria nem sobrescreve');
+  await assertSucceeds(getDoc(doc(como(DONO), `historico/${COD}`)));
+  await assertFails(getDoc(doc(como(ADMIN), `historico/${COD}`)), 'prestador não lê o Histórico');
+  await assertFails(updateDoc(doc(como(DONO), `historico/${COD}`), { servico: 'outro' }), 'não edita');
+  await assertFails(deleteDoc(doc(como(DONO), `historico/${COD}`)), 'não apaga');
+});
+
+test('pacote 67: o dono exclui só o prestador SEM LOGIN; quem tem login não é excluído por ninguém', async () => {
+  await semear(); await semearExterno();
+  await assertFails(deleteDoc(doc(como(ADMIN), `prestadores/${EXT}`)), 'prestador não exclui o sem login');
+  await assertSucceeds(deleteDoc(doc(como(DONO), `prestadores/${EXT}`)));
+  await semear();
+  await assertFails(deleteDoc(doc(como(DONO), `prestadores/${E}`)), 'o dono não exclui prestador com login');
+  await assertFails(deleteDoc(doc(como(ADMIN), `prestadores/${E}`)), 'nem o próprio prestador (ele só sai da rede ou pausa)');
 });
