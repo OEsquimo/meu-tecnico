@@ -87,7 +87,7 @@ export default async function montar(ctx) {
         <h3>Prestadores escolhidos (${o.destinatarios.length})</h3>
         ${o.destinatarios.map((eid) => {
           const p = porId.get(eid);
-          if (!p) return html`<p class="texto-suave">Prestador removido (${eid})</p>`;
+          if (!p) return html`<p class="texto-suave">Prestador excluído${reservas.find((r) => r.empresaId === eid)?.empresaNome ? ` (${reservas.find((r) => r.empresaId === eid).empresaNome})` : ''}</p>`;
           const e = envios[eid] || { primeira: 'nenhuma', contato: 'nenhuma' };
           const semLogin = p.externo === true;
           return html`<div class="pilha pilha--pequena" data-prestador="${eid}">

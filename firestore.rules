@@ -244,7 +244,8 @@ service cloud.firestore {
               && request.resource.data.pausadoPeloDono is bool
               && request.resource.data.atualizadoEm == request.time);
 
-      allow delete: if false;
+      // o dono exclui só o prestador SEM LOGIN que ele mesmo cadastrou (Pacote 67); quem tem login é dono do próprio perfil
+      allow delete: if ehDonoApp() && resource.data.get('externo', false) == true;
     }
 
     // -------------------------------------------------------------------------
@@ -279,8 +280,12 @@ service cloud.firestore {
     function reservaPath(c) { return /databases/$(database)/documents/reservas/$(c); }
     function prestadorPath(id) { return /databases/$(database)/documents/prestadores/$(id); }
     // contato do cliente liberado: a vaga é desta empresa e a reserva dela foi confirmada pelo dono
-    // o dono só apaga a oportunidade (e o que é dela) enquanto nenhuma vaga foi paga (Pacote 60)
-    function semPagamentoConfirmado(cod) { return ehDonoApp() && get(opPath(cod)).data.get('vagasPreenchidas', 0) == 0; }
+    // Pacote 67: o dono apaga a oportunidade (e o que é dela) mesmo com pagamento, desde que o registro em texto
+    // (historico/{codigo}) nasça no mesmo lote; sem pagamento apaga direto (Pacote 60).
+    function historicoPath(cod) { return /databases/$(database)/documents/historico/$(cod); }
+    function podeApagarDaOportunidade(cod) {
+      return ehDonoApp() && (get(opPath(cod)).data.get('vagasPreenchidas', 0) == 0 || existsAfter(historicoPath(cod)));
+    }
     function contatoLiberado(cod) {
       return exists(liberadoPath(cod, dadosUsuario().empresaId))
         || (exists(vagaPath(cod))
@@ -339,8 +344,8 @@ service cloud.firestore {
         && request.resource.data.arquivada is bool
         && request.resource.data.atualizadoEm == request.time;
 
-      // o dono exclui só quando nenhum pagamento foi confirmado (Pacote 60); o que já rendeu pagamento só se arquiva
-      allow delete: if ehDonoApp() && resource.data.get('vagasPreenchidas', 0) == 0;
+      // o dono exclui; se já houve pagamento, o registro em texto (historico/{codigo}) tem que ser criado no mesmo lote (Pacote 67)
+      allow delete: if ehDonoApp() && (resource.data.get('vagasPreenchidas', 0) == 0 || existsAfter(historicoPath(codigo)));
 
       // A "vaga": quem está com a oportunidade agora (uma só por oportunidade).
       match /reserva/{doc} {
@@ -379,7 +384,7 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['empresaId', 'codigo', 'informado', 'expiraEm', 'atualizadoEm'])
             && request.resource.data.atualizadoEm == request.time));
 
-        allow delete: if semPagamentoConfirmado(codigo);
+        allow delete: if podeApagarDaOportunidade(codigo);
       }
 
       match /privado/{doc} {
@@ -397,7 +402,7 @@ service cloud.firestore {
           && request.resource.data.consentimento == true
           && request.resource.data.criadoEm == request.time;
         allow update: if false;
-        allow delete: if semPagamentoConfirmado(codigo);
+        allow delete: if podeApagarDaOportunidade(codigo);
       }
 
       // Quem já teve o contato liberado (Pacote 57): o dono grava ao confirmar o pagamento; vale para qualquer número de vagas.
@@ -408,7 +413,7 @@ service cloud.firestore {
           && codigoMT(request.resource.data.codigo)
           && request.resource.data.criadoEm == request.time;
         allow update: if false;
-        allow delete: if semPagamentoConfirmado(codigo);
+        allow delete: if podeApagarDaOportunidade(codigo);
       }
 
       // Acompanhamento do envio das mensagens de WhatsApp (Pacote 57): só o dono lê e grava.
@@ -421,8 +426,26 @@ service cloud.firestore {
           && request.resource.data.segunda in ['nenhuma', 'preparada', 'enviada']
           && (!('contato' in request.resource.data) || request.resource.data.contato in ['nenhuma', 'preparada', 'enviada'])
           && request.resource.data.atualizadoEm == request.time;
-        allow delete: if semPagamentoConfirmado(codigo);
+        allow delete: if podeApagarDaOportunidade(codigo);
       }
+    }
+
+    // -------------------------------------------------------------------------
+    // HISTÓRICO (Pacote 67): historico/{codigo}. Registro em texto de uma oportunidade paga que o dono excluiu.
+    // Só o dono lê e cria (no mesmo lote da exclusão); nunca muda e nunca some. Sem dados do cliente.
+    // -------------------------------------------------------------------------
+    match /historico/{codigo} {
+      allow read: if ehDonoApp();
+      allow create: if ehDonoApp()
+        && request.resource.data.keys().hasOnly(['oportunidadeId', 'servico', 'local', 'valorCentavos', 'pagoPor', 'criadaEm', 'excluidaEm'])
+        && request.resource.data.oportunidadeId == codigo
+        && request.resource.data.servico is string && request.resource.data.servico.size() <= 200
+        && request.resource.data.local is string && request.resource.data.local.size() <= 200
+        && request.resource.data.valorCentavos is int && request.resource.data.valorCentavos >= 0
+        && request.resource.data.pagoPor is list && request.resource.data.pagoPor.size() <= 20
+        && request.resource.data.excluidaEm == request.time
+        && !exists(/databases/$(database)/documents/historico/$(codigo));
+      allow update, delete: if false;
     }
 
     // -------------------------------------------------------------------------
@@ -487,7 +510,7 @@ service cloud.firestore {
               && request.resource.data.decididoPorNome is string && request.resource.data.decididoPorNome.size() <= 100);
 
       // o dono apaga reservas que não foram pagas (Pacote 60); a confirmada fica como registro
-      allow delete: if ehDonoApp() && resource.data.status != 'confirmado';
+      allow delete: if ehDonoApp() && (resource.data.status != 'confirmado' || existsAfter(historicoPath(resource.data.oportunidadeId)));
     }
 
     // -------------------------------------------------------------------------
