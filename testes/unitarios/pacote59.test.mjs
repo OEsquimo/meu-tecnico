@@ -75,11 +75,11 @@ test('1ª mensagem: com link para quem tem login, só "PAGUEI" para quem não te
   const o = { servicos: ['Limpeza'], cidade: 'Recife', bairro: 'Boa Viagem', aparelhos: 1, tipoAtendimento: 'industrial', valorCentavos: 4000 };
   const args = { prestadorNome: 'Ana', oportunidade: o, clienteNome: 'Maria Souza', clienteWhatsapp: '5581988774321', pix: { chave: 'a@b.com', tipoRotulo: '', titular: '', instituicao: '' } };
   const com = mensagemParcial({ ...args, link: 'https://x.app/#/o/ABCD2345' });
-  assert.match(com, /toque no link: https:\/\/x\.app/);
+  assert.match(com, /toque aqui: https:\/\/x\.app/);
   assert.match(com, /Industrial/);
   const sem = mensagemParcial({ ...args, link: '' });
   assert.doesNotMatch(sem, /link|http/);
-  assert.match(sem, /responda PAGUEI/);
+  assert.match(sem, /Responda \*PAGUEI\*/);
 });
 
 test('estado do envio: o antigo "preparada" conta como não enviada', () => {

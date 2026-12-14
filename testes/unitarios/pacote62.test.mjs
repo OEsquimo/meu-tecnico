@@ -84,9 +84,9 @@ test('oportunidade guarda equipamento e acesso (acesso só se informado)', () =>
 test('1ª mensagem mostra equipamento e acesso; sem acesso, sem a linha', () => {
   const o = { servico: 'Geladeira · Carga de gás', servicos: ['Carga de gás'], equipamento: 'Geladeira', acesso: 'dificil', aparelhos: 1, tipoAtendimento: 'comercial', cidade: 'Recife', bairro: 'Boa Viagem', resumo: 'Não gela', valorCentavos: 4000 };
   const m = (x) => mensagemParcial({ prestadorNome: 'Ana', oportunidade: { ...o, ...x }, clienteNome: 'Maria Souza', clienteWhatsapp: '5581988774321', pix: null, link: '' });
-  assert.match(m(), /Equipamento: Geladeira/); assert.match(m(), /Dificuldade de acesso: Difícil/); assert.match(m(), /Não gela/);
+  assert.match(m(), /🧊 Geladeira · Carga de gás/); assert.match(m(), /Dificuldade de acesso: Difícil/); assert.match(m(), /Não gela/);
   assert.doesNotMatch(m({ acesso: undefined }), /Dificuldade de acesso/);
-  assert.ok(m().indexOf('Equipamento') < m().indexOf('🔧'), 'equipamento vem antes do serviço (Pacote 63)');
+  assert.doesNotMatch(m(), /🔧/, 'Pacote 66: equipamento e serviço numa linha só (equipamento primeiro)');
 });
 
 test('oportunidade antiga (sem o campo equipamento): só serviços de ar condicionado = ar condicionado', () => {

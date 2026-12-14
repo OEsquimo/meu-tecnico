@@ -561,3 +561,9 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Quem recebe:** todo prestador de ar condicionado (marcou ao menos um dos 3 serviços do perfil) recebe qualquer serviço da lista. O perfil do prestador não muda. A contagem "N prestadores fazem este equipamento" aparece ao escolher o equipamento, como nos outros.
 - **Título da oportunidade:** sempre "Equipamento · serviços" (ex.: "Ar condicionado · Carga de gás (recarga)"). Oportunidades antigas continuam como estavam.
 - **Dificuldade de acesso ao equipamento (opcional):** só os três botões Fácil, Médio e Difícil, sem as explicações. Aparece como "Dificuldade de acesso" no detalhe do dono, na página do prestador e na 1ª mensagem.
+
+## Pacote 66 — Mensagens de WhatsApp que vendem o serviço
+- **1ª mensagem (antes do Pix):** abre com "Surgiu um cliente para você na rede Meu Técnico"; equipamento e serviços numa linha só ("🧊 Ar condicionado · Instalação"); explica que a indicação custa R$ X e que **o contato completo do cliente é liberado assim que o Pix for confirmado**; diz a regra das vagas ("Atende quem pagar primeiro" com 1 vaga; "São N vagas: atende quem pagar primeiro" com 2 ou mais); e termina em **"Como garantir"** com passos numerados: 1) pagar o Pix (chave, titular, instituição), 2) responder PAGUEI (ou tocar no link), 3) receber o contato.
+- **Reserva:** "Ao tocar no link, sua vaga fica reservada por N minutos" (N vem das regras globais) só aparece quando a mensagem leva o link, porque a reserva começa ao abrir a página. Prestador sem login não recebe link nem aviso de reserva.
+- **2ª mensagem (Pix confirmado):** "Pagamento confirmado. Este cliente é seu.", nome do cliente, link do WhatsApp e uma dica de responder rápido. Continua sem endereço.
+- Sem chave Pix configurada, o passo do Pix some e os passos se renumeram.

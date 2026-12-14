@@ -8,6 +8,7 @@
 //          todos desmarcados. Ao criar, abre a oportunidade (onde o dono prepara e confere as mensagens de WhatsApp).
 // =============================================================================
 import { html, mostrar, aoClicar, aoEnviar, lerCampos, mostrarErrosNosCampos, limparErrosGerais, comCarregando } from '../nucleo/ui.js';
+import { minutosDaReserva } from '../dominio/reservas.js';
 import { cabecalho, campoTexto, campoTextoLongo, campoSelecao, campoPilulas, interruptor, botao, aviso, esqueletos } from '../nucleo/componentes.js';
 import { mostrarFalha } from './_auxiliar-admin.js';
 import { campoListaComBusca, ligarListaComBusca } from './_lista-com-busca.js';
@@ -150,7 +151,7 @@ export default async function montar(ctx) {
     const previa = (valor) => {
       const p1 = validarPassoServicos(ficha); const p3 = validarPassoEnvio({ valor, vagas: ficha.vagas, expiraHoras: ficha.expiraHoras, destinatarios: ['x'] });
       const o = { servico: p1.dados.servicos.join(' + '), servicos: p1.dados.servicos, equipamento: p1.dados.equipamento, acesso: p1.dados.acesso, tipoAtendimento: p1.dados.tipoAtendimento, aparelhos: p1.dados.aparelhos, resumo: p1.dados.resumo, estado: cli.dados.estado, cidade: cli.dados.cidade, bairro: cli.dados.bairro, valorCentavos: p3.dados.valorCentavos };
-      return mensagemParcial({ prestadorNome: 'NOME DO PRESTADOR', oportunidade: o, clienteNome: cli.contato.nome, clienteWhatsapp: cli.contato.whatsapp, pix, link: `${base}#/o/CÓDIGO` });
+      return mensagemParcial({ prestadorNome: 'NOME DO PRESTADOR', oportunidade: o, clienteNome: cli.contato.nome, clienteWhatsapp: cli.contato.whatsapp, pix, minutos: minutosDaReserva(regras), link: `${base}#/o/CÓDIGO` });
     };
     mostrar(raiz, html`
       ${cabecalho({ titulo: 'Quem recebe?', voltarPara: '#/dono/oportunidades/nova' })}
