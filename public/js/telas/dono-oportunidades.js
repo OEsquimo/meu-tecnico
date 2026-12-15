@@ -3,7 +3,7 @@
 // =============================================================================
 import { html, mostrar, aoClicar, confirmar, escolher, comCarregando, toast, mostrarErro } from '../nucleo/ui.js';
 import { cabecalho, botao, esqueletos, estadoVazio, selo, itemLista } from '../nucleo/componentes.js';
-import { mostrarFalha, seta } from './_auxiliar-admin.js';
+import { mostrarFalha } from './_auxiliar-admin.js';
 import { listarOportunidades, excluirOportunidades, arquivarOportunidades, listarHistorico } from '../servicos/oportunidades.js';
 import { ROTULOS_STATUS, TONS_STATUS, localDaOportunidade, situacaoDaOportunidade, acoesDaOportunidade, resumoDaExclusao, linhasDoHistorico } from '../dominio/oportunidades.js';
 import { formatarReais } from '../dominio/dinheiro.js';
@@ -29,14 +29,14 @@ export default async function montar(ctx) {
 
   const cartao = (o) => {
     const situacao = situacaoDaOportunidade(o);
-    const direita = html`${conferir.has(o.id) ? selo('Conferir pagamento', 'amarelo') : selo(ROTULOS_STATUS[situacao], TONS_STATUS[situacao] || '')}`;
+    const estado = conferir.has(o.id) ? selo('Conferir pagamento', 'amarelo') : selo(ROTULOS_STATUS[situacao], TONS_STATUS[situacao] || '');
     const a = acoesDaOportunidade(o);
     const podeMarcar = a.excluir || a.desarquivar; // aberta com pagamento: cancele antes
-    const item = itemLista({ acao: selecionando ? (podeMarcar ? 'marcar' : '') : 'abrir', dados: { id: o.id }, avatarNome: o.servico, titulo: o.servico, sub: `${localDaOportunidade(o)} · ${formatarReais(o.valorCentavos)} · ${o.destinatarios.length} prestador(es)`, direita: html`${direita}${!selecionando && seta}` });
+    const item = itemLista({ acao: selecionando ? (podeMarcar ? 'marcar' : '') : 'abrir', dados: { id: o.id }, titulo: o.servico, sub: `${localDaOportunidade(o)} · ${formatarReais(o.valorCentavos)} · ${o.destinatarios.length} prestador(es)`, abaixo: estado });
     if (selecionando) {
       return html`<div class="item-selecionavel" data-oportunidade="${o.id}"><input type="checkbox" data-acao="marcar" data-id="${o.id}" ${marcadas.has(o.id) ? 'checked' : ''} ${podeMarcar ? '' : 'disabled'} aria-label="Selecionar ${o.servico}">${item}</div>`;
     }
-    return html`<div class="linha-cartao" data-oportunidade="${o.id}">${item}${botao({ soIcone: true, iconeNome: 'mais-opcoes', variante: 'fantasma', acao: 'menu', dados: { id: o.id }, rotulo: 'Mais opções' })}</div>`;
+    return html`<div class="cartao-com-menu" data-oportunidade="${o.id}">${item}${botao({ soIcone: true, iconeNome: 'mais-opcoes', variante: 'fantasma', acao: 'menu', dados: { id: o.id }, rotulo: 'Mais opções' })}</div>`;
   };
 
   function desenhar() {

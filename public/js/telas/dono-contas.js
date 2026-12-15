@@ -52,7 +52,7 @@ export default async function montar(ctx) {
           const s = situacaoConta(e, regras);
           return itemLista({
             acao: 'abrir', dados: { id: e.id }, avatarNome: e.nome, titulo: e.nome,
-            sub: `${e.emailAdmin || ''} · ${nomeDoPlano(e.planoId)}`, direita: html`${seloSituacao(s, rotuloSituacao(s))}${seta}`,
+            sub: `${e.emailAdmin || ''} · ${nomeDoPlano(e.planoId)}`, abaixo: seloSituacao(s, rotuloSituacao(s)), direita: seta,
           });
         })}`);
     };

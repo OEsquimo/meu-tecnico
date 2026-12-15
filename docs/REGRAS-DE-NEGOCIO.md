@@ -575,3 +575,8 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Confirmação única** para 1 ou várias: diz quantas deixam um registro no Histórico e quantas somem; dados do cliente são apagados; não dá para desfazer; devolução de Pix é feita fora do app.
 - **Histórico:** excluir uma oportunidade que teve pagamento apaga contato, envios, liberações e reservas e grava `historico/{código}` só em texto: data, serviço, cidade, valor (valor × pagantes) e quem pagou. Nunca guarda dados do cliente. É somente leitura, só o dono vê; aba "Histórico" aparece só quando há registros.
 - **Prestador sem login (externo):** o dono pode editar e excluir ("Excluir prestador", com confirmação; o Histórico mantém o nome). Prestador com login não é editado nem excluído pelo dono.
+
+## Pacote 69 — Listas e detalhe sem texto espremido
+- **Cartão de oportunidade:** título na linha inteira; local, valor e nº de prestadores embaixo; selo de status abaixo do texto; menu ⋮ dentro do cartão no canto; sem círculo de iniciais e sem seta (o cartão inteiro abre o detalhe).
+- **Contas, Prestadores e Pedidos (painel do dono):** o selo de situação passa para baixo do texto (antes ficava ao lado e esmagava nome e e-mail). Avatar e seta continuam nessas listas.
+- **Detalhe da oportunidade:** o nome do serviço aparece só no título da página; o cartão começa pelo selo de status (numa linha); dados do cartão e do cliente com o rótulo em cima e o valor na largura toda.

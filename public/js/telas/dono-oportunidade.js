@@ -65,7 +65,7 @@ export default async function montar(ctx) {
       ${situacao === 'expirada' && aviso({ tom: 'amarelo', texto: 'O prazo desta oportunidade acabou. Nenhum prestador novo consegue reservar.' })}
       ${situacao === 'esgotada' && aviso({ tom: 'verde', texto: 'Todas as vagas foram preenchidas.' })}
       <section class="cartao pilha pilha--pequena">
-        <div class="linha linha--entre"><h2>${o.servico}</h2>${selo(ROTULOS_STATUS[situacao], TONS_STATUS[situacao] || '')}</div>
+        <div class="linha">${selo(ROTULOS_STATUS[situacao], TONS_STATUS[situacao] || '')}</div>
         ${listaDeDados([
           // o título já traz o equipamento nos que não são ar condicionado ("Geladeira · Carga de gás"); a linha só aparece quando falta
           ...(equipamentoDaOportunidade(o) && !String(o.servico).startsWith(equipamentoDaOportunidade(o)) ? [['Equipamento', equipamentoDaOportunidade(o)]] : []),
@@ -77,11 +77,11 @@ export default async function montar(ctx) {
           ['Valor da indicação', formatarReais(o.valorCentavos)],
           ...(o.resumo ? [['Resumo', o.resumo]] : []),
           ['Código', o.id],
-        ])}
+        ], { empilhada: true })}
       </section>
       <section class="cartao pilha pilha--pequena">
         <h3>Cliente (só você vê)</h3>
-        ${contato ? listaDeDados([['Nome', contato.nome], ['WhatsApp', formatarTelefone(contato.whatsapp)], ...(contato.rua ? [['Endereço', `${contato.rua}, ${contato.numero}${contato.complemento ? ` — ${contato.complemento}` : ''}`]] : []), ...(contato.referencia ? [['Referência', contato.referencia]] : []), ...(contato.observacoes ? [['Observações', contato.observacoes]] : []), ...(contato.consentimento ? [['Autorização', 'O cliente autorizou compartilhar']] : [])]) : html`<p class="texto-suave">Contato indisponível.</p>`}
+        ${contato ? listaDeDados([['Nome', contato.nome], ['WhatsApp', formatarTelefone(contato.whatsapp)], ...(contato.rua ? [['Endereço', `${contato.rua}, ${contato.numero}${contato.complemento ? ` — ${contato.complemento}` : ''}`]] : []), ...(contato.referencia ? [['Referência', contato.referencia]] : []), ...(contato.observacoes ? [['Observações', contato.observacoes]] : []), ...(contato.consentimento ? [['Autorização', 'O cliente autorizou compartilhar']] : [])], { empilhada: true }) : html`<p class="texto-suave">Contato indisponível.</p>`}
       </section>
       <section class="cartao pilha pilha--pequena">
         <h3>Prestadores escolhidos (${o.destinatarios.length})</h3>

@@ -176,13 +176,14 @@ export function avatar(nome, variante = '') {
 }
 
 /** Linha de lista clicável (cliente, aparelho, funcionário...). */
-export function itemLista({ href = '', avatarNome = '', avatarVariante = '', titulo, sub = '', direita = null, inativo = false, acao = '', dados = {} }) {
+export function itemLista({ href = '', avatarNome = '', avatarVariante = '', titulo, sub = '', direita = null, abaixo = null, inativo = false, acao = '', dados = {} }) {
   const atributosDados = Object.entries(dados).map(([k, v]) => `data-${esc(k)}="${esc(v)}"`).join(' ');
   const conteudo = html`
     ${avatarNome && avatar(avatarNome, avatarVariante)}
     <div class="item-lista__textos">
       <div class="item-lista__titulo">${titulo}</div>
       ${sub && html`<div class="item-lista__sub">${sub}</div>`}
+      ${abaixo && html`<div class="item-lista__abaixo">${abaixo}</div>`}
     </div>
     ${direita}`;
   const classe = `item-lista ${inativo ? 'item-lista--inativo' : ''}`;

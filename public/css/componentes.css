@@ -939,6 +939,12 @@ textarea.campo__entrada {
 .linha-cartao { display: flex; align-items: center; gap: 4px; }
 .linha-cartao > :first-child { flex: 1; min-width: 0; }
 
+/* Pacote 69: selo/aviso abaixo do texto (o título usa a linha inteira) e menu ⋮ dentro do cartão */
+.item-lista__abaixo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; }
+.cartao-com-menu { position: relative; }
+.cartao-com-menu > .item-lista { padding-right: 52px; }
+.cartao-com-menu > .botao { position: absolute; top: 4px; right: 4px; }
+
 /* ---------- Tabelas (painel do dono) ---------- */
 .tabela-rolagem {
   overflow-x: auto;
