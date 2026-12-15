@@ -45,7 +45,7 @@ export default async function montar(ctx) {
           : lista.map((p) => itemLista({
             acao: 'abrir', dados: { id: p.id }, avatarNome: p.empresaNome, titulo: p.empresaNome,
             sub: `${p.codigo} · ${p.planoNome} · ${formatarReais(p.valorCentavos)} · ${ROTULOS_DO_TIPO[p.tipo] || ''} · ${formatarDataBR(p.criadoEm)}`,
-            direita: html`${selo(ROTULOS_DO_STATUS[p.status] || p.status, TONS[p.status] ?? '')}${ehAntigo(p) ? html`<span class="texto-pequeno texto-erro">há ${diasDoPedido(p)} dias</span>` : ''}${seta}`,
+            abaixo: html`${selo(ROTULOS_DO_STATUS[p.status] || p.status, TONS[p.status] ?? '')}${ehAntigo(p) ? html`<span class="texto-pequeno texto-erro">há ${diasDoPedido(p)} dias</span>` : ''}`, direita: seta,
           }))}
       </div>`);
   }

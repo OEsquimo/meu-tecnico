@@ -37,7 +37,7 @@ export default async function montar(ctx) {
         return itemLista({
           acao: 'abrir', dados: { id: p.id }, avatarNome: p.nome, titulo: p.nome,
           sub: `${textoDoLocal(p)} · ${textoDoRaio(p)} · ${resumoDosServicos(p)}${ehPrestadorExterno(p) ? ' · só WhatsApp' : ''}`,
-          direita: html`${selo(ROTULOS_DA_SITUACAO[sit], TONS_DA_SITUACAO[sit])}${seta}`,
+          abaixo: selo(ROTULOS_DA_SITUACAO[sit], TONS_DA_SITUACAO[sit]), direita: seta,
         });
       })}`);
   }
