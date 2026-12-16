@@ -690,6 +690,70 @@ async function conferirTecnicosAoInformar({ empresaId, abertas, alvo, duracao })
   }
 }
 
+/** Dados de cálculo de uma linha (duração e técnicos) no formato que a conferência de agenda usa. */
+function linhaParaConferir(l) {
+  return {
+    duracaoMin: duracaoDoServico(l),
+    tecnicos: tecnicosDoServico(l).map((uid, i) => ({ uid, nome: nomesDosTecnicos(l)[i] || '' })),
+  };
+}
+
+/**
+ * Pacote 72 — "Reagendar" no menu ⋮ de UM serviço: confere se os técnicos dele estão livres no novo dia e hora.
+ * Devolve o aviso (texto) ou '' se está tudo livre. Não grava nada.
+ */
+export async function conferirHorarioDoServico({ empresaId, linha, data, hora, regras = null }) {
+  try {
+    await verificarDisponibilidade({ empresaId, inicio: combinarDataHora(data, hora), linhas: [linhaParaConferir(linha)], ignorarLinhas: [linha.id], regras });
+    return '';
+  } catch (erro) {
+    if (['tecnico-ocupado', 'tecnico-almoco', 'tecnico-limite'].includes(erro?.codigo)) return erro.message;
+    throw erro;
+  }
+}
+
+/**
+ * Pacote 72 — Reagenda SÓ este serviço (mesmos técnicos e endereço; muda dia e hora).
+ * - Se a visita só tem ele: a visita muda de dia e hora.
+ * - Se a visita tem outros serviços (concluídos, cancelados ou ainda agendados): ele ganha uma visita nova; os outros ficam como estão.
+ * `forcar`: marca mesmo com o técnico ocupado (a pessoa viu o aviso e confirmou).
+ * Um aparelho só tem uma visita aberta: se outro serviço AGENDADO da visita é do mesmo aparelho, não dá para separar.
+ */
+export async function reagendarServicoDaVisita({ empresaId, linhasDaVisita, linha, data, hora, regras = null, forcar = false }) {
+  if (linha.status !== STATUS.AGENDADO) throw new ErroApp('Só dá para reagendar serviço que ainda está agendado.', 'servico-fechado');
+  const inicio = combinarDataHora(data, hora);
+  if (Number.isNaN(inicio.getTime())) throw new ErroApp('Escolha o dia e a hora.', 'quando-invalido');
+  const outras = linhasDaVisita.filter((l) => l.id !== linha.id);
+  if (linha.aparelhoId && outras.some((l) => l.status === STATUS.AGENDADO && l.aparelhoId === linha.aparelhoId)) {
+    throw new ErroApp('Este aparelho tem outro serviço agendado nesta visita. Reagende o agendamento inteiro.', 'aparelho-na-visita');
+  }
+  const minha = linhaParaConferir(linha);
+  if (!forcar) await verificarDisponibilidade({ empresaId, inicio, linhas: [minha], ignorarLinhas: [linha.id], regras });
+  const sozinha = outras.length === 0;
+  const id = sozinha ? chaveDoAgendamento(linha) : novoId(caminho(empresaId));
+  const minutos = minutosPorTecnico([minha]);
+  const operacoes = [op.atualizar(`${caminho(empresaId)}/${linha.id}`, {
+    ...ocupacaoDaLinha(minha, minutos),
+    agendamentoId: id,
+    dataAgendada: inicio,
+    ordem: sozinha ? (Number(linha.ordem) || 0) : 0,
+    reagendado: true,
+    atrasoPorTecnico: false,
+    atualizadoEm: AGORA,
+  })];
+  if (!sozinha) {
+    // Quem ficou na visita antiga deixa de dividir o tempo dos técnicos com este serviço.
+    const restantes = outras.filter((l) => l.status === STATUS.AGENDADO);
+    const minutosRestantes = minutosPorTecnico(restantes.map(linhaParaConferir));
+    for (const l of restantes) {
+      operacoes.push(op.atualizar(`${caminho(empresaId)}/${l.id}`, { ...ocupacaoDaLinha(linhaParaConferir(l), minutosRestantes), atualizadoEm: AGORA }));
+    }
+  }
+  await gravar(operacoes);
+  invalidarCache(`${empresaId}:servicos`);
+  return { agendamentoId: id, inicio, nova: !sozinha };
+}
+
 /** Serviços que o técnico acrescentou em campo e que o administrador ainda não viu (só administrador). */
 export function listarIncluidosNaoVistos({ empresaId }) {
   return listar(caminho(empresaId), {

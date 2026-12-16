@@ -5,7 +5,7 @@ Uso: node scripts/servir-local.mjs &   python3 testes/telas/fluxos.py
 """
 import sys, re
 from playwright.sync_api import sync_playwright
-from _local import clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu
+from _local import clicar_menu_servico, opcoes_menu_servico, clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu
 from _quando import escolher_quando, tecnicos_no_horario
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
@@ -113,7 +113,7 @@ with sync_playwright() as p:
     qd = pag.inner_text("#botao-quando")
     ok("10/03/2031" in qd and "14:00" in qd, f"o campo 'Quando' mostra o dia e a hora do agendamento ({qd!r})")
     ok(pag.locator("textarea").count() == 0, "observações começam recolhidas (só o botão '+ Observação')")
-    ok(pag.locator("[data-acao=editar-servico]").count() == 3, "cada serviço tem o botão Editar")
+    ok(pag.locator("[data-acao=menu-servico]").count() == 3, "cada serviço tem o menu ⋮ (Trocar serviço / Remover serviço)")
     # Editar e Remover do aparelho ficam lado a lado
     bx = pag.locator(".agenda-aparelho").first.locator("[data-acao=editar-aparelho]").bounding_box()
     br = pag.locator(".agenda-aparelho").first.locator("[data-acao=remover-aparelho]").bounding_box()
@@ -130,10 +130,10 @@ with sync_playwright() as p:
     agendar_data("2031-03-10", "14:00"); pag.wait_for_timeout(300)
     ok(pag.locator("textarea").count() == 3, "observações abertas continuam abertas depois de redesenhar")
     # Editar serviço (lápis): troca o tipo do serviço. Pacote 45: sem a pergunta "Quanto tempo vai levar?" (vale o tempo padrão).
-    pag.locator("[data-acao=editar-servico]").nth(1).click(); pag.wait_for_timeout(300); dialogo("Instalação"); pag.wait_for_timeout(400)
+    clicar_menu_servico(pag, "Trocar serviço", 1); pag.wait_for_timeout(300); dialogo("Instalação"); pag.wait_for_timeout(400)
     ok("Instalação" in pag.inner_text(".agenda-servico:nth-of-type(2)") or "Instalação" in pag.inner_text("#area-aparelhos"), "Editar troca o tipo do serviço")
     ok(pag.locator("dialog[open]").count() == 0 and "(ajustada)" not in pag.inner_text("#area-aparelhos"), "a troca acaba na primeira pergunta: sem 'Quanto tempo vai levar?'")
-    pag.locator("[data-acao=editar-servico]").nth(1).click(); pag.wait_for_timeout(300); dialogo("Carga de gás"); pag.wait_for_timeout(400)
+    clicar_menu_servico(pag, "Trocar serviço", 1); pag.wait_for_timeout(300); dialogo("Carga de gás"); pag.wait_for_timeout(400)
     pag.click("#botao-salvar"); pag.wait_for_timeout(1800)
     texto = pag.inner_text("#conteudo")
     ok("/servico/" in pag.url and texto.count("Concluir serviço") == 3, "detalhe mostra 3 serviços, cada um com 'Concluir serviço'")

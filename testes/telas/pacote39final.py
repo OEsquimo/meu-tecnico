@@ -55,7 +55,7 @@ with sync_playwright() as p:
     ok(topo.count() == 1 and "todo o agendamento" in topo.inner_text().lower(), "topo tem a linha 'Todo o agendamento'")
     ok(topo.locator("a:has-text('Reagendar')").count() == 1 and topo.locator("[data-acao=cancelar]").count() == 1 and topo.locator("[data-acao=excluir]").count() == 1, "topo: Reagendar, Cancelar e Excluir")
     ok(contar_menus(a, "agendado") == 3, "cada um dos 3 serviços tem a linha de botões")
-    ok(all(opcoes_do_menu(a, a.locator("[data-acao=menu-linha][data-situacao=agendado]").nth(i)) == ["Editar", "Cancelar serviço", "Excluir"] for i in range(3)), "cada serviço: menu ⋮ com Editar, Cancelar serviço e Excluir")
+    ok(all(opcoes_do_menu(a, a.locator("[data-acao=menu-linha][data-situacao=agendado]").nth(i)) == ["Editar", "Reagendar", "Cancelar serviço", "Excluir"] for i in range(3)), "cada serviço: menu ⋮ com Editar, Cancelar serviço e Excluir")
     ok(a.locator("[data-acao=cancelar]").count() == 1 and a.locator("[data-acao=excluir]").count() == 1, "sem botões repetidos no rodapé (só os do topo)")
 
     # ---- 2) cancelar UM serviço, com motivo ----

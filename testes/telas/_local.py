@@ -94,3 +94,14 @@ def clicar_menu_do_aparelho(pag, rotulo, indice=0):
     """Abre o menu ⋮ do aparelho e escolhe a opção pelo texto."""
     abrir_menu_do_aparelho(pag, indice)
     _pg(pag).locator("dialog[open] .janela__opcao", has_text=rotulo).first.click()
+
+
+def clicar_menu_servico(pag, rotulo, indice=0):
+    """Tela de agendar/editar (Pacote 72): abre o menu ⋮ do (indice+1)-ésimo serviço e escolhe a opção pelo texto."""
+    _abrir(pag, pag.locator("[data-acao=menu-servico]").nth(indice))
+    _pg(pag).locator("dialog[open] .janela__opcao", has_text=rotulo).first.click()
+
+
+def opcoes_menu_servico(pag, indice=0):
+    """Textos das opções do menu ⋮ do serviço (agendar/editar); o menu é fechado em seguida."""
+    return opcoes_do_menu(pag, pag.locator("[data-acao=menu-servico]").nth(indice))

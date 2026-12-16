@@ -26,7 +26,7 @@
 //     tira só deste agendamento; excluir o cadastro é na ficha do cliente.
 // =============================================================================
 
-import { html, mostrar, aoClicar, aoEnviar, lerCampos, mostrarErrosNosCampos, limparErrosGerais, comCarregando, esperarDigitar, toast, escolher, confirmar, levarAte } from '../nucleo/ui.js';
+import { html, mostrar, aoClicar, aoEnviar, lerCampos, mostrarErrosNosCampos, limparErrosGerais, comCarregando, esperarDigitar, toast, escolher, confirmar, levarAte, mostrarErro } from '../nucleo/ui.js';
 import { cabecalho, botao, aviso, avatar, estadoVazio, esqueletos, campoTextoLongo, campoPilulas, selo } from '../nucleo/componentes.js';
 import { sessao, tiposAtivos } from '../nucleo/sessao.js';
 import { menorDuracaoDosTipos, escolherTecnicoEquilibrado } from '../dominio/disponibilidade.js';
@@ -37,7 +37,7 @@ import { icone } from '../nucleo/icones.js';
 import { listarClientes, buscarCliente } from '../servicos/clientes.js';
 import { listarAparelhosDoCliente } from '../servicos/aparelhos.js';
 import { tecnicosParaAtribuir } from '../servicos/equipe.js';
-import { buscarServico, listarAgendados, listarLinhasDoAgendamento, salvarAgendamento, acharVisitaParaJuntar, juntarServicoNaVisita } from '../servicos/servicos.js';
+import { buscarServico, listarAgendados, listarLinhasDoAgendamento, salvarAgendamento, acharVisitaParaJuntar, juntarServicoNaVisita, excluirServicoMantendoAgendamento } from '../servicos/servicos.js';
 import { filtrarClientes, enderecoDoCliente } from '../dominio/clientes.js';
 import { validarAgendamento } from '../dominio/validacoes.js';
 import { resumoDoAparelho, tituloDoAparelho, descricaoTecnica } from '../dominio/aparelhos.js';
@@ -636,14 +636,11 @@ export default async function montar(ctx) {
           <div class="expande">
             <div class="agenda-servico__nome">
               <span class="item-lista__titulo">${tipo?.nome || 'Serviço'}</span>
-              ${botao({ texto: 'Trocar o tipo de serviço', soIcone: true, iconeNome: 'editar', variante: 'secundario', pequeno: true, acao: 'editar-servico', dados: { servico: s.chave } })}
             </div>
             <div class="item-lista__sub">${textoDaDuracao(duracao)}${ajustada ? ' (ajustada)' : ''}</div>
             <div class="agenda-servico__selos">${selo(textoDoRetorno(tipo), tipo?.geraRetorno ? 'azul' : '')}</div>
           </div>
-          <div class="agenda-acoes">
-            ${!editando && botao({ texto: 'Remover', variante: 'perigo', pequeno: true, acao: 'remover-servico', dados: { servico: s.chave } })}
-          </div>
+          ${botao({ soIcone: true, iconeNome: 'mais-opcoes', variante: 'fantasma', acao: 'menu-servico', dados: { servico: s.chave }, rotulo: 'Mais opções do serviço' })}
         </div>
         ${observacaoRecolhivel({ nome: `obsServico-${s.chave}`, rotulo: 'Observações do serviço', valor: s.obs, aberta: s.obsAberta, tipo: 'servico', chave: s.chave })}
       </div>`;
@@ -871,10 +868,17 @@ export default async function montar(ctx) {
       },
       'alternar-obs': (el) => alternarObservacao(el.dataset.tipo, el.dataset.chave),
       'adicionar-servico': (el) => adicionarServico(el.dataset.grupo),
-      'editar-servico': (el) => editarServico(el.dataset.servico),
-      'remover-servico': (el) => {
-        for (const g of estado.grupos) g.servicos = g.servicos.filter((s) => s.chave !== el.dataset.servico);
-        redesenharTudo();
+      // Pacote 72: o lápis e o Remover do serviço viraram um só menu ⋮ (Trocar serviço / Remover serviço).
+      'menu-servico': async (el) => {
+        const chave = el.dataset.servico;
+        const podeRemover = !editando || soAgendado;
+        const escolha = await escolher({
+          titulo: 'Serviço',
+          opcoes: [{ id: 'trocar', rotulo: 'Trocar serviço' }, ...(podeRemover ? [{ id: 'remover', rotulo: 'Remover serviço', perigo: true }] : [])],
+          cancelar: 'Fechar',
+        });
+        if (escolha === 'trocar') await editarServico(chave);
+        if (escolha === 'remover') await removerServico(el, chave);
       },
     });
   }
@@ -959,6 +963,29 @@ export default async function montar(ctx) {
     g.servicos.push(s);
     s.tecnicoUids = tecnicosSugeridos({ ...contexto(), servico: s });
     redesenharTudo();
+  }
+
+  /**
+   * Remove o serviço. Agendando: tira da tela. Editando um serviço já marcado: o aparelho continua na visita, sem serviço
+   * (para apagar a visita inteira, Excluir no menu ⋮ da página do agendamento).
+   */
+  async function removerServico(el, chaveServico) {
+    if (!editando) {
+      for (const g of estado.grupos) g.servicos = g.servicos.filter((s) => s.chave !== chaveServico);
+      redesenharTudo();
+      return;
+    }
+    const linha = linhasExistentes.find((l) => l.id === alvoDoServico);
+    if (!linha) return;
+    if (!await confirmar({ titulo: 'Remover o serviço?', mensagem: 'O aparelho continua nesta visita, sem serviço. Depois você escolhe outro serviço na página do agendamento.', confirmar: 'Remover serviço', cancelar: 'Voltar', perigo: true })) return;
+    await comCarregando(el, async () => {
+      try {
+        await excluirServicoMantendoAgendamento(usuario.empresaId, linha);
+        descartarRascunho();
+        toast('Serviço removido.', 'sucesso');
+        ctx.ir(`/servico/${encodeURIComponent(linha.id)}`, { substituir: true });
+      } catch (erro) { mostrarErro(erro); }
+    });
   }
 
   /** Edita o serviço: troca o tipo e/ou a duração só deste serviço (técnico e observações continuam). */

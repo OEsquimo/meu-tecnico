@@ -344,6 +344,8 @@
   flex-direction: column;
   gap: 16px;
 }
+/* Pacote 72: áreas ainda vazias (cliente, pedido, resumo...) não ocupam espaço, nem o espaçamento entre blocos. */
+.formulario > div:empty { display: none; }
 
 .campo {
   display: flex;

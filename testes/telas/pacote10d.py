@@ -33,7 +33,7 @@ with sync_playwright() as p:
     ok(pag.locator("button:has-text('Informar aparelho e serviço')").count() == 1, "um botão 'Informar aparelho e serviço'")
     ok("Serviço a definir" not in texto() and "Escolha ou cadastre" not in texto(), "sem 'Serviço a definir' nem texto antigo")
     ok(pag.locator("text=Adicionar aparelhos e serviços").count() == 0 and pag.locator("text=Adicionar serviço na visita").count() == 0, "sem botão 'Adicionar' duplicado")
-    ok(pag.locator("[data-acao=remover-servico], [data-acao=remover-aparelho]").count() == 0, "nada para excluir na visita vazia")
+    ok(pag.locator("[data-acao=menu-servico], [data-acao=remover-aparelho]").count() == 0, "nada para excluir na visita vazia")
 
     # ---- endereço antigo e ?informar=1 ----
     ir(f"/informar/{sid}")
@@ -46,7 +46,7 @@ with sync_playwright() as p:
     ok(pag.locator("a:has-text('Concluir serviço')").count() == 2, "dois serviços, cada um com Concluir")
     ok("Serviço a definir" not in texto() and "ainda não foram informados" not in texto(), "linha 'a definir' consumida")
     ok(pag.locator("button:has-text('Adicionar aparelhos e serviços')").count() == 1, "'Adicionar aparelhos e serviços' aparece com serviço real")
-    ok(pag.locator("[data-acao=remover-servico], [data-acao=remover-aparelho]").count() == 0 and pag.locator("text=Remover da visita").count() == 0, "sem 'Excluir' no serviço nem 'Remover da visita' (isso fica no Editar)")
+    ok(pag.locator("[data-acao=menu-servico], [data-acao=remover-aparelho]").count() == 0 and pag.locator("text=Remover da visita").count() == 0, "sem 'Excluir' no serviço nem 'Remover da visita' (isso fica no Editar)")
 
     ok(not erros, f"sem erros no console ({erros[:2]})")
     nav.close()
