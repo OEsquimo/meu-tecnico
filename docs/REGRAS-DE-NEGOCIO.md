@@ -592,3 +592,15 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Serviço:** o cartão mostra o nome do serviço pequeno; os botões Editar/Cancelar/Excluir/Reagendar viraram um único menu ⋮ por serviço. Agendado: Editar (Reagendar se o aparelho ainda não tem serviço), Cancelar serviço, Excluir. Cancelado: Reagendar, Excluir. Concluído (administrador): Editar, Excluir. Técnico: Editar/Excluir só no serviço que ele mesmo adicionou.
 - **Concluir serviço** continua um botão no cartão. Botões ⋮ são só ícone, sem borda e sem fundo.
 - Regras de dados não mudaram (as mesmas exclusões, cancelamentos e conferências de aparelho livre); não há mudança nas regras do Firestore.
+
+## Pacote 72 — Reagendar um serviço, título fixo e menu ⋮ no Editar serviço
+- **Título:** a página do agendamento se chama sempre "Agendamento" (um ou vários serviços). O nome do serviço fica dentro do bloco do serviço, uma vez só.
+- **Reagendar (menu ⋮ do serviço, só administrador):** abre uma janelinha com o dia e a hora atuais; o botão Reagendar só acende quando algo muda. Os técnicos e o endereço continuam os mesmos.
+  - Se um técnico do serviço já estiver ocupado (outro serviço, almoço ou limite de horas do dia), aparece o aviso e o botão vira "Reagendar mesmo assim"; "Fechar" desiste. Não há "Escolher outro horário": o campo de hora já serve.
+  - Visita com um serviço só: a própria visita muda de dia e hora. Visita com outros serviços (concluídos, cancelados ou ainda agendados): só este serviço ganha uma visita nova, e os outros ficam como estão.
+  - Se outro serviço agendado da visita é do mesmo aparelho, a opção fica desativada (um aparelho só tem uma visita aberta): use o Reagendar do agendamento inteiro.
+  - Depois de reagendar, abre o mesmo painel de avisos do WhatsApp usado ao editar (mensagem pronta; nada é enviado sozinho).
+  - Serviço sem serviço informado e serviço cancelado continuam reagendando pela tela de edição (visita inteira / só este serviço).
+- **Editar serviço / Novo agendamento:** o lápis e o botão Remover de cada serviço viraram um menu ⋮ (sem borda) com **Trocar serviço** e **Remover serviço**. Ao editar um serviço já marcado, Remover serviço deixa o aparelho na visita sem serviço (para apagar a visita, use Excluir no menu do serviço). Em serviço cancelado só há Trocar serviço.
+- Áreas vazias do formulário (cliente, pedido, resumo) não ocupam mais espaço: o topo da tela Editar serviço ficou com o espaçamento normal.
+- Não há mudança nas regras do Firestore.

@@ -5,7 +5,7 @@ aparelho sem serviço e campos de endereço do cliente pedindo ao navegador para
 Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote45.py
 """
 from playwright.sync_api import sync_playwright
-from _local import clicar_menu_do_aparelho, clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu
+from _local import clicar_menu_servico, opcoes_menu_servico, clicar_menu_do_aparelho, clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
 
@@ -46,9 +46,9 @@ with sync_playwright() as p:
     ok("Editar serviço" in pag.inner_text(".cabecalho"), "título 'Editar serviço'")
     ok(pag.locator(".cliente-escolhido").count() == 0 and pag.locator("[data-acao=editar-cliente]").count() == 0, "sem o cartão do cliente")
     ok("Cliente" not in pag.inner_text("#area-cliente") and pag.inner_text("#area-cliente").strip() == "", "área do cliente vazia")
-    ok(pag.locator("[data-acao=editar-servico][aria-label='Trocar o tipo de serviço']").count() == 1, "lápis 'Trocar o tipo de serviço' ao lado do nome")
-    ok(pag.locator(".agenda-servico__nome [data-acao=editar-servico]").count() == 1, "o lápis fica na linha do nome do serviço")
-    ok(pag.locator(".agenda-servico [data-acao=editar-servico]:has-text('Editar')").count() == 0, "não existe mais o botão Editar com texto no serviço")
+    ok(pag.locator("[data-acao=menu-servico][aria-label='Mais opções do serviço']").count() == 1, "menu ⋮ do serviço (Pacote 72: no lugar do lápis)")
+    ok(pag.locator("[data-acao=editar-servico]").count() == 0 and pag.locator(".agenda-servico [data-acao=remover-servico]").count() == 0, "sem lápis nem botão Remover soltos no serviço")
+    ok(opcoes_menu_servico(pag) == ["Trocar serviço"] or opcoes_menu_servico(pag) == ["Trocar serviço", "Remover serviço"], "o menu tem Trocar serviço (e Remover serviço quando cabe)")
     ok(pag.locator("#resumo-quando").count() == 1 and pag.locator("[data-acao=mudar-data]").count() == 1, "Quando é uma linha com o botão Mudar data")
     ok(pag.locator("#area-quando .seletor__mes").count() == 0 and pag.locator("#area-quando [data-acao=quando-dia]").count() == 0, "o calendário completo não aparece na tela")
     ok("às" in pag.inner_text("#resumo-quando"), "a linha mostra dia e hora")
@@ -57,7 +57,7 @@ with sync_playwright() as p:
 
     # ---- 3) Trocar o tipo: uma pergunta só (sem 'Quanto tempo vai levar?') ----
     nome_antes = pag.locator(".agenda-servico__nome .item-lista__titulo").inner_text().strip()
-    pag.click("[data-acao=editar-servico]"); pag.wait_for_timeout(500)
+    clicar_menu_servico(pag, "Trocar serviço"); pag.wait_for_timeout(500)
     ok("Qual serviço?" in pag.inner_text("dialog"), "abre 'Qual serviço?'")
     outras = pag.locator("dialog [data-escolha]:not([data-escolha=''])")
     ok(outras.count() >= 2, "lista os tipos de serviço")
@@ -71,7 +71,7 @@ with sync_playwright() as p:
     ok(pag.locator("dialog[open]").count() == 0, "não aparece a pergunta do tempo: a troca acaba aqui")
     ok(pag.locator(".agenda-servico__nome .item-lista__titulo").inner_text().strip() == nome_novo != nome_antes, f"o serviço passou de '{nome_antes}' para '{nome_novo}'")
     # mesma escolha de novo = nada muda
-    pag.click("[data-acao=editar-servico]"); pag.wait_for_timeout(400)
+    clicar_menu_servico(pag, "Trocar serviço"); pag.wait_for_timeout(400)
     pag.locator("dialog [data-escolha]", has_text="✓").first.click(); pag.wait_for_timeout(400)
     ok(pag.locator(".agenda-servico__nome .item-lista__titulo").inner_text().strip() == nome_novo, "escolher o mesmo serviço não muda nada")
 
@@ -101,7 +101,7 @@ with sync_playwright() as p:
         clicar_acao(pag, "reagendar-agendado"); pag.wait_for_timeout(1500)
         ok("Editar serviço" in pag.inner_text(".cabecalho"), "Reagendar abre a mesma tela (título continua 'Editar serviço')")
         ok(pag.locator("[data-acao=mudar-data]").count() == 1, "com Mudar data")
-        ok(pag.locator("[data-acao=editar-servico]").count() == 0, "sem serviço não há lápis de trocar o tipo")
+        ok(pag.locator("[data-acao=menu-servico]").count() == 0, "sem serviço não há menu de trocar o tipo")
     else:
         ok(False, "agendamento de teste tem mais de um serviço (ajuste o teste)")
 
