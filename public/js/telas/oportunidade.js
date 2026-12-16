@@ -50,7 +50,7 @@ export default async function montar(ctx) {
 
   const dados = html`
     <section class="cartao pilha pilha--pequena">
-      <div class="linha linha--entre"><h2>${o.servico}</h2>${selo(ROTULOS_STATUS[situacao], TONS_STATUS[situacao] || '')}</div>
+      <div class="linha">${selo(ROTULOS_STATUS[situacao], TONS_STATUS[situacao] || '')}</div>
       ${listaDeDados([
         // o título já traz o equipamento nos que não são ar condicionado ("Geladeira · Carga de gás"); a linha só aparece quando falta
         ...(equipamentoDaOportunidade(o) && !String(o.servico).startsWith(equipamentoDaOportunidade(o)) ? [['Equipamento', equipamentoDaOportunidade(o)]] : []),
@@ -61,7 +61,7 @@ export default async function montar(ctx) {
         ['Valor da indicação', formatarReais(o.valorCentavos)],
         ...(vagasDaOportunidade(o) > 1 ? [['Vagas', `${vagasDaOportunidade(o) - (o.vagasPreenchidas || 0)} de ${vagasDaOportunidade(o)} livres`]] : []),
         ...(o.expiraEm ? [['Vale até', formatarDataHoraBR(o.expiraEm)]] : []),
-      ])}
+      ], { empilhada: true })}
     </section>`;
 
   const pagamento = (r) => html`
@@ -80,7 +80,7 @@ export default async function montar(ctx) {
     corpo = html`
       <section class="cartao pilha pilha--pequena" data-bloco="contato-cliente">
         <h3>Cliente</h3>
-        ${listaDeDados([['Nome', contato?.nome || '—'], ['WhatsApp', contato ? formatarTelefone(contato.whatsapp) : '—']])}
+        ${listaDeDados([['Nome', contato?.nome || '—'], ['WhatsApp', contato ? formatarTelefone(contato.whatsapp) : '—']], { empilhada: true })}
         ${contato && botao({ texto: 'Abrir WhatsApp', href: linkWhatsapp(contato.whatsapp, mensagemParaCliente({ clienteNome: contato.nome, empresaNome, servico: o.servico })), externo: true, variante: 'whatsapp', iconeNome: 'whatsapp', bloco: true })}
       </section>`;
   } else if (estado.tipo === 'vencida') {

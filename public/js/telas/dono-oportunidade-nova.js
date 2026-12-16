@@ -169,7 +169,7 @@ export default async function montar(ctx) {
         </div>
         ${!pix.chave && aviso({ tom: 'amarelo', titulo: 'Chave Pix não configurada', texto: html`A mensagem sai sem o Pix. Configure em <a href="#/dono/planos">Planos e regras</a>.` })}
         <div class="campo" data-campo="destinatarios">
-          <div class="linha linha--entre"><span class="campo__rotulo">Quem recebe</span>${itens.length > 1 ? botao({ texto: 'Marcar todos', variante: 'secundario', acao: 'marcar-todos' }) : ''}</div>
+          <div class="linha linha--entre"><span class="campo__rotulo">Quem recebe</span>${itens.length > 1 ? botao({ texto: itens.every((i) => destinatarios.includes(i.prestador.id)) ? 'Desmarcar todos' : 'Marcar todos', variante: 'secundario', acao: 'marcar-todos' }) : ''}</div>
           ${itens.length === 0 && aviso({ tom: 'amarelo', titulo: 'Ninguém atende esta cidade', texto: 'Nenhum prestador Ligado tem esta cidade no raio. Volte e escolha outra cidade.' })}
           <div class="pilha">${itens.map((i) => html`
             <label class="cartao linha linha--entre">
@@ -191,10 +191,21 @@ export default async function montar(ctx) {
       </form>`);
     const form = raiz.querySelector('#form-dest');
     const guardar = () => { const c = lerCampos(form); ficha = { ...ficha, valor: c.valor ?? ficha.valor, vagas: c.vagas ?? ficha.vagas, expiraHoras: c.expiraHoras ?? ficha.expiraHoras }; destinatarios = [...form.querySelectorAll('input[name=dest]:checked')].map((i) => i.value); };
+    // "Marcar todos" vira "Desmarcar todos" quando todos estão marcados (e volta se alguém for desmarcado).
+    const atualizarBotaoDeTodos = () => {
+      const botaoTodos = form.querySelector('[data-acao=marcar-todos]');
+      if (botaoTodos) botaoTodos.textContent = [...form.querySelectorAll('input[name=dest]')].every((i) => i.checked) ? 'Desmarcar todos' : 'Marcar todos';
+    };
+    form.addEventListener('change', (e) => { if (e.target.name === 'dest') atualizarBotaoDeTodos(); });
     form.elements.valor.addEventListener('input', () => { raiz.querySelector('[data-previa]').textContent = previa(form.elements.valor.value); });
     aoClicar(raiz, {
       'voltar-ao-passo-2': () => { guardar(); passo2(); },
-      'marcar-todos': () => form.querySelectorAll('input[name=dest]').forEach((i) => { i.checked = true; }),
+      'marcar-todos': () => {
+        const caixas = [...form.querySelectorAll('input[name=dest]')];
+        const marcar = !caixas.every((i) => i.checked);
+        caixas.forEach((i) => { i.checked = marcar; });
+        atualizarBotaoDeTodos();
+      },
     });
     aoEnviar(form, async () => {
       limparErrosGerais(form); guardar();
