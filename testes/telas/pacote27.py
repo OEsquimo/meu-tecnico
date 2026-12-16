@@ -6,6 +6,7 @@ Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote27.py
 """
 from datetime import datetime
 from playwright.sync_api import sync_playwright
+from _local import clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu
 
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
@@ -138,7 +139,7 @@ with sync_playwright() as p:
     ok(a.locator("[data-resumo=equipe]").count() == 1, "dá para voltar para a lista da equipe")
 
     ir(a, "/servico/s-c1")
-    a.click("[data-acao=editar-menu]"); a.wait_for_selector("dialog[open]")
+    clicar_acao(a, "editar-menu"); a.wait_for_selector("dialog[open]")
     ok("Horários" in a.inner_text("dialog[open]"), "serviço concluído tem 'Horários' no menu Editar (Pacote 39)")
     a.click("dialog[open] [data-escolha=horarios]"); a.wait_for_selector("dialog[open]")
     a.fill("dialog[open] [data-inicio]", "11:00"); a.fill("dialog[open] [data-conclusao]", "10:00")

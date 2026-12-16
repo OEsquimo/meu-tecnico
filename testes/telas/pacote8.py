@@ -3,6 +3,7 @@ PACOTE 8 (modo demonstração): espaço do botão "Cadastrar aparelho novo", apa
 Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote8.py
 """
 from playwright.sync_api import sync_playwright
+from _local import clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu
 from _quando import escolher_quando, tecnicos_no_horario, informar
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
@@ -48,12 +49,12 @@ with sync_playwright() as p:
 
     # ---- Excluir concluído a partir do endereço do serviço que será apagado ----
     ir(f"/servico/{sid}")
-    ok(pag.locator("[data-acao=excluir-concluido]").count() == 2, "visita com 2 serviços concluídos")
-    pag.locator("[data-acao=excluir-concluido]").first.click(); pag.wait_for_timeout(500)
+    ok(contar_acao(pag, "excluir-concluido") == 2, "visita com 2 serviços concluídos")
+    clicar_acao(pag, "excluir-concluido"); pag.wait_for_timeout(500)
     pag.locator("dialog button", has_text="Excluir").last.click(); pag.wait_for_timeout(1500)  # Pacote 33: uma confirmação só
     ok("#/servico/" in pag.url and "Serviço não encontrado" not in texto(), "excluiu 1 de 2: continua na visita (sem 'Serviço não encontrado')")
-    ok(pag.locator("[data-acao=excluir-concluido]").count() == 1, "sobrou 1 serviço na visita")
-    pag.locator("[data-acao=excluir-concluido]").first.click(); pag.wait_for_timeout(500)
+    ok(contar_acao(pag, "excluir-concluido") == 1, "sobrou 1 serviço na visita")
+    clicar_acao(pag, "excluir-concluido"); pag.wait_for_timeout(500)
     pag.locator("dialog button", has_text="Excluir").last.click(); pag.wait_for_timeout(1500)  # Pacote 33: uma confirmação só
     ok(pag.url.endswith("#/agenda"), f"excluiu o último: vai para a Agenda (Pacote 39) ({pag.url})")
     ok("Serviço não encontrado" not in texto(), "sem 'Serviço não encontrado' no Início")

@@ -4,6 +4,7 @@ descrição e valor), lista de serviços SEM os já feitos no agendamento, e "Re
 Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote51.py
 """
 from playwright.sync_api import sync_playwright
+from _local import clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu
 
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
@@ -114,7 +115,7 @@ with sync_playwright() as p:
     ok("Carga de gás" in t and "Material" in t and "Desconto" in t and "865,00" in t, "detalhe mostra serviço extra, material, desconto e o total 865,00")
 
     # --- corrigir valor: mesmo bloco, sem lista de serviços ---
-    a.click("[data-acao=editar-menu]"); a.wait_for_selector("dialog[open]"); a.click("dialog[open] [data-escolha=valor]"); a.wait_for_timeout(900)
+    clicar_acao(a, "editar-menu"); a.wait_for_selector("dialog[open]"); a.click("dialog[open] [data-escolha=valor]"); a.wait_for_timeout(900)
     ok(a.locator(".lancamento").count() == 3 and a.locator(".lancamento--desconto").count() == 1, "corrigir valor abre com as linhas gravadas")
     a.click("#botao-lancamento"); a.wait_for_timeout(200)
     ok(a.locator("[data-acao=tipo-lancamento][data-tipo=servico]").is_hidden(), "corrigir valor não oferece 'Serviço' (sem lista) e abre em Material")

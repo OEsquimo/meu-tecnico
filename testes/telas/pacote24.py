@@ -9,6 +9,7 @@ Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote24.py
 import re
 import urllib.parse
 from playwright.sync_api import sync_playwright
+from _local import clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu
 from _quando import _abrir_dia, _abrir_no_mes, CALENDARIO, SELETOR
 
 BASE = "http://localhost:5173/?demo=1"
@@ -86,7 +87,7 @@ with sync_playwright() as p:
         horas = pag.locator(f"{SELETOR} [data-acao=seletor-hora]:not([disabled])")
         horas.last.click(); pag.click(f"{SELETOR} [data-acao=seletor-confirmar]"); pag.wait_for_timeout(300)
         pag.click("#botao-salvar"); pag.wait_for_timeout(1500)
-        pag.click("[data-acao=cancelar-servico]"); pag.wait_for_timeout(400)
+        clicar_acao(pag, "cancelar-servico"); pag.wait_for_timeout(400)
         pag.click("dialog [data-resposta=sim]"); pag.wait_for_timeout(1200)
         pag.evaluate("location.hash='#/agenda'"); pag.wait_for_timeout(1500)
         ok("Cancelado" in pag.inner_text("#conteudo").split("Agendar hoje")[-1], "Agenda: o cancelado de hoje aparece no dia de hoje")

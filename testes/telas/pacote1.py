@@ -5,6 +5,7 @@ cliente sem repetir.
 Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote1.py
 """
 from playwright.sync_api import sync_playwright
+from _local import clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu
 from _quando import escolher_quando, tecnicos_no_horario
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
@@ -48,7 +49,7 @@ with sync_playwright() as p:
 
     # ---- Concluído não pode ser excluído ----
     pag.locator("#resultado a[href^='#/servico/']").first.click(); pag.wait_for_timeout(900)
-    ok(pag.locator("[data-acao=excluir-concluido]").count() >= 1 and pag.locator("[data-acao=editar-menu]").count() >= 1, "concluído do admin tem Editar e Excluir (Pacote 33)")
+    ok(contar_acao(pag, "excluir-concluido") >= 1 and contar_acao(pag, "editar-menu") >= 1, "concluído do admin tem Editar e Excluir (Pacote 33)")
     ok("registro e garantia" in texto(), "explica que concluído é registro e garantia")
 
     # ---- Nome do cliente não se repete no topo ----
@@ -60,13 +61,13 @@ with sync_playwright() as p:
     cab = pag.locator("#conteudo .cabecalho, #conteudo header").first.inner_text()
     nome_cli = texto().split("Cliente")[1].strip().split("\n")[0].strip() if "Cliente" in texto() else ""
     ok(nome_cli != "" and cab.count(nome_cli) == 0, f"nome do cliente não repete no cabeçalho ({nome_cli})")
-    ok(pag.locator("[data-acao=excluir-servico]").count() == 1 and "Excluir" in texto(), "tem 'Excluir'")
-    ok(pag.locator("[data-acao=cancelar-servico]").count() == 1, "tem 'Cancelar'")
+    ok(contar_acao(pag, "excluir-servico") == 1, "tem Excluir (no menu ⋮)")
+    ok(contar_acao(pag, "cancelar-servico") == 1, "tem 'Cancelar'")
     ok(pag.locator("a[href*='/concluir/']").count() >= 1, "tem 'Concluir'")
     url_servico = pag.url
 
     # ---- Cancelar -> aguardando reagendamento ----
-    pag.click("[data-acao=cancelar-servico]"); pag.wait_for_timeout(400)
+    clicar_acao(pag, "cancelar-servico"); pag.wait_for_timeout(400)
     pag.click("dialog [data-resposta=sim]"); pag.wait_for_timeout(1200)
     ir("/reagendamentos")
     ok("Cancelado" in texto(), "cancelado aparece em Reagendamentos")
@@ -84,7 +85,7 @@ with sync_playwright() as p:
     ok("Reagendado" in texto() and "aguardando" not in texto().lower(), "ficou 'Reagendado'")
 
     # ---- Excluir agendamento (admin) ----
-    pag.click("[data-acao=excluir-servico]"); pag.wait_for_timeout(400)
+    clicar_acao(pag, "excluir-servico"); pag.wait_for_timeout(400)
     ok("último serviço" in pag.inner_text("dialog") and "excluir também o agendamento" in pag.inner_text("dialog"), "pergunta se o agendamento também sai (Pacote 44)")
     pag.click("dialog [data-escolha=sim]"); pag.wait_for_timeout(1500)
     ok(pag.url.endswith("#/agenda"), "excluir (sem sobrar serviço) vai para a Agenda (Pacote 39)")

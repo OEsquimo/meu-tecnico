@@ -4,6 +4,7 @@ serviço pendente, Cancelar/Excluir na Início, endereços recolhidos e textos s
 Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote2.py
 """
 from playwright.sync_api import sync_playwright
+from _local import clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
 def ok(c, m):
@@ -66,7 +67,7 @@ with sync_playwright() as p:
     ir("/")
     # Pacote 22: o cartão do Início é só resumo; Cancelar e Excluir ficam na página do agendamento que ele abre.
     pag.locator(".servico-cartao a.visita-cartao__corpo").first.click(); pag.wait_for_timeout(1000)
-    ok(pag.locator("[data-acao=cancelar-servico]").count() == 1 and pag.locator("[data-acao=excluir-servico]").count() == 1, "a página da próxima visita tem Cancelar e Excluir")
+    ok(contar_acao(pag, "cancelar-servico") == 1 and contar_acao(pag, "excluir-servico") == 1, "a página da próxima visita tem Cancelar e Excluir")
     ir("/")
     ok(sem_rolagem_lateral(), "Início sem rolagem lateral (390px)")
 
@@ -81,7 +82,7 @@ with sync_playwright() as p:
     ir("/agenda")
     link = pag.locator("#conteudo a[href^='#/servico/']").first
     link.click(); pag.wait_for_timeout(900)
-    pag.click("[data-acao=cancelar-servico]"); pag.wait_for_timeout(400)
+    clicar_acao(pag, "cancelar-servico"); pag.wait_for_timeout(400)
     pag.click("dialog [data-resposta=sim]"); pag.wait_for_timeout(1200)
     ir("/reagendamentos")
     ok(pag.locator('.selo:has-text("Cancelado")').count() >= 1 and "Cancelado — aguardando" not in texto(), "cancelado mostra selo curto 'Cancelado'")

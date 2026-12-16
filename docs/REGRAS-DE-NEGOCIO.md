@@ -584,3 +584,11 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 ## Pacote 70 — Prestador sem título repetido e "Marcar/Desmarcar todos"
 - **Oportunidade vista pelo prestador:** o nome do serviço aparece só no título da página; o cartão começa pelo selo de status (numa linha); dados com o rótulo em cima e o valor na largura toda (igual à tela do dono).
 - **Nova oportunidade, "Quem recebe":** o botão **Marcar todos** vira **Desmarcar todos** quando todos estão marcados; ao tocar, desmarca todos. Marcar ou desmarcar um à mão atualiza o texto do botão.
+
+## Pacote 71 — Menus ⋮ na página do agendamento
+- **Aparelho:** o lápis virou o menu ⋮ (sem borda, só o ícone): **Editar aparelho**, **Trocar aparelho** e **Remover da visita** (em vermelho).
+- **Trocar aparelho:** passa os serviços ABERTOS (agendados) desta visita para outro aparelho do mesmo cliente (lista só os que ainda não têm o mesmo serviço nesta visita) ou leva a "+ Cadastrar outro aparelho". Serviço concluído não muda de aparelho (opção desativada, com explicação). O aparelho antigo continua cadastrado.
+- **Remover da visita:** tira da visita o aparelho e os serviços não concluídos dele, com confirmação. O aparelho continua cadastrado no cliente ("Excluir aparelho" fica só na tela de edição do aparelho). Se for o único aparelho da visita, o agendamento inteiro é apagado (a confirmação avisa). Concluído fica no registro (opção desativada se só houver concluídos).
+- **Serviço:** o cartão mostra o nome do serviço pequeno; os botões Editar/Cancelar/Excluir/Reagendar viraram um único menu ⋮ por serviço. Agendado: Editar (Reagendar se o aparelho ainda não tem serviço), Cancelar serviço, Excluir. Cancelado: Reagendar, Excluir. Concluído (administrador): Editar, Excluir. Técnico: Editar/Excluir só no serviço que ele mesmo adicionou.
+- **Concluir serviço** continua um botão no cartão. Botões ⋮ são só ícone, sem borda e sem fundo.
+- Regras de dados não mudaram (as mesmas exclusões, cancelamentos e conferências de aparelho livre); não há mudança nas regras do Firestore.

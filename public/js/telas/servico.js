@@ -15,8 +15,7 @@ import { cabecalho, botao, selo, listaDeDados, esqueletos, aviso } from '../nucl
 import { podeVerValores, podeGerirClientes } from '../nucleo/permissoes.js';
 import { sessao, tiposAtivos } from '../nucleo/sessao.js';
 import {
-  buscarServico, listarLinhasDoAgendamento, cancelarAgendamentoCompleto, excluirAgendamentoCompleto, excluirServicoMantendoAgendamento, excluirServico, editarDescricao, marcarPago, registrarCobranca, informarServicoNaVisita, informarAparelhoNaLinha, corrigirServicoAdicionado, excluirServicoAdicionado, marcarIncluidosComoVistos, marcarReatribuicoesComoVistas, buscarValores, iniciarVisita, corrigirHorariosDoServico, registrarPagamento, corrigirPagamento, apagarPagamento, limparPagamentos, registrarRecebimentoDaVisita, corrigirTipoDoConcluido,
-} from '../servicos/servicos.js';
+  buscarServico, listarLinhasDoAgendamento, cancelarAgendamentoCompleto, excluirAgendamentoCompleto, excluirServicoMantendoAgendamento, excluirServico, editarDescricao, marcarPago, registrarCobranca, informarServicoNaVisita, informarAparelhoNaLinha, corrigirServicoAdicionado, excluirServicoAdicionado, marcarIncluidosComoVistos, marcarReatribuicoesComoVistas, buscarValores, iniciarVisita, corrigirHorariosDoServico, registrarPagamento, corrigirPagamento, apagarPagamento, limparPagamentos, registrarRecebimentoDaVisita, corrigirTipoDoConcluido, trocarAparelhoDaVisita } from '../servicos/servicos.js';
 import { listarAparelhosDoCliente } from '../servicos/aparelhos.js';
 import { seloDoServico, resumoDaVisita, STATUS, ehLinhaSemServico, precisaInformarAparelhoEServico, textoDosTecnicos, nomesDosTecnicos, servicoTemTecnico } from '../dominio/servicos.js';
 import { resumoDoAparelho } from '../dominio/aparelhos.js';
@@ -122,7 +121,30 @@ export default async function montar(ctx) {
     return tipo;
   }
 
-  /** `repetidos`: o que o cabeçalho e o cartão de cima já dizem (título do serviço, técnicos, situação) e não precisa se repetir na linha. */
+  /**
+   * Pacote 71: as ações de cada serviço ficam num menu ⋮ (só as que valem para a situação dele).
+   * Concluído: Editar e Excluir. Cancelado: Reagendar e Excluir. Agendado: Editar (ou Reagendar, se ainda não tem serviço), Cancelar e Excluir.
+   * Técnico: só o que ele mesmo incluiu (Editar e Excluir).
+   */
+  function opcoesDaLinha(l) {
+    if (l.status === STATUS.CONCLUIDO) return usuario.admin ? [{ id: 'editar-menu', rotulo: 'Editar' }, { id: 'excluir-concluido', rotulo: 'Excluir', perigo: true }] : [];
+    if (l.status === STATUS.CANCELADO) return usuario.admin ? [{ id: 'reagendar', rotulo: 'Reagendar' }, { id: 'excluir-cancelado', rotulo: 'Excluir', perigo: true }] : [];
+    if (l.status !== STATUS.AGENDADO) return [];
+    if (usuario.admin) {
+      return [
+        ehLinhaSemServico(l) ? { id: 'reagendar', rotulo: 'Reagendar' } : { id: 'editar', rotulo: 'Editar' },
+        { id: 'cancelar-servico', rotulo: 'Cancelar serviço' },
+        { id: 'excluir-servico', rotulo: 'Excluir', perigo: true },
+      ];
+    }
+    return l.adicionadoPeloTecnico === true ? [{ id: 'editar-adicionado', rotulo: 'Editar' }, { id: 'excluir-adicionado', rotulo: 'Excluir', perigo: true }] : [];
+  }
+
+  function botaoDoMenuDaLinha(l) {
+    return opcoesDaLinha(l).length === 0 ? '' : botao({ soIcone: true, iconeNome: 'mais-opcoes', variante: 'fantasma', acao: 'menu-linha', dados: { id: l.id, situacao: l.status }, rotulo: 'Mais opções do serviço', pequeno: true });
+  }
+
+  /** `repetidos`: o que o cabeçalho e o cartão de cima já dizem (nome do serviço, situação, técnicos) e não precisa se repetir na linha. */
   function cartaoDaLinha(l, valores, cobraveis, repetidos = {}) {
     const sit = seloDaLinha(l);
     const agendada = l.status === STATUS.AGENDADO;
@@ -133,9 +155,12 @@ export default async function montar(ctx) {
       <div class="visita-servico ${concluida ? 'visita-servico--concluido' : ''} ${l.status === STATUS.CANCELADO ? 'visita-servico--cancelado' : ''}" data-linha="${l.id}">
         <div class="visita-servico__topo">
           <div class="expande">
-            ${!repetidos.titulo && html`<div class="item-lista__titulo">${l.tipoServicoNome}</div>`}
+            ${l.tipoServicoNome && !repetidos.nome && html`<div class="visita-servico__nome">${l.tipoServicoNome}</div>`}
             ${!repetidos.tecnicos && html`<div class="item-lista__sub">${textoDosTecnicos(l) ? `${nomesDosTecnicos(l).length > 1 ? 'Técnicos' : 'Técnico'}: ${textoDosTecnicos(l)}` : 'Sem técnico'}</div>`}
           </div>
+          ${botaoDoMenuDaLinha(l)}
+        </div>
+        <div class="visita-servico__selos">
           ${!ehLinhaSemServico(l) && selo(textoDoRetorno(tipoParaOSelo(l)), l.geraRetorno ? 'azul' : '')}
           ${!repetidos.situacao && selo(sit.texto, sit.tom)}
           ${l.adicionadoPeloTecnico === true && selo('Incluído pelo técnico')}
@@ -165,31 +190,8 @@ export default async function montar(ctx) {
           ])}
           ${valor && situacaoDePagamento(l, valor).saldoCentavos > 0 && blocoDePagamentos(l, valor)}
           ${detalhesDoAdmin(l, valor)}`}
-        ${concluida && usuario.admin && html`
-          <div class="acoes-cartao">
-            ${botao({ texto: 'Editar', variante: 'secundario', iconeNome: 'editar', acao: 'editar-menu', dados: { id: l.id }, pequeno: true })}
-            ${botao({ texto: 'Excluir', variante: 'perigo', iconeNome: 'lixeira', acao: 'excluir-concluido', dados: { id: l.id }, pequeno: true })}
-          </div>`}
         ${l.status === STATUS.CANCELADO && l.motivoPendencia && html`<div class="visita-obs">Motivo: ${l.motivoPendencia}</div>`}
-        ${l.status === STATUS.CANCELADO && usuario.admin && html`
-          <div class="acoes-cartao" data-acoes-cancelado="${l.id}">
-            ${botao({ texto: 'Reagendar', variante: 'secundario', iconeNome: 'relogio', href: `#/servico/${encodeURIComponent(l.id)}/editar?so=${encodeURIComponent(l.id)}`, pequeno: true })}
-            ${botao({ texto: 'Excluir', variante: 'perigo', iconeNome: 'lixeira', acao: 'excluir-cancelado', dados: { id: l.id }, pequeno: true })}
-          </div>`}
         ${agendada && botaoDaLinha(l)}
-        ${agendada && usuario.admin && html`
-          <div class="acoes-cartao" data-acoes-agendado="${l.id}">
-            ${ehLinhaSemServico(l)
-    ? botao({ texto: 'Reagendar', variante: 'secundario', iconeNome: 'relogio', href: `#/servico/${encodeURIComponent(l.id)}/editar?so=${encodeURIComponent(l.id)}`, pequeno: true })
-    : botao({ texto: 'Editar', variante: 'secundario', iconeNome: 'editar', href: `#/servico/${encodeURIComponent(l.id)}/editar?so=${encodeURIComponent(l.id)}`, pequeno: true })}
-            ${botao({ texto: 'Cancelar', variante: 'secundario', acao: 'cancelar-servico', dados: { id: l.id }, pequeno: true })}
-            ${botao({ texto: 'Excluir', variante: 'perigo', iconeNome: 'lixeira', acao: 'excluir-servico', dados: { id: l.id }, pequeno: true })}
-          </div>`}
-        ${agendada && !usuario.admin && l.adicionadoPeloTecnico === true && html`
-          <div class="acoes-cartao">
-            ${botao({ texto: 'Editar', variante: 'secundario', iconeNome: 'editar', acao: 'editar-adicionado', dados: { id: l.id }, pequeno: true })}
-            ${botao({ texto: 'Excluir', variante: 'perigo', iconeNome: 'lixeira', acao: 'excluir-adicionado', dados: { id: l.id }, pequeno: true })}
-          </div>`}
       </div>`;
   }
 
@@ -282,7 +284,7 @@ export default async function montar(ctx) {
     const unico = linhas.length === 1 && !ehLinhaSemServico(linhas[0]);
     const grupos = porAparelho(linhas);
     // O que já aparece no cabeçalho e no cartão de cima não se repete nas linhas (visita com um serviço só: título e situação; todos com os mesmos técnicos: técnicos).
-    const repetidos = { titulo: unico, situacao: unico, tecnicos: Boolean(tecnicos) && linhas.every((l) => textoDosTecnicos(l) === textoDosTecnicos(linhas[0])) };
+    const repetidos = { situacao: unico, nome: unico, tecnicos: Boolean(tecnicos) && linhas.every((l) => textoDosTecnicos(l) === textoDosTecnicos(linhas[0])) };
     const cobraveis = usuario.admin ? linhasCobraveis(linhas, valores) : [];
     // Se já há botão de cobrança (abre o WhatsApp do cliente com a mensagem pronta), o "WhatsApp" simples sai.
     const temCobranca = cobraveis.length > 0;
@@ -336,14 +338,11 @@ export default async function montar(ctx) {
         ${tituloSecao('Aparelhos e serviços')}
         ${grupos.map(([aparelhoId, lista]) => (!aparelhoId && lista.every((l) => l.status === STATUS.AGENDADO && ehLinhaSemServico(l)) ? html`
           <section class="cartao visita-aparelho" data-vazio="1">
-            <div class="item-lista__titulo">Aparelho e serviço ainda não foram informados</div>
+            <div class="agenda-aparelho__topo">
+              <div class="expande"><div class="item-lista__titulo">Aparelho e serviço ainda não foram informados</div></div>
+              ${botaoDoMenuDaLinha(lista[0])}
+            </div>
             ${botao({ texto: 'Informar aparelho e serviço', iconeNome: 'mais', acao: 'adicionar-servico', bloco: true })}
-            ${usuario.admin && html`
-              <div class="acoes-cartao" data-acoes-agendado="${lista[0].id}">
-                ${botao({ texto: 'Reagendar', variante: 'secundario', iconeNome: 'relogio', href: `#/servico/${encodeURIComponent(lista[0].id)}/editar?so=${encodeURIComponent(lista[0].id)}`, pequeno: true })}
-                ${botao({ texto: 'Cancelar', variante: 'secundario', acao: 'cancelar-servico', dados: { id: lista[0].id }, pequeno: true })}
-                ${botao({ texto: 'Excluir', variante: 'perigo', iconeNome: 'lixeira', acao: 'excluir-servico', dados: { id: lista[0].id }, pequeno: true })}
-              </div>`}
           </section>` : html`
           <section class="cartao visita-aparelho">
             <div class="agenda-aparelho__topo">
@@ -351,7 +350,7 @@ export default async function montar(ctx) {
                 <div class="item-lista__titulo">${aparelhoId ? (lista[0].aparelhoResumo || 'Aparelho') : 'Aparelho ainda não escolhido'}</div>
                 ${lista[0].obsAparelho && html`<div class="visita-obs">${lista[0].obsAparelho}</div>`}
               </div>
-              ${usuario.admin && aparelhoId && botao({ texto: 'Editar o aparelho', soIcone: true, variante: 'secundario', iconeNome: 'editar', href: `#/aparelho/${encodeURIComponent(aparelhoId)}/editar?de=${encodeURIComponent('/servico/' + s.id)}`, pequeno: true })}
+              ${usuario.admin && aparelhoId && botao({ soIcone: true, iconeNome: 'mais-opcoes', variante: 'fantasma', acao: 'menu-aparelho', dados: { aparelho: aparelhoId }, rotulo: 'Mais opções do aparelho', pequeno: true })}
             </div>
             ${lista.map((l) => cartaoDaLinha(l, valores, cobraveis, repetidos))}
           </section>`))}
@@ -599,6 +598,33 @@ export default async function montar(ctx) {
           } catch (e) { mostrarErro(e); }
         });
       },
+      // Editar e Reagendar abrem a tela de edição só deste serviço.
+      editar: (el) => ir(`/servico/${encodeURIComponent(el.dataset.id)}/editar?so=${encodeURIComponent(el.dataset.id)}`),
+      reagendar: (el) => ir(`/servico/${encodeURIComponent(el.dataset.id)}/editar?so=${encodeURIComponent(el.dataset.id)}`),
+      'menu-linha': async (el) => {
+        const linha = linhas.find((l) => l.id === el.dataset.id);
+        if (!linha) return;
+        const escolha = await escolher({ titulo: linha.tipoServicoNome || 'Serviço', opcoes: opcoesDaLinha(linha), cancelar: 'Fechar' });
+        if (escolha && acoes[escolha]) acoes[escolha](el);
+      },
+      'menu-aparelho': async (el) => {
+        const aparelhoId = el.dataset.aparelho;
+        const doAparelho = linhas.filter((l) => l.aparelhoId === aparelhoId);
+        const abertasDele = doAparelho.filter((l) => l.status === STATUS.AGENDADO);
+        const removiveis = doAparelho.filter((l) => l.status !== STATUS.CONCLUIDO);
+        const escolha = await escolher({
+          titulo: doAparelho[0]?.aparelhoResumo || 'Aparelho',
+          opcoes: [
+            { id: 'editar-aparelho', rotulo: 'Editar aparelho' },
+            abertasDele.length > 0 ? { id: 'trocar-aparelho', rotulo: 'Trocar aparelho' } : { id: 'trocar-aparelho', rotulo: 'Trocar aparelho', desativado: true, dica: 'Serviço concluído não muda de aparelho' },
+            removiveis.length > 0 ? { id: 'remover-aparelho', rotulo: 'Remover da visita', perigo: true } : { id: 'remover-aparelho', rotulo: 'Remover da visita', desativado: true, dica: 'Serviço concluído fica no registro' },
+          ],
+          cancelar: 'Fechar',
+        });
+        if (escolha === 'editar-aparelho') ir(`/aparelho/${encodeURIComponent(aparelhoId)}/editar?de=${encodeURIComponent('/servico/' + s.id)}`);
+        if (escolha === 'trocar-aparelho') await trocarAparelho(el, aparelhoId, abertasDele, linhas);
+        if (escolha === 'remover-aparelho') await removerAparelhoDaVisita(el, removiveis, linhas, seguirDepoisDeExcluir);
+      },
       'excluir-servico': async (el) => {
         const linha = linhas.find((l) => l.id === el.dataset.id);
         if (!linha) return;
@@ -666,6 +692,56 @@ export default async function montar(ctx) {
   }
 
   /** O serviço já está na linha (veio do pedido do cliente): só falta o aparelho. Escolhe um aparelho do cliente ou cadastra um novo. */
+  /** Pacote 71 (menu ⋮ do aparelho): passa os serviços ABERTOS deste aparelho, nesta visita, para outro aparelho do mesmo cliente. */
+  async function trocarAparelho(el, aparelhoId, abertasDele, linhas) {
+    await comCarregando(el, async () => {
+      try {
+        const aparelhos = await listarAparelhosDoCliente(usuario.empresaId, abertasDele[0].clienteId).catch(() => []);
+        // Só os aparelhos que ainda não têm nenhum destes serviços nesta visita.
+        const livres = aparelhos.filter((a) => a.id !== aparelhoId && !linhas.some((l) => l.status === STATUS.AGENDADO && l.aparelhoId === a.id && abertasDele.some((m) => m.tipoServicoId === l.tipoServicoId)));
+        const escolhaId = await escolher({
+          titulo: 'Trocar aparelho',
+          mensagem: 'Os serviços abertos desta visita passam para o aparelho escolhido.',
+          opcoes: [
+            ...livres.map((a) => ({ id: a.id, rotulo: resumoDoAparelho(a) })),
+            { id: '__novo', rotulo: '+ Cadastrar outro aparelho' },
+          ],
+          cancelar: 'Voltar',
+        });
+        if (!escolhaId) return;
+        if (escolhaId === '__novo') {
+          ir(`/cliente/${encodeURIComponent(abertasDele[0].clienteId)}/aparelho/novo?voltar=1&endereco=${encodeURIComponent(abertasDele[0].enderecoId || '')}`);
+          return;
+        }
+        await trocarAparelhoDaVisita({ empresaId: usuario.empresaId, linhasDaVisita: linhas, deAparelhoId: aparelhoId, aparelho: livres.find((a) => a.id === escolhaId) });
+        toast('Aparelho trocado.', 'sucesso');
+        ctx.recarregar();
+      } catch (e) { mostrarErro(e); }
+    });
+  }
+
+  /** Pacote 71 (menu ⋮ do aparelho): tira o aparelho e os serviços não concluídos dele desta visita. O aparelho continua cadastrado no cliente. */
+  async function removerAparelhoDaVisita(el, alvos, linhas, seguirDepoisDeExcluir) {
+    const restam = linhas.length - alvos.length;
+    const nome = alvos[0]?.aparelhoResumo || 'Este aparelho';
+    const n = alvos.length;
+    const confirmou = await confirmar({
+      titulo: 'Remover da visita?',
+      mensagem: restam === 0
+        ? `${nome} é o único aparelho desta visita: o agendamento inteiro será apagado. O aparelho continua cadastrado no cliente. Não dá para desfazer.`
+        : `${nome} e ${n === 1 ? 'o serviço dele' : `os ${n} serviços dele`} saem desta visita. O aparelho continua cadastrado no cliente. Não dá para desfazer.`,
+      confirmar: 'Sim, remover', cancelar: 'Voltar', perigo: true,
+    });
+    if (!confirmou) return;
+    await comCarregando(el, async () => {
+      try {
+        await excluirAgendamentoCompleto(usuario.empresaId, alvos, linhas);
+        toast('Aparelho removido da visita.', 'sucesso');
+        seguirDepoisDeExcluir(alvos.map((l) => l.id));
+      } catch (e) { mostrarErro(e); }
+    });
+  }
+
   async function informarAparelhoDaLinha(el, linha, abertas) {
     if (!linha) return;
     await comCarregando(el, async () => {

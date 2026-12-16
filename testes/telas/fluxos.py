@@ -5,6 +5,7 @@ Uso: node scripts/servir-local.mjs &   python3 testes/telas/fluxos.py
 """
 import sys, re
 from playwright.sync_api import sync_playwright
+from _local import clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu
 from _quando import escolher_quando, tecnicos_no_horario
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
@@ -145,7 +146,7 @@ with sync_playwright() as p:
     ok(pag.locator(".agenda-servico").count() == 0, "Reagendar do topo não mostra a lista de aparelhos e serviços")
     agendar_data("2031-03-10", "13:00")
     pag.click("#botao-salvar"); pag.wait_for_timeout(1500)
-    pag.locator("[data-acao=excluir-servico]").first.click(); pag.wait_for_timeout(400)
+    clicar_acao(pag, "excluir-servico"); pag.wait_for_timeout(400)
     pag.click("dialog [data-resposta=sim]"); pag.wait_for_timeout(1500)
     texto = pag.inner_text("#conteudo")
     ok(texto.count("Concluir serviço") == 2 and "13:00" in texto, "edição removeu 1 serviço e mudou o horário")
@@ -225,7 +226,7 @@ with sync_playwright() as p:
     pag.locator("summary").first.click(); pag.wait_for_timeout(300)  # Pacote 32: a composição do valor fica em "Ver detalhes"
     txt = pag.inner_text("#conteudo")
     ok("Extra: Peça" in txt and "Desconto" in txt and "Valor" in txt, "detalhe mostra extra, desconto e valor")
-    pag.click("[data-acao=editar-menu]"); pag.wait_for_selector("dialog[open]"); pag.click("dialog[open] [data-escolha=valor]"); pag.wait_for_timeout(800)  # Pacote 39: valor fica no menu Editar
+    clicar_acao(pag, "editar-menu"); pag.wait_for_selector("dialog[open]"); pag.click("dialog[open] [data-escolha=valor]"); pag.wait_for_timeout(800)  # Pacote 39: valor fica no menu Editar
     ok(pag.locator(".lancamento--desconto").get_attribute("data-valor") == "20,00" and pag.locator(".lancamento:not(.lancamento--desconto)").count() == 1, "corrigir valor abre com os dados gravados")
     pag.locator(".lancamento--desconto [data-acao=remover-extra]").click(); pag.wait_for_timeout(200)
     lancar(pag, "desconto", "", "30,00"); pag.click("#form-valor [type=submit]"); pag.wait_for_timeout(900)

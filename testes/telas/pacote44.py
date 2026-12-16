@@ -5,6 +5,7 @@ seta de voltar nas telas internas. O cliente e os aparelhos do cadastro nunca s�
 Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote44.py
 """
 from playwright.sync_api import sync_playwright
+from _local import clicar_menu_do_aparelho, clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
 
@@ -31,10 +32,9 @@ with sync_playwright() as p:
     ir("/agenda")
     pag.locator("#conteudo a[href^='#/servico/']").first.click(); pag.wait_for_timeout(900)
     url_servico = pag.url
-    editar = pag.locator(".agenda-aparelho__topo a[aria-label='Editar o aparelho']")  # Pacote 45: o Editar do aparelho virou lápis
-    ok(editar.count() >= 1, "o aparelho tem o botão Editar na página do agendamento")
+    ok(pag.locator("[data-acao=menu-aparelho]").count() >= 1, "o aparelho tem o menu ⋮ na página do agendamento (Pacote 71)")
     cliente_nome = texto().split("Cliente")[1].strip().split("\n")[0].replace("›", "").strip()
-    editar.first.click(); pag.wait_for_timeout(1000)
+    clicar_menu_do_aparelho(pag, "Editar aparelho"); pag.wait_for_timeout(1000)
     ok("/aparelho/" in pag.url and "/editar" in pag.url, "Editar abre a tela de editar aparelho que já existe")
     campo = pag.locator("input[name=nome]")
     ok(campo.count() == 1, "campo de local/cômodo presente")
@@ -52,24 +52,24 @@ with sync_playwright() as p:
     ir("/agenda")
     pag.locator("#conteudo a[href^='#/servico/']").first.click(); pag.wait_for_timeout(900)
     url_servico = pag.url
-    if pag.locator("[data-acao=excluir-servico]").count() == 1:
-        pag.click("[data-acao=excluir-servico]"); pag.wait_for_timeout(400)
+    if contar_acao(pag, "excluir-servico") == 1:
+        clicar_acao(pag, "excluir-servico"); pag.wait_for_timeout(400)
         d = pag.inner_text("dialog")
         ok("Excluir o último serviço" in d and "Deseja excluir também o agendamento" in d, "pergunta ao excluir o último serviço")
         ok(pag.locator("dialog [data-escolha=sim]").inner_text() == "Sim" and pag.locator("dialog [data-escolha=nao]").inner_text() == "Não", "botões Sim e Não")
         ok("nunca são apagados" in d, "diz que cliente e aparelhos do cadastro não são apagados")
         pag.locator("dialog [data-escolha='']").click(); pag.wait_for_timeout(500)
-        ok(pag.url == url_servico and pag.locator("[data-acao=excluir-servico]").count() == 1, "Voltar cancela e fica no agendamento, sem apagar")
+        ok(pag.url == url_servico and contar_acao(pag, "excluir-servico") == 1, "Voltar cancela e fica no agendamento, sem apagar")
 
         # ---- 4) Não: só o serviço sai; agendamento fica com o aparelho sem serviço ----
-        pag.click("[data-acao=excluir-servico]"); pag.wait_for_timeout(400)
+        clicar_acao(pag, "excluir-servico"); pag.wait_for_timeout(400)
         pag.click("dialog [data-escolha=nao]"); pag.wait_for_timeout(1500)
         t = texto()
         ok(pag.url == url_servico, "continua na página do agendamento")
         ok("Serviço a definir" in t or "Nenhum serviço informado" in t, "fica 'Serviço a definir'")
         ok(pag.locator("[data-acao=informar-servico]").count() == 1, "Informar o serviço disponível")
-        ok(pag.locator("[data-acao=excluir-servico]").count() == 1, "Excluir (só aquele aparelho do agendamento) disponível")
-        ok(pag.locator(".agenda-aparelho__topo a[aria-label='Editar o aparelho']").count() >= 1, "Editar do aparelho (lápis) continua (sem serviço também)")
+        ok(contar_acao(pag, "excluir-servico") == 1, "Excluir (só aquele aparelho do agendamento) disponível")
+        ok(pag.locator("[data-acao=menu-aparelho]").count() >= 1, "menu ⋮ do aparelho continua (sem serviço também)")
         ok("Concluir serviço" not in t, "sem serviço não há Concluir")
 
         # o cliente e o aparelho do cadastro continuam
@@ -81,7 +81,7 @@ with sync_playwright() as p:
 
         # ---- 5) Excluir o aparelho sem serviço (era a única linha): agendamento sai, cadastro fica ----
         ir(url_servico.split("#", 1)[1])
-        pag.click("[data-acao=excluir-servico]"); pag.wait_for_timeout(400)
+        clicar_acao(pag, "excluir-servico"); pag.wait_for_timeout(400)
         ok("Excluir o agendamento?" in pag.inner_text("dialog"), "sem serviço e única linha: confirma que o agendamento todo sai")
         pag.click("dialog [data-resposta=sim]"); pag.wait_for_timeout(1500)
         ok(pag.url.endswith("#/agenda"), "volta para a Agenda")

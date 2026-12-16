@@ -356,9 +356,26 @@
 
 .visita-servico__topo {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
+}
+
+/* Pacote 71: nome do serviço pequeno, selos na linha de baixo e o menu ⋮ no canto. */
+.visita-servico__nome {
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.visita-servico__selos {
+  display: flex;
   flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.visita-servico__selos:empty {
+  display: none;
 }
 
 .visita-aparelho {
@@ -377,7 +394,7 @@
 /* Nome do serviço/aparelho ocupa a linha toda; selos e botões vêm abaixo quando falta espaço. */
 .agenda-servico__topo > .expande,
 .visita-servico__topo > .expande {
-  flex: 1 1 100%;
+  flex: 1 1 0;
   min-width: 0;
 }
 

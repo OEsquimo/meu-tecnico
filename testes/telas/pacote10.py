@@ -5,6 +5,7 @@ filtro por técnico; técnico comum só vê azul.
 Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote10.py
 """
 from playwright.sync_api import sync_playwright
+from _local import clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu
 from _quando import escolher_quando, SELETOR, CALENDARIO as CAL, _abrir_no_mes
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
@@ -152,10 +153,10 @@ with sync_playwright() as p:
     escolher_quando(pag, "2031-06-11", "10:00")
     pag.click("#botao-salvar"); pag.wait_for_timeout(1500)
     url_visita = pag.url
-    pag.click("[data-acao=cancelar-servico]"); pag.wait_for_timeout(400)
+    clicar_acao(pag, "cancelar-servico"); pag.wait_for_timeout(400)
     pag.click("dialog [data-resposta=sim]"); pag.wait_for_timeout(1200)
     ir(url_visita.split("#")[1])
-    pag.locator("a:has-text('Reagendar')").first.click(); pag.wait_for_timeout(1200)
+    clicar_acao(pag, "reagendar-cancelado"); pag.wait_for_timeout(1200)
     t = texto()
     ok("está cancelado" in t and "volta para" not in t and "estava cancelado" not in t, "o aviso diz que o agendamento está cancelado, sem prometer o status")
     pag.click("#botao-salvar")
@@ -164,7 +165,7 @@ with sync_playwright() as p:
     pag.wait_for_timeout(1200)
     ok("Reagendado" in texto(), "o agendamento aparece como Reagendado")
     # edição comum continua dizendo "atualizado" (Pacote 39: o Editar do cartão edita só o serviço)
-    pag.locator("[data-acoes-agendado] a").first.click(); pag.wait_for_timeout(1200)  # Pacote 45: no aparelho sem serviço o botão do cartão chama-se Reagendar (abre a mesma tela)
+    clicar_acao(pag, "reagendar-agendado"); pag.wait_for_timeout(1200)  # Pacote 45: no aparelho sem serviço o botão do cartão chama-se Reagendar (abre a mesma tela)
     ok("está cancelado" not in texto(), "agendamento já reagendado não mostra o aviso de cancelado")
     pag.click("#botao-salvar")
     try:

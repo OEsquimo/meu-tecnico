@@ -4,6 +4,7 @@ tela de concluir sem a frase de ajuda do valor.
 Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote38.py
 """
 from playwright.sync_api import sync_playwright
+from _local import clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu
 
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
@@ -53,18 +54,18 @@ with sync_playwright() as p:
     ir(pag, "/historico")
     pag.locator("#conteudo a[href^='#/servico/']", has_text="Maria").first.click(); pag.wait_for_timeout(1500)
     url_visita = pag.url
-    ok(pag.locator("[data-acoes-cancelado]").count() == 1, "admin: cartão cancelado tem Reagendar e Excluir")
-    ok(pag.locator("[data-acoes-cancelado] a:has-text('Reagendar')").count() == 1 and pag.locator("[data-acao=excluir-cancelado]").count() == 1, "botões Reagendar e Excluir presentes")
-    pag.click("[data-acoes-cancelado] a:has-text('Reagendar')"); pag.wait_for_timeout(1200)
+    ok(contar_menus(pag, "cancelado") == 1, "admin: cartão cancelado tem Reagendar e Excluir")
+    ok(contar_acao(pag, "reagendar-cancelado") == 1 and contar_acao(pag, "excluir-cancelado") == 1, "botões Reagendar e Excluir presentes")
+    clicar_acao(pag, "reagendar-cancelado"); pag.wait_for_timeout(1200)
     ok("/editar" in pag.url, "Reagendar abre a tela de editar/reagendar")
     pag.goto(url_visita); pag.wait_for_timeout(1500)
-    pag.click("[data-acao=excluir-cancelado]"); pag.wait_for_timeout(500)
+    clicar_acao(pag, "excluir-cancelado"); pag.wait_for_timeout(500)
     ok("Excluir este serviço cancelado" in pag.inner_text("dialog"), "Excluir pede confirmação")
     pag.click("dialog [data-resposta=nao]"); pag.wait_for_timeout(500)
-    ok(pag.locator("[data-acao=excluir-cancelado]").count() == 1, "Voltar mantém o serviço")
-    pag.click("[data-acao=excluir-cancelado]"); pag.wait_for_timeout(500)
+    ok(contar_acao(pag, "excluir-cancelado") == 1, "Voltar mantém o serviço")
+    clicar_acao(pag, "excluir-cancelado"); pag.wait_for_timeout(500)
     pag.click("dialog [data-resposta=sim]"); pag.wait_for_timeout(1800)
-    ok(pag.locator("[data-acoes-cancelado]").count() == 0 and "Motivo: cliente viajou" not in pag.inner_text("#conteudo"), "serviço cancelado excluído da visita")
+    ok(contar_menus(pag, "cancelado") == 0 and "Motivo: cliente viajou" not in pag.inner_text("#conteudo"), "serviço cancelado excluído da visita")
     pag.close()
 
     # técnico não vê os botões (só informação)

@@ -8,6 +8,7 @@ Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote19.py
 import datetime
 from urllib.parse import unquote
 from playwright.sync_api import sync_playwright
+from _local import clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu
 
 BASE = "http://localhost:5173/?demo=1"
 SEL = "dialog.seletor"
@@ -125,7 +126,7 @@ with sync_playwright() as p:
     fechar_aviso()
 
     # ---------------- Cancelar: aviso de cancelamento (texto da empresa) ----------------
-    pag.click("[data-acao=cancelar-servico]"); pag.wait_for_timeout(400)
+    clicar_acao(pag, "cancelar-servico"); pag.wait_for_timeout(400)
     pag.locator("dialog[open] [data-resposta=sim]").click(); pag.wait_for_timeout(1500)
     ok(aviso_aberto() and "Avisar sobre o cancelamento" in texto_aviso(), "depois de cancelar, oferece o aviso de cancelamento")
     ok("Oi Maria, cancelamos o" in msg_cliente() and "11:00" in msg_cliente(), f"usa o texto editado em Configurações: {msg_cliente()[:120]!r}")

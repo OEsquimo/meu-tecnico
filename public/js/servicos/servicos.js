@@ -635,6 +635,29 @@ export async function informarAparelhoNaLinha({ empresaId, linhasDaVisita, linha
   return linha.id;
 }
 
+/**
+ * Menu do aparelho, "Trocar aparelho" (Pacote 71): os serviços ABERTOS do aparelho nesta visita passam para outro aparelho do mesmo cliente.
+ * Serviço concluído nunca muda de aparelho (é registro e garantia). O aparelho novo não pode já ter um destes serviços na visita
+ * nem outro agendamento aberto.
+ */
+export async function trocarAparelhoDaVisita({ empresaId, linhasDaVisita, deAparelhoId, aparelho }) {
+  if (!aparelho) throw new ErroApp('Escolha ou cadastre o aparelho.', 'sem-aparelho');
+  const abertas = linhasDaVisita.filter((l) => l.status === STATUS.AGENDADO);
+  const movendo = abertas.filter((l) => l.aparelhoId === deAparelhoId);
+  if (movendo.length === 0) throw new ErroApp('Este aparelho não tem serviço aberto nesta visita.', 'servico-fechado');
+  if (abertas.some((l) => l.aparelhoId === aparelho.id && movendo.some((m) => m.tipoServicoId && m.tipoServicoId === l.tipoServicoId))) {
+    throw new ErroApp('Este aparelho já tem um destes serviços neste agendamento.', 'servico-repetido');
+  }
+  await conferirAparelhoAoInformar({ empresaId, abertas, aparelho });
+  await gravar(movendo.map((l) => op.atualizar(`${caminho(empresaId)}/${l.id}`, {
+    aparelhoId: aparelho.id,
+    aparelhoResumo: resumoDoAparelho(aparelho),
+    atualizadoEm: AGORA,
+  })));
+  invalidarCache(`${empresaId}:servicos`);
+  return movendo.map((l) => l.id);
+}
+
 /** Ao informar o aparelho depois: ele não pode já ter outro agendamento aberto. */
 async function conferirAparelhoAoInformar({ empresaId, abertas, aparelho }) {
   const ref = abertas[0];

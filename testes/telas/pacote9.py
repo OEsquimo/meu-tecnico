@@ -3,6 +3,7 @@ PACOTE 9 (modo demonstração): horário de funcionamento (expediente) e seletor
 Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote9.py
 """
 from playwright.sync_api import sync_playwright
+from _local import clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu
 from _quando import escolher_quando, tecnicos_no_horario, SELETOR
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
@@ -84,7 +85,7 @@ with sync_playwright() as p:
 
     # ---- Editar: o seletor abre com o horário atual e continua válido ----
     # Pacote 45: no aparelho sem serviço o botão do cartão é "Reagendar"; a tela "Editar serviço" mostra o Quando numa linha e "Mudar data" abre o seletor completo
-    pag.locator("[data-acoes-agendado] a").first.click(); pag.wait_for_timeout(1200)
+    clicar_acao(pag, "reagendar-agendado"); pag.wait_for_timeout(1200)
     ok("14/04/2031" in pag.inner_text("#resumo-quando") and "10:00" in pag.inner_text("#resumo-quando"), "editar mostra o dia e a hora atuais")
     pag.click("[data-acao=mudar-data]"); pag.wait_for_selector(f"{SELETOR}[open]"); pag.wait_for_timeout(1200)
     ok(pag.locator(f"{SELETOR} [data-acao=seletor-hora][data-hora='10:00'][aria-pressed=true]").count() == 1, "o horário atual vem marcado (o próprio agendamento não conta como ocupado)")
@@ -95,17 +96,17 @@ with sync_playwright() as p:
     url_visita = pag.url  # editar um agendamento só com 'Serviço a definir' regrava a linha (id novo)
 
     # ---- Reagendar cancelado: mesmo dia e hora é permitido ----
-    pag.click("[data-acao=cancelar-servico]"); pag.wait_for_timeout(400)
+    clicar_acao(pag, "cancelar-servico"); pag.wait_for_timeout(400)
     pag.click("dialog [data-resposta=sim]"); pag.wait_for_timeout(1200)
     ir(url_visita.split("#")[1])
-    pag.locator("a:has-text('Reagendar')").first.click(); pag.wait_for_timeout(1200)
+    clicar_acao(pag, "reagendar-cancelado"); pag.wait_for_timeout(1200)
     ok("está cancelado" in texto() and "14/04/2031" in pag.inner_text("#botao-quando"), "reagendar abre com o dia e a hora de antes")
     pag.click("#botao-salvar"); pag.wait_for_timeout(1500)
     ok("/servico/" in pag.url and "Reagendado" in texto() and "10:00" in texto(), "salvou no mesmo dia e hora: ficou 'Reagendado'")
     url_visita = pag.url
 
     # ---- Reagendar com o técnico ocupado: bloqueia e nada muda ----
-    pag.click("[data-acao=cancelar-servico]"); pag.wait_for_timeout(400)
+    clicar_acao(pag, "cancelar-servico"); pag.wait_for_timeout(400)
     pag.click("dialog [data-resposta=sim]"); pag.wait_for_timeout(1200)
     ir("/agenda"); ir("/agendar")
     pag.locator("[data-acao=escolher-cliente]", has_text="Maria Souza").click(); pag.wait_for_timeout(600)
@@ -113,7 +114,7 @@ with sync_playwright() as p:
     pag.click("#botao-salvar"); pag.wait_for_timeout(1500)
     ok("/servico/" in pag.url, "outro agendamento ocupou o horário do Rafael")
     ir(url_visita.split("#")[1])
-    pag.locator("a:has-text('Reagendar')").first.click(); pag.wait_for_timeout(1200)
+    clicar_acao(pag, "reagendar-cancelado"); pag.wait_for_timeout(1200)
     q2 = pag.inner_text("#botao-quando")
     ok("Rafael" not in q2 and "14/04/2031" in q2 and "10:00" in q2, f"Rafael ocupado sai do campo 'Quando'; outro técnico livre assume ({q2!r})")
     pag.click("[data-acao=abrir-seletor]"); pag.wait_for_selector(f"{SELETOR}[open]"); pag.wait_for_timeout(700)

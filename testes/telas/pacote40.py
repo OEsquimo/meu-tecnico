@@ -5,6 +5,7 @@ Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote40.py
 import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 from playwright.sync_api import sync_playwright
+from _local import clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu
 from _quando import escolher_quando
 
 BASE = "http://localhost:5173/?demo=1"
@@ -45,10 +46,9 @@ with sync_playwright() as p:
     a.locator("#conteudo a[href^='#/servico/']", has_text="Maria").first.click(); a.wait_for_timeout(1500)
     url_visita = a.url
 
-    ok(a.locator("[data-acoes-cancelado]").count() == 2, "2 cancelados: cada cartão tem Reagendar e Excluir")
+    ok(contar_menus(a, "cancelado") == 2, "2 cancelados: cada cartão tem Reagendar e Excluir")
     ok(a.locator("[data-acao=excluir]").count() == 1, "2 cancelados: rodapé (todos de uma vez) continua")
-    escolhido = a.locator("[data-acoes-cancelado]").first.locator("xpath=ancestor::*[contains(@class,'visita-')][1]").inner_text() if False else ""
-    a.locator("[data-acoes-cancelado] a:has-text('Reagendar')").first.click(); a.wait_for_timeout(1500)
+    clicar_acao(a, "reagendar-cancelado"); a.wait_for_timeout(1500)
     ok("?so=" in a.url, "Reagendar do cartão abre a edição só daquele serviço")
     corpo = a.inner_text("#conteudo")
     tem_limpeza, tem_manut = "Limpeza" in corpo, "Manutenção preventiva" in corpo
@@ -65,7 +65,7 @@ with sync_playwright() as p:
     a.goto(url_visita); a.wait_for_timeout(1800)
     corpo = a.inner_text("#conteudo")
     ok(outro in corpo and "Concluído" in corpo, "visita antiga mantém o concluído e o outro cancelado")
-    ok(a.locator("[data-acoes-cancelado]").count() == 1 and a.locator("[data-acao=excluir]").count() == 0, "agora com um cancelado só: botões só no cartão (sem repetição)")
+    ok(contar_menus(a, "cancelado") == 1 and a.locator("[data-acao=excluir]").count() == 0, "agora com um cancelado só: botões só no cartão (sem repetição)")
     ok(not erros, f"sem erros de console ({erros[:1]})")
     nav.close()
 
