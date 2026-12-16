@@ -4,6 +4,7 @@ regra "um aparelho, um agendamento aberto", atraso do técnico e pontos verde/am
 Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote15.py
 """
 from playwright.sync_api import sync_playwright
+from _local import clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu
 from _quando import escolher_quando, _abrir_dia, SELETOR, CALENDARIO as CAL
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
@@ -79,7 +80,7 @@ with sync_playwright() as p:
     ok(pag.url == primeiro_url, "'Abrir agendamento' leva ao agendamento que já existe")
 
     # cancelar libera o aparelho
-    pag.click("[data-acao=cancelar-servico]"); pag.wait_for_timeout(400)
+    clicar_acao(pag, "cancelar-servico"); pag.wait_for_timeout(400)
     pag.click("dialog [data-resposta=sim]"); pag.wait_for_timeout(1200)
     novo_agendamento("Maria Souza")
     pag.click("[data-acao=adicionar-aparelho]"); pag.wait_for_timeout(300)

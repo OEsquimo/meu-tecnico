@@ -3,6 +3,7 @@ PACOTE 6 (modo demonstração): cartão do cliente em Agendar, "Informar aparelh
 Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote6.py
 """
 from playwright.sync_api import sync_playwright
+from _local import clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu
 from _quando import escolher_quando, tecnicos_no_horario, informar
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
@@ -75,7 +76,7 @@ with sync_playwright() as p:
     informar(pag, servicos=("Limpeza",), aparelho="Quarto")
     ok("/servico/" in pag.url and pag.locator("a:has-text('Concluir serviço')").count() == 1, "técnico informou: agora tem Concluir")
     ok("Incluído pelo técnico" in texto(), "marcado 'Incluído pelo técnico'")
-    ok(pag.locator("[data-acao=editar-adicionado]").count() == 1, "técnico pode editar o que informou")
+    ok(contar_acao(pag, "editar-adicionado") == 1, "técnico pode editar o que informou")
     ok(sem_rolagem(), "detalhe do técnico sem rolagem lateral")
     pag.goto(BASE + "#/entrar"); pag.reload(); pag.wait_for_timeout(800)
     entrar(pag, "demo@meutecnico.app")

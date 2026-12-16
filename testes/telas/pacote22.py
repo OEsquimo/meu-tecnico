@@ -4,6 +4,7 @@ Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote22.py
 """
 import re
 from playwright.sync_api import sync_playwright
+from _local import clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu
 
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
@@ -55,8 +56,8 @@ with sync_playwright() as p:
     ok("/servico/" in pag.url, "tocar no resumo abre a página do agendamento")
     t = pag.inner_text("#conteudo")
     ok("Maria Souza" in t and "Limpeza" in t and "Split" in t, "a página mostra cliente, serviço e aparelho")
-    ok(pag.locator("a:has-text('Concluir serviço')").count() >= 1 and pag.locator("[data-acao=cancelar-servico]").count() == 1
-       and pag.locator("[data-acao=excluir-servico]").count() == 1 and pag.locator("a:has-text('Editar')").count() >= 1
+    ok(pag.locator("a:has-text('Concluir serviço')").count() >= 1 and contar_acao(pag, "cancelar-servico") == 1
+       and contar_acao(pag, "excluir-servico") == 1 and contar_acao(pag, "editar-agendado") >= 1
        and pag.locator("[data-acao=navegar]").count() == 1, "a página tem Concluir, Editar, Cancelar, Excluir e Ir até o cliente")
 
     # Concluídos: um cartão por agendamento, com dia, cliente, status, técnico e serviços

@@ -5,6 +5,7 @@ aparelhos recolhidos na ficha e cliente com histórico arquivado.
 Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote3.py
 """
 from playwright.sync_api import sync_playwright
+from _local import clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu
 from _quando import escolher_quando, tecnicos_no_horario
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
@@ -28,7 +29,7 @@ with sync_playwright() as p:
     ir("/")
     # Pacote 22: o cartão do Início é só resumo; Editar, Cancelar e Excluir ficam na página do agendamento.
     pag.locator("#conteudo .servico-cartao a.visita-cartao__corpo").first.click(); pag.wait_for_timeout(1000)
-    ok(pag.locator("#conteudo [data-acao=cancelar-servico]").count() == 1 and pag.locator("#conteudo [data-acao=excluir-servico]").count() == 1 and pag.locator("#conteudo a:has-text('Editar')").count() >= 1, "Início: a página da visita tem Editar, Cancelar e Excluir")
+    ok(contar_acao(pag, "cancelar-servico") == 1 and contar_acao(pag, "excluir-servico") == 1 and contar_acao(pag, "editar-agendado") >= 1, "Início: a página da visita tem Editar, Cancelar e Excluir")
     ir("/")
     ok(pag.locator("#conteudo a:has-text('Reagendar'), #conteudo button:has-text('Reagendar')").count() == 0, "Início sem 'Reagendar'")
     ok(sem_rolagem(), "Início sem rolagem lateral")
@@ -38,26 +39,26 @@ with sync_playwright() as p:
 
     # ---- Cancelar e reagendar editando: vira Reagendado (roxo) ----
     pag.locator("#conteudo a[href^='#/servico/']").first.click(); pag.wait_for_timeout(900)
-    pag.click("[data-acao=cancelar-servico]"); pag.wait_for_timeout(400)
+    clicar_acao(pag, "cancelar-servico"); pag.wait_for_timeout(400)
     pag.click("dialog [data-resposta=sim]"); pag.wait_for_timeout(1200)
     ir("/reagendamentos")
     ok(pag.locator(".selo--amarelo:has-text('Cancelado')").count() >= 1, "cancelado: selo amarelo 'Cancelado'")
     pag.locator("#conteudo a[href^='#/servico/']").first.click(); pag.wait_for_timeout(900)
-    ok(pag.locator("[data-acao=excluir-cancelado]").count() == 1 and pag.locator("a:has-text('Reagendar')").count() >= 1, "cancelado: Reagendar e Excluir (Pacote 39)")
-    ok(pag.locator("[data-acao=cancelar-servico]").count() == 0, "cancelado não tem Cancelar")
-    pag.locator("a:has-text('Reagendar')").first.click(); pag.wait_for_timeout(1000)
+    ok(contar_acao(pag, "excluir-cancelado") == 1 and contar_acao(pag, "reagendar-cancelado") == 1, "cancelado: Reagendar e Excluir no menu ⋮ (Pacote 71)")
+    ok(contar_acao(pag, "cancelar-servico") == 0, "cancelado não tem Cancelar")
+    clicar_acao(pag, "reagendar-cancelado"); pag.wait_for_timeout(1000)
     escolher_quando(pag, "2031-07-10", "11:00")
     pag.click("#botao-salvar"); pag.wait_for_timeout(1500)
     ok(pag.locator(".selo--roxo:has-text('Reagendado')").count() >= 1, "novo horário: selo roxo 'Reagendado'")
-    ok(pag.locator("[data-acao=cancelar-servico]").count() == 1 and pag.locator("[data-acao=excluir-servico]").count() == 1, "reagendado: Editar, Cancelar e Excluir")
-    pag.click("[data-acao=excluir-servico]"); pag.wait_for_timeout(400)
+    ok(contar_acao(pag, "cancelar-servico") == 1 and contar_acao(pag, "excluir-servico") == 1, "reagendado: Editar, Cancelar e Excluir")
+    clicar_acao(pag, "excluir-servico"); pag.wait_for_timeout(400)
     pag.click("dialog [data-escolha=sim]"); pag.wait_for_timeout(1500)  # Pacote 44: último serviço pergunta Sim/Não
 
     # ---- Concluído: admin corrige e exclui com dupla confirmação ----
     ir("/historico")
     pag.locator("#resultado a[href^='#/servico/']").first.click(); pag.wait_for_timeout(900)
-    ok(pag.locator("[data-acao=editar-menu]").count() >= 1 and pag.locator("[data-acao=excluir-concluido]").count() >= 1, "concluído: Editar e Excluir (admin; Pacote 33)")
-    pag.locator("[data-acao=excluir-concluido]").first.click(); pag.wait_for_timeout(400)
+    ok(contar_acao(pag, "editar-menu") >= 1 and contar_acao(pag, "excluir-concluido") >= 1, "concluído: Editar e Excluir (admin; Pacote 33)")
+    clicar_acao(pag, "excluir-concluido"); pag.wait_for_timeout(400)
     pag.click("dialog [data-resposta=nao]"); pag.wait_for_timeout(400)
     ok("/servico/" in pag.url, "recusar a confirmação não exclui")
     ok(sem_rolagem(), "detalhe sem rolagem lateral")

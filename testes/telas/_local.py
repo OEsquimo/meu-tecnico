@@ -12,3 +12,85 @@ def escolher_local(pag, cidade, estado=None):
     """Escolhe o estado e depois a cidade (os dois são listas com busca)."""
     _escolher(pag, "estado", estado or ESTADOS[cidade])
     _escolher(pag, "cidade", cidade)
+
+
+# ---------------------------------------------------------------------------
+# Pacote 71: as ações de cada serviço (Editar, Cancelar, Excluir, Reagendar) ficam no menu ⋮ do cartão.
+# Os testes continuam usando o nome da ação antiga; o ajudante abre o menu certo e escolhe a opção.
+# ---------------------------------------------------------------------------
+ACAO_DO_MENU = {
+    "cancelar-servico": ("agendado", "Cancelar serviço"),
+    "excluir-servico": ("agendado", "Excluir"),
+    "editar-adicionado": ("agendado", "Editar"),
+    "excluir-adicionado": ("agendado", "Excluir"),
+    "editar-agendado": ("agendado", "Editar"),
+    "reagendar-agendado": ("agendado", "Reagendar"),
+    "excluir-concluido": ("concluido", "Excluir"),
+    "editar-menu": ("concluido", "Editar"),
+    "excluir-cancelado": ("cancelado", "Excluir"),
+    "reagendar-cancelado": ("cancelado", "Reagendar"),
+}
+
+
+def _botoes_do_menu(pag, situacao):
+    return pag.locator("[data-acao=menu-linha][data-situacao=%s]" % situacao)
+
+
+def _pg(x):
+    """Aceita a página ou um trecho dela (locator) e devolve a página."""
+    return getattr(x, "page", x)
+
+
+def _abrir(pag, botao):
+    botao.click(); _pg(pag).wait_for_selector("dialog[open] .janela__opcao")
+
+
+def _fechar(pag):
+    p = _pg(pag); p.keyboard.press("Escape"); p.wait_for_selector("dialog[open]", state="detached")
+
+
+def opcoes_do_menu(pag, botao):
+    """Abre o menu ⋮ do botão, devolve os textos das opções (sem 'Fechar') e fecha."""
+    _abrir(pag, botao)
+    textos = [t.strip().split("\n")[0].strip() for t in _pg(pag).locator("dialog[open] .janela__opcao").all_inner_texts()]
+    _fechar(pag)
+    return textos
+
+
+def contar_menus(pag, situacao):
+    """Quantos cartões de serviço têm menu ⋮ nessa situação (agendado, concluido ou cancelado)."""
+    return _botoes_do_menu(pag, situacao).count()
+
+
+def contar_acao(pag, acao):
+    """Em quantos cartões o menu ⋮ oferece essa ação (nome da ação antiga)."""
+    situacao, rotulo = ACAO_DO_MENU[acao]
+    botoes = _botoes_do_menu(pag, situacao)
+    return sum(1 for i in range(botoes.count()) if rotulo in opcoes_do_menu(pag, botoes.nth(i)))
+
+
+def clicar_acao(pag, acao, indice=0):
+    """Abre o menu ⋮ do (indice+1)-ésimo cartão que oferece a ação e escolhe a opção."""
+    situacao, rotulo = ACAO_DO_MENU[acao]
+    botoes = _botoes_do_menu(pag, situacao)
+    visto = 0
+    for i in range(botoes.count()):
+        if rotulo in opcoes_do_menu(pag, botoes.nth(i)):
+            if visto == indice:
+                _abrir(pag, botoes.nth(i))
+                _pg(pag).locator("dialog[open] .janela__opcao", has_text=rotulo).first.click()
+                return
+            visto += 1
+    raise AssertionError("nenhum menu ⋮ oferece '%s' (%s)" % (rotulo, acao))
+
+
+def abrir_menu_do_aparelho(pag, indice=0):
+    """Abre o menu ⋮ do aparelho e devolve os textos das opções (o menu fica aberto)."""
+    _abrir(pag, pag.locator("[data-acao=menu-aparelho]").nth(indice))
+    return [t.strip().split("\n")[0].strip() for t in _pg(pag).locator("dialog[open] .janela__opcao").all_inner_texts()]
+
+
+def clicar_menu_do_aparelho(pag, rotulo, indice=0):
+    """Abre o menu ⋮ do aparelho e escolhe a opção pelo texto."""
+    abrir_menu_do_aparelho(pag, indice)
+    _pg(pag).locator("dialog[open] .janela__opcao", has_text=rotulo).first.click()

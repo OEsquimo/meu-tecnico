@@ -3,6 +3,7 @@ PACOTE 4 (modo demonstração): WhatsApp sem duplicar e técnico que corrige/exc
 Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote4.py
 """
 from playwright.sync_api import sync_playwright
+from _local import clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
 def ok(c, m):
@@ -25,25 +26,25 @@ with sync_playwright() as p:
     # ---- Técnico: serviço do administrador não tem Editar/Excluir; o que ele adiciona tem ----
     entrar(pag, "tecnico@meutecnico.app")
     pag.locator("#conteudo a[href^='#/servico/']").first.click(); pag.wait_for_timeout(900)
-    ok(pag.locator("[data-acao=editar-adicionado], [data-acao=excluir-adicionado]").count() == 0, "serviço do administrador: técnico sem Editar/Excluir")
+    ok(contar_menus(pag, "agendado") == 0, "serviço do administrador: técnico sem menu ⋮ (sem Editar/Excluir)")
     ok(pag.locator("[data-acao=excluir], [data-acao=cancelar], [data-acao=excluir-servico], [data-acao=cancelar-servico]").count() == 0, "técnico sem Cancelar/Excluir da visita")
     ok(pag.locator("a:has-text('Ir até o cliente'), button:has-text('Ir até o cliente')").count() == 1 and sem_rolagem(), "Ir até o cliente em linha própria, sem rolagem lateral")
     pag.click("[data-acao=adicionar-servico]"); pag.wait_for_timeout(500)
     pag.locator("dialog [data-escolha]").first.click(); pag.wait_for_timeout(600)
     pag.locator("dialog [data-escolha]").first.click(); pag.wait_for_timeout(1500)
-    ok(pag.locator("[data-acao=editar-adicionado]").count() == 1 and pag.locator("[data-acao=excluir-adicionado]").count() == 1, "serviço adicionado pelo técnico: Editar e Excluir")
-    pag.click("[data-acao=editar-adicionado]"); pag.wait_for_timeout(500)
+    ok(contar_acao(pag, "editar-adicionado") == 1 and contar_acao(pag, "excluir-adicionado") == 1, "serviço adicionado pelo técnico: Editar e Excluir")
+    clicar_acao(pag, "editar-adicionado"); pag.wait_for_timeout(500)
     pag.locator("dialog [data-escolha]").first.click(); pag.wait_for_timeout(1500)
-    ok(pag.locator("[data-acao=editar-adicionado]").count() == 1, "editar troca o serviço e continua aberto")
+    ok(contar_acao(pag, "editar-adicionado") == 1, "editar troca o serviço e continua aberto")
     ok("Incluído pelo técnico" in texto(), "serviço adicionado mostra o selo 'Incluído pelo técnico'")
     # Segundo serviço fica (para o administrador ver); este é excluído.
-    pag.click("[data-acao=excluir-adicionado]"); pag.wait_for_timeout(400)
+    clicar_acao(pag, "excluir-adicionado"); pag.wait_for_timeout(400)
     pag.click("dialog [data-resposta=sim]"); pag.wait_for_timeout(1500)
-    ok(pag.locator("[data-acao=excluir-adicionado]").count() == 0, "excluir remove o serviço adicionado")
+    ok(contar_acao(pag, "excluir-adicionado") == 0, "excluir remove o serviço adicionado")
     pag.click("[data-acao=adicionar-servico]"); pag.wait_for_timeout(500)
     pag.locator("dialog [data-escolha]").first.click(); pag.wait_for_timeout(600)
     pag.locator("dialog [data-escolha]").first.click(); pag.wait_for_timeout(1500)
-    ok(pag.locator("[data-acao=editar-adicionado]").count() == 1, "técnico incluiu outro serviço para o administrador ver")
+    ok(contar_acao(pag, "editar-adicionado") == 1, "técnico incluiu outro serviço para o administrador ver")
 
     # ---- Administrador: concluído a receber tem Cobrar e não repete o WhatsApp ----
     pag.goto(BASE + "#/entrar"); pag.reload(); pag.wait_for_timeout(800)  # sai da conta, mas os dados de exemplo ficam

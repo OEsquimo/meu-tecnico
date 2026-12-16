@@ -5,6 +5,7 @@ Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote38b.py
 import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 from playwright.sync_api import sync_playwright
+from _local import clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu
 from _quando import escolher_quando
 
 BASE = "http://localhost:5173/?demo=1"
@@ -45,12 +46,12 @@ with sync_playwright() as p:
     a.locator("#conteudo a[href^='#/servico/']", has_text="Maria").first.click(); a.wait_for_timeout(1500)
     url_visita = a.url
 
-    ok(a.locator("[data-acoes-cancelado]").count() == 2, "2 cancelados: cada cartão tem Reagendar e Excluir")
+    ok(contar_menus(a, "cancelado") == 2, "2 cancelados: cada cartão tem Reagendar e Excluir")
     ok(a.locator("[data-acao=excluir]").count() == 1, "rodapé tem um botão só (Excluir todos)")
     ok(a.locator("a[href$='/editar']").count() == 0, "rodapé sem Editar/Reagendar todos")
 
     def reagendar_primeiro():
-        a.locator("[data-acoes-cancelado] a:has-text('Reagendar')").first.click(); a.wait_for_timeout(1500)
+        clicar_acao(a, "reagendar-cancelado"); a.wait_for_timeout(1500)
         escolher_quando(a, "2031-07-10", "08:00")
         a.click("#botao-salvar"); a.wait_for_timeout(2000)
 
@@ -63,7 +64,7 @@ with sync_playwright() as p:
     corpo = a.inner_text("#conteudo")
     ok("Limpeza" in corpo and "Manutenção preventiva" in corpo, "visita juntada mostra os dois serviços")
     a.goto(url_visita); a.wait_for_timeout(1800)
-    ok(a.locator("[data-acoes-cancelado]").count() == 0, "visita antiga sem cancelados")
+    ok(contar_menus(a, "cancelado") == 0, "visita antiga sem cancelados")
     ok(not erros, f"sem erros de console ({erros[:1]})")
     nav.close()
 

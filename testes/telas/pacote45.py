@@ -5,6 +5,7 @@ aparelho sem serviço e campos de endereço do cliente pedindo ao navegador para
 Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote45.py
 """
 from playwright.sync_api import sync_playwright
+from _local import clicar_menu_do_aparelho, clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
 
@@ -32,17 +33,16 @@ with sync_playwright() as p:
     ir("/agenda")
     pag.locator("#conteudo a[href^='#/servico/']").first.click(); pag.wait_for_timeout(900)
     url_servico = pag.url
-    lapis = pag.locator(".agenda-aparelho__topo a[aria-label='Editar o aparelho']")
-    ok(lapis.count() >= 1, "o aparelho tem o lápis (Editar o aparelho)")
-    ok(lapis.first.inner_text().strip() == "", "o lápis do aparelho não tem texto, só o ícone")
-    ok((lapis.first.get_attribute("title") or "") == "Editar o aparelho", "o lápis tem descrição para o toque longo")
-    box = lapis.first.bounding_box()
-    ok(box and box["width"] >= 40 and box["height"] >= 40, f"área de toque do lápis grande ({box})")
-    editar_servico = pag.locator("[data-acoes-agendado] a:has-text('Editar')")
-    ok(editar_servico.count() >= 1, "o cartão do serviço continua com o Editar que abre 'Editar serviço'")
+    menu = pag.locator("[data-acao=menu-aparelho]")  # Pacote 71: o lápis do aparelho virou o menu ⋮
+    ok(menu.count() >= 1, "o aparelho tem o menu ⋮ (Mais opções do aparelho)")
+    ok(menu.first.inner_text().strip() == "", "o ⋮ do aparelho não tem texto, só o ícone")
+    ok((menu.first.get_attribute("aria-label") or "") == "Mais opções do aparelho", "o ⋮ tem descrição para leitor de tela")
+    box = menu.first.bounding_box()
+    ok(box and box["width"] >= 40 and box["height"] >= 40, f"área de toque do ⋮ grande ({box})")
+    ok(contar_acao(pag, "editar-agendado") >= 1, "o menu ⋮ do serviço tem o Editar que abre 'Editar serviço'")
 
     # ---- 2) Editar serviço: sem cliente, lápis ao lado do nome, Quando numa linha ----
-    editar_servico.first.click(); pag.wait_for_timeout(1500)
+    clicar_acao(pag, "editar-agendado"); pag.wait_for_timeout(1500)
     ok("Editar serviço" in pag.inner_text(".cabecalho"), "título 'Editar serviço'")
     ok(pag.locator(".cliente-escolhido").count() == 0 and pag.locator("[data-acao=editar-cliente]").count() == 0, "sem o cartão do cliente")
     ok("Cliente" not in pag.inner_text("#area-cliente") and pag.inner_text("#area-cliente").strip() == "", "área do cliente vazia")
@@ -90,17 +90,15 @@ with sync_playwright() as p:
     ir("/agenda")
     pag.locator("#conteudo a[href^='#/servico/']").first.click(); pag.wait_for_timeout(900)
     url_servico = pag.url
-    if pag.locator("[data-acao=excluir-servico]").count() == 1:
-        pag.click("[data-acao=excluir-servico]"); pag.wait_for_timeout(400)
+    if contar_acao(pag, "excluir-servico") == 1:
+        clicar_acao(pag, "excluir-servico"); pag.wait_for_timeout(400)
         pag.click("dialog [data-escolha=nao]"); pag.wait_for_timeout(1500)
         ok("Serviço a definir" in texto() or "Nenhum serviço informado" in texto(), "ficou 'Serviço a definir'")
-        cartao = pag.locator("[data-acoes-agendado]")
-        ok(cartao.locator("a:has-text('Reagendar')").count() == 1, "o cartão tem Reagendar")
-        ok(cartao.locator("a:has-text('Reagendar') svg").count() == 1, "Reagendar tem ícone")
-        ok(cartao.locator("a:has-text('Editar')").count() == 0, "o cartão não tem mais um segundo Editar")
-        ok(pag.locator(".agenda-aparelho__topo a[aria-label='Editar o aparelho']").count() >= 1, "o lápis do aparelho está no cabeçalho")
-        ok(pag.locator("[data-acao=cancelar-servico]").count() == 1 and pag.locator("[data-acao=excluir-servico]").count() == 1, "Cancelar e Excluir continuam")
-        cartao.locator("a:has-text('Reagendar')").click(); pag.wait_for_timeout(1500)
+        ok(contar_acao(pag, "reagendar-agendado") == 1, "o menu ⋮ do serviço tem Reagendar")
+        ok(contar_acao(pag, "editar-agendado") == 0, "o menu não tem mais um segundo Editar")
+        ok(pag.locator("[data-acao=menu-aparelho]").count() >= 1, "o menu ⋮ do aparelho está no cabeçalho")
+        ok(contar_acao(pag, "cancelar-servico") == 1 and contar_acao(pag, "excluir-servico") == 1, "Cancelar e Excluir continuam")
+        clicar_acao(pag, "reagendar-agendado"); pag.wait_for_timeout(1500)
         ok("Editar serviço" in pag.inner_text(".cabecalho"), "Reagendar abre a mesma tela (título continua 'Editar serviço')")
         ok(pag.locator("[data-acao=mudar-data]").count() == 1, "com Mudar data")
         ok(pag.locator("[data-acao=editar-servico]").count() == 0, "sem serviço não há lápis de trocar o tipo")

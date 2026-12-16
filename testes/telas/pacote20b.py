@@ -6,6 +6,7 @@ Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote20b.py
 """
 from urllib.parse import unquote
 from playwright.sync_api import sync_playwright
+from _local import clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu
 from _quando import escolher_quando, SELETOR
 
 BASE = "http://localhost:5173/?demo=1"
@@ -99,7 +100,7 @@ with sync_playwright() as p:
     fechar()
 
     # ---------------- Cancelar ----------------
-    pag.click("[data-acao=cancelar-servico]"); pag.wait_for_timeout(400)
+    clicar_acao(pag, "cancelar-servico"); pag.wait_for_timeout(400)
     pag.locator("dialog[open] [data-resposta=sim]").click(); pag.wait_for_timeout(1800)
     ok(pag.locator(PAINEL).count() == 1 and "cancelamento" in pag.inner_text(PAINEL), "depois de cancelar abre o painel")
     mt = mensagem(tid); mc = mensagem("cliente")

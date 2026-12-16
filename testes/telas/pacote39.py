@@ -3,6 +3,7 @@ PACOTE 39 (modo demonstração): rodapé Editar/Excluir some quando a visita tem
 Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote39.py
 """
 from playwright.sync_api import sync_playwright
+from _local import clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu
 
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
@@ -48,12 +49,12 @@ with sync_playwright() as p:
     ir(pag, "/historico")
     pag.locator("#conteudo a[href^='#/servico/']", has_text="Maria").first.click(); pag.wait_for_timeout(1500)
     url_visita = pag.url
-    ok(pag.locator("[data-acoes-cancelado]").count() == 1, "cartão do cancelado tem Reagendar e Excluir")
-    ok(pag.locator("[data-acao=excluir]").count() == 0 and pag.locator("a[href$='/editar']:not([data-acoes-cancelado] a)").count() == 0, "rodapé Editar/Excluir da visita some (sem repetição)")
+    ok(contar_menus(pag, "cancelado") == 1, "cartão do cancelado tem Reagendar e Excluir")
+    ok(pag.locator("[data-acao=excluir]").count() == 0 and pag.locator("a[href$='/editar']").count() == 0, "rodapé Editar/Excluir da visita some (sem repetição)")
     ok("Toque em Reagendar" in pag.inner_text("#conteudo"), "aviso amarelo manda tocar em Reagendar")
-    pag.click("[data-acao=excluir-cancelado]"); pag.wait_for_timeout(500)
+    clicar_acao(pag, "excluir-cancelado"); pag.wait_for_timeout(500)
     pag.click("dialog [data-resposta=sim]"); pag.wait_for_timeout(1800)
-    ok(pag.locator("[data-acoes-cancelado]").count() == 0, "excluir o cancelado pelo cartão funciona")
+    ok(contar_menus(pag, "cancelado") == 0, "excluir o cancelado pelo cartão funciona")
     pag.close()
 
     # técnico não vê os botões (só informação)
