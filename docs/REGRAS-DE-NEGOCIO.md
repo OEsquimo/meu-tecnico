@@ -580,3 +580,7 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Cartão de oportunidade:** título na linha inteira; local, valor e nº de prestadores embaixo; selo de status abaixo do texto; menu ⋮ dentro do cartão no canto; sem círculo de iniciais e sem seta (o cartão inteiro abre o detalhe).
 - **Contas, Prestadores e Pedidos (painel do dono):** o selo de situação passa para baixo do texto (antes ficava ao lado e esmagava nome e e-mail). Avatar e seta continuam nessas listas.
 - **Detalhe da oportunidade:** o nome do serviço aparece só no título da página; o cartão começa pelo selo de status (numa linha); dados do cartão e do cliente com o rótulo em cima e o valor na largura toda.
+
+## Pacote 70 — Prestador sem título repetido e "Marcar/Desmarcar todos"
+- **Oportunidade vista pelo prestador:** o nome do serviço aparece só no título da página; o cartão começa pelo selo de status (numa linha); dados com o rótulo em cima e o valor na largura toda (igual à tela do dono).
+- **Nova oportunidade, "Quem recebe":** o botão **Marcar todos** vira **Desmarcar todos** quando todos estão marcados; ao tocar, desmarca todos. Marcar ou desmarcar um à mão atualiza o texto do botão.
