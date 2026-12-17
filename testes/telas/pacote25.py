@@ -2,13 +2,14 @@
 PACOTE 25 (modo demonstração com links curtos: ?demo=1&curtos=1):
  A) Enviar horários gera o link CURTO (#/h/código) e a página do cliente abre por ele.
  B) O pedido do cliente vira link curto (#/p/código); o administrador abre e cai no Agendar preenchido.
- C) Tocar no aviso "Pedido do cliente" coloca os serviços pedidos SEM aparelho; salvar; "Informar o aparelho"; só então conclui.
+ C) Pacote 74: "Preencher o agendamento com o pedido" abre "Confirmar pedido" (aparelhos); pedido antigo continua sem aparelho.
  D) Links inexistentes mostram aviso claro.
 Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote25.py
 """
 import re
 import urllib.parse
 from playwright.sync_api import sync_playwright
+from _local import cliente_marcar
 
 BASE = "http://localhost:5173/?demo=1&curtos=1"
 falhas = []
@@ -46,11 +47,12 @@ with sync_playwright() as p:
     codigo = achado.group(1)
     ir(f"/h/{codigo}")
     pag.wait_for_selector("#area-calendario"); pag.wait_for_timeout(400)
-    ok("Qual serviço você precisa?" in pag.inner_text("body"), "o cliente abre pelo link curto e vê os serviços")
-    chips = pag.locator("#area-servicos label.chip")
-    chips.filter(has_text="Limpeza").click(); pag.wait_for_timeout(150)
-    pag.locator("[data-acao=dia]:not([disabled])").first.click(); pag.wait_for_timeout(300)
-    pag.locator("[data-acao=hora]").first.click(); pag.wait_for_timeout(400)
+    ok("O que você precisa?" in pag.inner_text("body"), "o cliente abre pelo link curto e vê os aparelhos e serviços")
+    cliente_marcar(pag, "Quarto", ("Limpeza",))
+    dia_btn = pag.locator("[data-acao=dia]:not([disabled])").first
+    iso = dia_btn.get_attribute("data-iso"); dia_btn.click(); pag.wait_for_timeout(300)
+    hora_btn = pag.locator("[data-acao=hora]").first
+    hora = hora_btn.inner_text().strip(); hora_btn.click(); pag.wait_for_timeout(400)
     pag.fill("input[name=nome]", "Cláudia Nogueira"); pag.fill("input[name=whatsapp]", "81 99999-1234")
     pag.fill("input[name=rua]", "Rua A"); pag.fill("input[name=numero]", "10"); pag.fill("input[name=cidade]", "Recife")
     pag.click("#form-pedido [type=submit]"); pag.wait_for_timeout(900)
@@ -63,30 +65,45 @@ with sync_playwright() as p:
     ir(f"/p/{achado_p.group(1)}")
     pag.wait_for_selector("#area-pedido")
     ok("/agendar" in pag.url and "Pedido do cliente" in pag.inner_text("body"), "o link curto do pedido abre o Agendar com o aviso do pedido")
-    ok("Serviços pedidos: Limpeza" in pag.inner_text("body"), "o aviso mostra os serviços pedidos")
+    ok("Aparelhos: Quarto: Limpeza" in pag.inner_text("body"), "o aviso mostra os aparelhos e serviços pedidos")
 
-    # C) tocar no aviso
+    # C) "Preencher o agendamento com o pedido" abre "Confirmar pedido" (Pacote 74)
+    #    C1) sem cliente escolhido: mostra o cliente novo (dados do pedido) e os aparelhos novos; Cancelar não coloca nada
     pag.locator("#area-pedido [data-acao=usar-pedido]").first.click(); pag.wait_for_timeout(500)
-    ok("Sem aparelho cadastrado" not in pag.inner_text("#conteudo"), "sem cliente escolhido, nada é colocado ainda")
+    janela = pag.inner_text("dialog[open]")
+    ok("Confirmar pedido" in janela and "Cliente novo (dados do pedido)" in janela and "Cláudia Nogueira" in janela and "Rua A, 10" in janela, "sem cliente: 'Confirmar pedido' mostra o cliente novo com os dados do pedido")
+    ok("Novo aparelho: Quarto" in janela and "Limpeza" in janela, "sem cliente: o aparelho do pedido vem como 'Novo aparelho: Quarto'")
+    pag.click("dialog[open] [data-acao=cancelar]"); pag.wait_for_timeout(400)
+    ok(pag.locator("dialog[open]").count() == 0 and "Limpeza" not in pag.inner_text("#area-aparelhos"), "Cancelar não coloca nada no agendamento")
+    #    C2) com cliente já cadastrado: sugere o aparelho; confirmar coloca aparelho e serviço no agendamento
     pag.click("[data-acao=buscar-cliente-pedido]"); pag.wait_for_timeout(400)
     pag.fill("#campo-busca", "Ana"); pag.wait_for_timeout(600)
     pag.locator("[data-acao=escolher-cliente]", has_text="Ana Lima").click(); pag.wait_for_timeout(900)
     pag.locator("#area-pedido button[data-acao=usar-pedido]").click(); pag.wait_for_timeout(700)
-    ok("Sem aparelho cadastrado" in pag.inner_text("#conteudo") and "Limpeza" in pag.inner_text("#conteudo"), "com cliente, o aviso coloca o serviço pedido, sem aparelho")
-    pag.click("#botao-salvar"); pag.wait_for_timeout(1800)
-    ok("/servico/" in pag.url, "agendamento salvo mesmo sem aparelho")
-    ok(pag.locator("button:has-text('Informar o aparelho')").count() == 1, "a página do agendamento mostra 'Informar o aparelho'")
-    ok(pag.locator("a:has-text('Concluir serviço')").count() == 0, "enquanto não tem aparelho, não conclui")
-    pag.click("button:has-text('Informar o aparelho')"); pag.wait_for_timeout(700)
     janela = pag.inner_text("dialog[open]")
-    ok("Em qual aparelho?" in janela and "Cadastrar aparelho novo" in janela, "pergunta só o aparelho (com opção de cadastrar um novo)")
-    # Aparelho que já tem outro agendamento aberto é recusado (regra de sempre): tenta o próximo até achar um livre.
-    for i in range(3):
-        pag.locator("dialog[open] [data-escolha]:not([data-escolha=''])").nth(i).click(); pag.wait_for_timeout(1500)
-        if pag.locator("button:has-text('Informar o aparelho')").count() == 0:
-            break
-        pag.click("button:has-text('Informar o aparelho')"); pag.wait_for_timeout(700)
-    ok(pag.locator("button:has-text('Informar o aparelho')").count() == 0 and pag.locator("a:has-text('Concluir serviço')").count() == 1, "depois de informar o aparelho, aparece 'Concluir serviço'")
+    ok("Cliente: Ana Lima" in janela and "Sugeri o aparelho" in janela, "com cliente: 'Confirmar pedido' pede só para conferir os aparelhos")
+    if pag.locator("dialog[open] select[name=ap-0]").count():
+        pag.select_option("dialog[open] select[name=ap-0]", value="")  # força 'Novo aparelho' (um aparelho com outro agendamento aberto seria recusado)
+    pag.click("dialog[open] [data-acao=confirmar]"); pag.wait_for_timeout(1500)
+    ok(pag.locator("dialog[open]").count() == 0 and "Quarto" in pag.inner_text("#area-aparelhos") and "Limpeza" in pag.inner_text("#area-aparelhos"), "Confirmar coloca o aparelho (Quarto) e o serviço (Limpeza) no agendamento")
+    ok("Sem aparelho cadastrado" not in pag.inner_text("#conteudo"), "todo serviço já está num aparelho")
+    pag.click("#botao-salvar"); pag.wait_for_timeout(1800)
+    ok("/servico/" in pag.url, "agendamento salvo")
+    ok(pag.locator("button:has-text('Informar o aparelho')").count() == 0 and pag.locator("a:has-text('Concluir serviço')").count() == 1, "nada de 'Informar o aparelho': o serviço já tem aparelho e pode ser concluído")
+
+    # C3) pedido ANTIGO (sem aparelhos no link): continua como antes (serviço sem aparelho, informado depois)
+    antigo = urllib.parse.urlencode({"pedido": "1", "data": iso, "hora": hora, "nome": "Cláudia Nogueira", "whatsapp": "81999991234", "serv": "Limpeza"})
+    ir("/agendar?" + antigo)
+    pag.wait_for_selector("#area-pedido")
+    ok("Serviços pedidos: Limpeza" in pag.inner_text("body"), "pedido antigo: o aviso mostra os serviços pedidos")
+    pag.click("[data-acao=buscar-cliente-pedido]"); pag.wait_for_timeout(400)
+    pag.fill("#campo-busca", "Ana"); pag.wait_for_timeout(600)
+    pag.locator("[data-acao=escolher-cliente]", has_text="Ana Lima").click(); pag.wait_for_timeout(900)
+    pag.locator("#area-pedido button[data-acao=usar-pedido]").click(); pag.wait_for_timeout(700)
+    ok("Sem aparelho cadastrado" in pag.inner_text("#conteudo") and "Limpeza" in pag.inner_text("#conteudo"), "pedido antigo: coloca o serviço pedido, sem aparelho")
+    pag.click("#botao-salvar"); pag.wait_for_timeout(1800)
+    ok("/servico/" in pag.url, "pedido antigo: agendamento salvo mesmo sem aparelho")
+    ok(pag.locator("button:has-text('Informar o aparelho')").count() == 1, "pedido antigo: a página mostra 'Informar o aparelho'")
 
     # D) links que não existem
     ir("/p/aaaaaaaaaa")

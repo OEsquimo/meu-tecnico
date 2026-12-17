@@ -3,9 +3,9 @@
 // =============================================================================
 // É a página que o cliente abre pelo link que o administrador mandou no WhatsApp. Uma tela só,
 // de cima para baixo, em 3 passos numerados:
-//   1) Qual serviço você precisa? (marca um ou mais; "Não sei ainda" vale sozinho)   2) Escolha o dia
+//   1) O que você precisa? (um bloco por aparelho: onde fica + o que fazer nele; "Tem outro aparelho?" abre outro bloco)   2) Escolha o dia
 //   3) Escolha o horário (manhã e tarde)   4) Seus dados (nome, WhatsApp e endereço; referência é opcional)
-// Link antigo, sem lista de serviços, começa direto no dia (3 passos).
+// Link antigo, já com um serviço definido ("Atendimento: X"), começa direto no dia (3 passos).
 // Ao tocar em "Pedir este horário" aparece "Quase lá": o cliente toca em enviar no WhatsApp e o pedido
 // chega ao administrador (com o botão "Técnico: abrir no app"). A página NÃO agenda nada sozinha.
 //
@@ -23,7 +23,8 @@ import { mascararTelefoneDigitando, formatarTelefone } from '../dominio/telefone
 import { linkWhatsapp } from '../dominio/whatsapp.js';
 import { linhaDoEndereco } from '../dominio/endereco.js';
 import {
-  lerLinkDeHorarios, periodoDoHorario, validarPedidoDoCliente, validarServicosDoPedido, SERVICO_NAO_SEI, mensagemDoPedido, enderecoBaseDoApp,
+  lerLinkDeHorarios, periodoDoHorario, validarPedidoDoCliente, mensagemDoPedido, enderecoBaseDoApp,
+  validarAparelhosDoPedido, servicosDosAparelhos, textoDoAparelhoDoPedido, SERVICOS_DO_CLIENTE, LOCAIS_DO_APARELHO, MAXIMO_APARELHOS_DO_PEDIDO,
 } from '../dominio/link-horarios.js';
 import { obterLocalizacao, buscarPorCoordenadas } from '../servicos/cep.js';
 import { carregarEstilos, mostrarErroComTentar } from './servicos-comum.js';
@@ -88,9 +89,12 @@ export default async function montar(ctx) {
   let hora = '';
   let nome = '';
   let whatsapp = '';
-  let servicosMarcados = []; // o que o cliente marcou em "Qual serviço você precisa?"
-  const opcoesDeServico = link.servicos || [];
-  const deslocamento = opcoesDeServico.length > 0 ? 1 : 0; // com a pergunta do serviço, os passos andam um número
+  // Pacote 74: o pedido é por aparelho (blocos "1º aparelho", "2º aparelho"...). Link antigo já com um serviço definido
+  // ("Atendimento: X") não pergunta nada disso e começa direto no dia.
+  const pedeAparelhos = !link.servico;
+  const novoBloco = () => ({ local: '', localOutro: '', servicos: [], outros: '' });
+  let blocos = [novoBloco()];
+  const deslocamento = pedeAparelhos ? 1 : 0; // com a pergunta dos aparelhos, os passos andam um número
   let semGps = false; // o cliente disse que NÃO está no local: o botão da localização some
   let coordenadas = null; // só existe se o endereço veio do GPS e a rua e a cidade não foram mexidas depois
   let origemGps = null; // rua e cidade que o GPS trouxe (para saber se o cliente mexeu)
@@ -100,32 +104,47 @@ export default async function montar(ctx) {
   mostrar(raiz, html`
     <div class="pagina-cliente">
       ${marca(link.empresa)}
-      <h1 class="pagina-cliente__titulo" id="titulo-da-tela" tabindex="-1">Escolha o melhor dia e horário</h1>
-      ${link.servico && opcoesDeServico.length === 0 && html`<p class="texto-suave pagina-cliente__sub">Atendimento: ${link.servico}</p>`}
-      ${opcoesDeServico.length > 0 && html`
-        <section class="passo cartao" id="passo-servico" aria-labelledby="passo-0"><h2 class="passo__titulo" id="passo-0"><span class="passo__numero">1</span>Qual serviço você precisa?</h2>
-          <div id="area-servicos"></div>
+      <h1 class="pagina-cliente__titulo" id="titulo-da-tela" tabindex="-1">Agende seu atendimento</h1>
+      ${link.servico && html`<p class="texto-suave pagina-cliente__sub">Atendimento: ${link.servico}</p>`}
+      ${pedeAparelhos && html`
+        <section class="passo cartao" id="passo-servico" aria-labelledby="passo-0"><h2 class="passo__titulo" id="passo-0"><span class="passo__numero">1</span>O que você precisa?</h2>
+          <div id="area-aparelhos" class="pilha"></div>
         </section>`}
       <section class="passo cartao" aria-labelledby="passo-1"><h2 class="passo__titulo" id="passo-1"><span class="passo__numero">${1 + deslocamento}</span>Escolha o dia</h2><div id="area-calendario"></div></section>
       <section class="passo cartao" id="passo-horario" aria-labelledby="passo-2" hidden><h2 class="passo__titulo" id="passo-2"><span class="passo__numero">${2 + deslocamento}</span>Escolha o horário</h2><div id="area-horarios"></div></section>
       <section class="passo cartao" id="passo-dados" aria-labelledby="passo-3" hidden><h2 class="passo__titulo" id="passo-3"><span class="passo__numero">${3 + deslocamento}</span>Seus dados</h2><div id="area-dados"></div></section>
     </div>`);
 
-  /** Quadro "Qual serviço você precisa?" (só em links novos). "Não sei ainda" vale sozinho: marcar um tira o outro. */
-  function desenharServicos() {
-    const area = raiz.querySelector('#area-servicos');
+  /** Passo "O que você precisa?": um bloco por aparelho (onde fica + o que fazer nele) e "Tem outro aparelho?". */
+  function desenharAparelhos() {
+    const area = raiz.querySelector('#area-aparelhos');
     if (!area) return;
-    const todos = [...opcoesDeServico, SERVICO_NAO_SEI];
     mostrar(area, html`
-      <div class="chips" role="group" aria-labelledby="passo-0">
-        ${todos.map((n) => html`
-          <label class="chip">
-            <input type="checkbox" name="servicos" value="${n}" ${servicosMarcados.includes(n) ? html`checked` : ''} />
-            <span class="chip__texto">${n}</span>
-          </label>`)}
-      </div>
-      <p class="campo__ajuda">Marque um ou mais. Se não souber, marque "Não sei ainda": vocês combinam na conversa.</p>
-      <div data-erro-servicos role="alert"></div>`);
+      ${blocos.map((b, i) => html`
+        <div class="bloco-aparelho" data-bloco="${i}">
+          <div class="linha linha--entre">
+            <h3>${i + 1}º aparelho</h3>
+            ${i > 0 && botao({ texto: 'Remover', variante: 'fantasma', pequeno: true, acao: 'remover-aparelho', dados: { bloco: i } })}
+          </div>
+          <div class="campo">
+            <span class="campo__rotulo" id="rot-local-${i}">Onde fica?</span>
+            <div class="chips" role="radiogroup" aria-labelledby="rot-local-${i}">
+              ${LOCAIS_DO_APARELHO.map((l) => html`
+                <label class="chip"><input type="radio" name="local-${i}" value="${l}" data-bloco="${i}" ${b.local === l ? html`checked` : ''} /><span class="chip__texto">${l}</span></label>`)}
+            </div>
+          </div>
+          ${b.local === 'Outro' && campoTexto({ nome: `localOutro-${i}`, rotulo: 'Qual lugar?', valor: b.localOutro, maximo: 40, placeholder: 'Ex.: Varanda' })}
+          <div class="campo">
+            <span class="campo__rotulo" id="rot-servico-${i}">O que precisa fazer nele?</span>
+            <div class="chips" role="group" aria-labelledby="rot-servico-${i}">
+              ${SERVICOS_DO_CLIENTE.map((n) => html`
+                <label class="chip"><input type="checkbox" name="servico-${i}" value="${n}" data-bloco="${i}" ${b.servicos.includes(n) ? html`checked` : ''} /><span class="chip__texto">${n}</span></label>`)}
+            </div>
+          </div>
+          ${b.servicos.includes('Outros') && campoTexto({ nome: `outros-${i}`, rotulo: 'Conta pra gente o que precisa', valor: b.outros, maximo: 100 })}
+        </div>`)}
+      ${blocos.length < MAXIMO_APARELHOS_DO_PEDIDO && botao({ texto: '+ Tem outro aparelho? Toque aqui', variante: 'secundario', bloco: true, acao: 'mais-aparelho' })}
+      <div data-erro-aparelhos role="alert"></div>`);
   }
 
   function desenharCalendario() {
@@ -238,12 +257,17 @@ export default async function montar(ctx) {
 
   async function enviar(form) {
     limparErrosGerais(form);
-    const servicos = validarServicosDoPedido(servicosMarcados, opcoesDeServico);
-    if (!servicos.valido) {
-      mostrar(raiz.querySelector('[data-erro-servicos]'), html`<p class="campo__erro">${servicos.erro}</p>`);
-      levarAte(raiz.querySelector('#passo-servico'));
-      return;
+    let aparelhos = [];
+    if (pedeAparelhos) {
+      const conferido = validarAparelhosDoPedido(blocos);
+      if (!conferido.valido) {
+        mostrar(raiz.querySelector('[data-erro-aparelhos]'), html`<p class="campo__erro">${conferido.erro}</p>`);
+        levarAte(raiz.querySelector(`[data-bloco="${Math.max(conferido.bloco, 0)}"]`) || raiz.querySelector('#passo-servico'));
+        return;
+      }
+      aparelhos = conferido.dados;
     }
+    const servicos = { dados: servicosDosAparelhos(aparelhos) };
     const r = validarPedidoDoCliente({ ...lerCampos(form), lat: coordenadas?.lat, lng: coordenadas?.lng });
     if (!r.valido) { mostrarErrosNosCampos(form, r.erros); return; }
     const base = enderecoBaseDoApp(window.location.href);
@@ -251,13 +275,13 @@ export default async function montar(ctx) {
     let linkApp = '';
     await comCarregando(botaoEnviar, async () => {
       // Link curto do pedido (guardado no banco, só o administrador lê); se não der, vai o comprido.
-      linkApp = await linkDoPedidoParaEnviar(base, { origem: codigoCurto, empresaId: empresaDoLink, data: dia, hora, nome: r.dados.nome, whatsapp: r.dados.whatsapp, endereco: r.dados.endereco, referencia: r.dados.referencia, servicos: servicos.dados });
+      linkApp = await linkDoPedidoParaEnviar(base, { origem: codigoCurto, empresaId: empresaDoLink, data: dia, hora, nome: r.dados.nome, whatsapp: r.dados.whatsapp, endereco: r.dados.endereco, referencia: r.dados.referencia, servicos: servicos.dados, aparelhos });
     });
-    const mensagem = mensagemDoPedido({ empresa: link.empresa, data: dia, hora, nome: r.dados.nome, whatsapp: r.dados.whatsapp, endereco: r.dados.endereco, referencia: r.dados.referencia, servico: link.servico, servicos: servicos.dados, linkApp });
-    desenharQuaseLa({ nome: r.dados.nome, whatsappCliente: r.dados.whatsapp, endereco: r.dados.endereco, referencia: r.dados.referencia, servicos: servicos.dados, mensagem });
+    const mensagem = mensagemDoPedido({ empresa: link.empresa, data: dia, hora, nome: r.dados.nome, whatsapp: r.dados.whatsapp, endereco: r.dados.endereco, referencia: r.dados.referencia, servico: link.servico, servicos: servicos.dados, aparelhos, linkApp });
+    desenharQuaseLa({ nome: r.dados.nome, whatsappCliente: r.dados.whatsapp, endereco: r.dados.endereco, referencia: r.dados.referencia, servicos: servicos.dados, aparelhos, mensagem });
   }
 
-  function desenharQuaseLa({ nome: nomeCliente, whatsappCliente, endereco, referencia, servicos = [], mensagem }) {
+  function desenharQuaseLa({ nome: nomeCliente, whatsappCliente, endereco, referencia, servicos = [], aparelhos = [], mensagem }) {
     mostrar(raiz, html`
       <div class="pagina-cliente">
         ${marca(link.empresa)}
@@ -266,8 +290,11 @@ export default async function montar(ctx) {
           <div class="resumo-pedido__linha">${icone('agenda', 20)}<span>${formatarDiaExtenso(dia)} às ${hora}</span></div>
           <div class="resumo-pedido__linha">${icone('clientes', 20)}<span>${nomeCliente}</span></div>
           ${whatsappCliente && html`<div class="resumo-pedido__linha">${icone('whatsapp', 20)}<span>${formatarTelefone(whatsappCliente)}</span></div>`}
-          ${servicos.length > 0 && html`<div class="resumo-pedido__linha">${icone('ferramenta', 20)}<span>${servicos.join(', ')}</span></div>`}
           ${endereco && html`<div class="resumo-pedido__linha">${icone('local', 20)}<span>${linhaDoEndereco(endereco)}${referencia ? ` · Ref.: ${referencia}` : ''}</span></div>`}
+          ${aparelhos.length > 0 ? html`
+            <h2 class="resumo-pedido__titulo">Aparelhos e serviços</h2>
+            ${aparelhos.map((a) => html`<div class="resumo-pedido__linha">${icone('aparelho', 20)}<span>${textoDoAparelhoDoPedido(a)}</span></div>`)}`
+            : servicos.length > 0 && html`<div class="resumo-pedido__linha">${icone('ferramenta', 20)}<span>${servicos.join(', ')}</span></div>`}
         </section>
         ${aviso({ titulo: 'Falta só um toque', texto: 'Toque no botão abaixo e, no WhatsApp, aperte Enviar. É assim que o técnico recebe o seu pedido e confirma o horário com você.' })}
         ${botao({ texto: 'Enviar no WhatsApp', variante: 'whatsapp', iconeNome: 'whatsapp', bloco: true, externo: true, href: linkWhatsapp(link.whatsapp, mensagem), id: 'enviar-pedido' })}
@@ -276,15 +303,23 @@ export default async function montar(ctx) {
     window.scrollTo(0, 0);
   }
 
-  desenharServicos();
-  raiz.querySelector('#area-servicos')?.addEventListener('change', (e) => {
-    if (e.target.name !== 'servicos') return;
-    const nomeMarcado = e.target.value;
-    const jaTem = servicosMarcados.filter((n) => n !== nomeMarcado);
-    if (!e.target.checked) servicosMarcados = jaTem;
-    else if (nomeMarcado === SERVICO_NAO_SEI) servicosMarcados = [SERVICO_NAO_SEI]; // "Não sei ainda" vale sozinho
-    else servicosMarcados = [...jaTem.filter((n) => n !== SERVICO_NAO_SEI), nomeMarcado];
-    desenharServicos();
+  desenharAparelhos();
+  const areaAparelhos = raiz.querySelector('#area-aparelhos');
+  areaAparelhos?.addEventListener('change', (e) => {
+    const i = Number(e.target.dataset.bloco);
+    const b = blocos[i];
+    if (!b) return;
+    if (e.target.type === 'radio') b.local = e.target.value;
+    else if (e.target.type === 'checkbox') b.servicos = e.target.checked ? [...b.servicos, e.target.value] : b.servicos.filter((n) => n !== e.target.value);
+    else return;
+    desenharAparelhos();
+  });
+  areaAparelhos?.addEventListener('input', (e) => { // texto de "Outro" (lugar) e de "Outros" (serviço): sem redesenhar
+    const [campo, indice] = String(e.target.name || '').split('-');
+    const b = blocos[Number(indice)];
+    if (!b) return;
+    if (campo === 'localOutro') b.localOutro = e.target.value;
+    else if (campo === 'outros') b.outros = e.target.value;
   });
   desenharCalendario();
 
@@ -310,6 +345,12 @@ export default async function montar(ctx) {
       if (primeira) levarAte(raiz.querySelector('#passo-dados'), { focar: false });
     },
     'usar-localizacao': (el) => usarLocalizacao(el),
+    'mais-aparelho': () => {
+      blocos.push(novoBloco());
+      desenharAparelhos();
+      levarAte(raiz.querySelector(`[data-bloco="${blocos.length - 1}"]`), { focar: false });
+    },
+    'remover-aparelho': (el) => { blocos.splice(Number(el.dataset.bloco), 1); desenharAparelhos(); },
     mudar: () => ctx.recarregar(),
   });
   return desligar;

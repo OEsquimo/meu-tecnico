@@ -168,6 +168,72 @@ export function validarServicosDoPedido(escolhidos, oferecidos) {
   return { valido: true, erro: '', dados: marcados };
 }
 
+// -----------------------------------------------------------------------------
+// Pacote 74: o pedido do cliente é feito por APARELHO (bloco "1º aparelho", "2º aparelho"...)
+// -----------------------------------------------------------------------------
+
+/** Serviços que o cliente escolhe (fixos, iguais para toda empresa). "Outros": ele escreve o que precisa. */
+export const SERVICOS_DO_CLIENTE = ['Limpeza', 'Instalação', 'Manutenção', 'Outros'];
+/** Lugares sugeridos para o aparelho. "Outro": ele escreve o lugar. */
+export const LOCAIS_DO_APARELHO = ['Quarto', 'Sala', 'Escritório', 'Outro'];
+export const MAXIMO_APARELHOS_DO_PEDIDO = 5;
+
+const textoLimpo = (t, max) => String(t ?? '').replace(/[|~]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+
+/**
+ * Lista de aparelhos do pedido limpa: { local, servicos (só os da lista fixa, na ordem fixa), outros (texto de "Outros") }.
+ * Tira blocos sem lugar ou sem serviço; no máximo MAXIMO_APARELHOS_DO_PEDIDO.
+ */
+export function limparAparelhosDoPedido(lista) {
+  const aparelhos = [];
+  for (const a of Array.isArray(lista) ? lista : []) {
+    const local = textoLimpo(a?.local, 40);
+    const marcados = Array.isArray(a?.servicos) ? a.servicos : [];
+    const servicos = SERVICOS_DO_CLIENTE.filter((n) => marcados.includes(n));
+    if (!local || servicos.length === 0) continue;
+    aparelhos.push({ local, servicos, outros: servicos.includes('Outros') ? textoLimpo(a?.outros, 100) : '' });
+  }
+  return aparelhos.slice(0, MAXIMO_APARELHOS_DO_PEDIDO);
+}
+
+/** "Limpeza, Outros (barulho)" — os serviços de um aparelho do pedido, em texto. */
+export function textoDosServicosDoAparelho(a) {
+  return a.servicos.map((n) => (n === 'Outros' && a.outros ? `Outros (${a.outros})` : n)).join(', ');
+}
+
+/** "Quarto: Limpeza, Outros (barulho)" — o texto de um aparelho para a mensagem, o resumo e o aviso. */
+export function textoDoAparelhoDoPedido(a) {
+  return `${a.local}: ${textoDosServicosDoAparelho(a)}`;
+}
+
+/** Nomes de serviço de todos os aparelhos, sem repetir (vai no campo "serv" do pedido, como nos pedidos antigos). */
+export function servicosDosAparelhos(aparelhos) {
+  return SERVICOS_DO_CLIENTE.filter((n) => aparelhos.some((a) => a.servicos.includes(n)));
+}
+
+/**
+ * Confere os blocos que o cliente preencheu. blocos: [{ local ('' | 'Quarto' | ... | 'Outro'), localOutro, servicos: [], outros }].
+ * Devolve { valido, erro, dados: [{ local, servicos, outros }] } (a primeira pendência vira o erro).
+ */
+export function validarAparelhosDoPedido(blocos) {
+  const lista = Array.isArray(blocos) ? blocos : [];
+  const dados = [];
+  for (let i = 0; i < lista.length; i += 1) {
+    const b = lista[i];
+    const n = i + 1;
+    const local = b.local === 'Outro' ? textoLimpo(b.localOutro, 40) : textoLimpo(b.local, 40);
+    if (!b.local) return { valido: false, erro: `Diga onde fica o ${n}º aparelho.`, dados: [], bloco: i };
+    if (!local) return { valido: false, erro: `Escreva onde fica o ${n}º aparelho.`, dados: [], bloco: i };
+    const marcados = SERVICOS_DO_CLIENTE.filter((s) => (b.servicos || []).includes(s));
+    if (marcados.length === 0) return { valido: false, erro: `Marque o que precisa fazer no ${n}º aparelho.`, dados: [], bloco: i };
+    const outros = textoLimpo(b.outros, 100);
+    if (marcados.includes('Outros') && !outros) return { valido: false, erro: `Conte o que precisa em "Outros" (${n}º aparelho).`, dados: [], bloco: i };
+    dados.push({ local, servicos: marcados, outros: marcados.includes('Outros') ? outros : '' });
+  }
+  if (dados.length === 0) return { valido: false, erro: 'Diga onde fica o aparelho e o que precisa fazer nele.', dados: [], bloco: 0 };
+  return { valido: true, erro: '', dados: limparAparelhosDoPedido(dados), bloco: -1 };
+}
+
 /**
  * Monta o link que o cliente recebe.
  * @param {object} p
@@ -220,8 +286,8 @@ export function linkCurtoDoMapa(base, codigo) {
 }
 
 /** Só a parte do pedido que vai depois de "#/agendar?" (é o que o link curto do pedido guarda no banco). */
-export function consultaDoPedido({ data, hora, nome, whatsapp, endereco = null, referencia = '', servicos = [] }) {
-  return pedidoNaConsulta(new URLSearchParams({ data, hora, pedido: '1' }), { nome, whatsapp, endereco, referencia, servicos }).toString();
+export function consultaDoPedido({ data, hora, nome, whatsapp, endereco = null, referencia = '', servicos = [], aparelhos = [] }) {
+  return pedidoNaConsulta(new URLSearchParams({ data, hora, pedido: '1' }), { nome, whatsapp, endereco, referencia, servicos, aparelhos }).toString();
 }
 
 /**
@@ -304,7 +370,7 @@ export function mensagemDoLinkDeHorarios({ empresa, link }) {
 
 /** Coloca no endereço (URL) o que o cliente informou: nome, WhatsApp, endereço e referência. Campos vazios ficam de fora. */
 export function pedidoNaConsulta(consulta, pedido) {
-  const { nome, whatsapp, endereco: e, referencia, servicos } = pedido;
+  const { nome, whatsapp, endereco: e, referencia, servicos, aparelhos } = pedido;
   if (nome) consulta.set('nome', nome);
   if (whatsapp) consulta.set('whatsapp', whatsapp);
   if (e) {
@@ -314,6 +380,8 @@ export function pedidoNaConsulta(consulta, pedido) {
   }
   if (referencia) consulta.set('ref', referencia);
   for (const n of limparServicos(servicos)) consulta.append('serv', n);
+  // Pacote 74: um "ap" por aparelho: "lugar|Serviço,Serviço|texto de Outros"
+  for (const a of limparAparelhosDoPedido(aparelhos)) consulta.append('ap', `${a.local}|${a.servicos.join(',')}|${a.outros}`);
   return consulta;
 }
 
@@ -329,7 +397,7 @@ export function linkDoMapaDoPonto(endereco) {
 }
 
 /** Mensagem que o cliente manda ao administrador. */
-export function mensagemDoPedido({ empresa, data, hora, nome, whatsapp = '', endereco = null, referencia = '', servico = '', servicos = [], linkApp }) {
+export function mensagemDoPedido({ empresa, data, hora, nome, whatsapp = '', endereco = null, referencia = '', servico = '', servicos = [], aparelhos = [], linkApp }) {
   const linhas = [
     `Olá! Quero marcar um horário com a ${empresa}.`,
     '',
@@ -338,11 +406,13 @@ export function mensagemDoPedido({ empresa, data, hora, nome, whatsapp = '', end
   ];
   if (whatsapp) linhas.push(`📱 ${formatarTelefone(whatsapp)}`);
   const pedidos = limparServicos(servicos);
-  if (pedidos.length > 0) linhas.push(`🔧 ${pedidos.join(', ')}`);
+  const porAparelho = limparAparelhosDoPedido(aparelhos);
+  if (porAparelho.length > 0) for (const a of porAparelho) linhas.push(`❄️ ${textoDoAparelhoDoPedido(a)}`);
+  else if (pedidos.length > 0) linhas.push(`🔧 ${pedidos.join(', ')}`);
   if (endereco && linhaDoEndereco(endereco)) linhas.push(`📍 ${linhaDoEndereco(endereco)}`);
   if (referencia) linhas.push(`📌 Referência: ${referencia}`);
   if (linkDoMapaDoPonto(endereco)) linhas.push(`🗺️ ${linkDoMapaDoPonto(endereco)}`);
-  if (servico && pedidos.length === 0) linhas.push(`🔧 ${servico}`);
+  if (servico && pedidos.length === 0 && porAparelho.length === 0) linhas.push(`🔧 ${servico}`);
   linhas.push('', 'Aguardo a confirmação. Obrigado!', '', '— Técnico: abrir no app', '', linkApp);
   return linhas.join('\n');
 }
@@ -367,5 +437,12 @@ export function lerPedidoDaConsulta(consulta) {
     uf: q('uf', 2).toUpperCase(), lat: temPonto ? lat : null, lng: temPonto ? lng : null,
   };
   const temEndereco = Boolean(endereco.rua || endereco.numero || endereco.cidade);
-  return { data, hora, nome, whatsapp, endereco: temEndereco ? endereco : null, referencia: q('ref', 120), servicos: limparServicos(consulta.getAll('serv')) };
+  const aparelhos = limparAparelhosDoPedido(consulta.getAll('ap').map((t) => {
+    const [local = '', servicos = '', outros = ''] = String(t).split('|');
+    return { local, servicos: servicos.split(','), outros };
+  }));
+  return {
+    data, hora, nome, whatsapp, endereco: temEndereco ? endereco : null, referencia: q('ref', 120), servicos: limparServicos(consulta.getAll('serv')),
+    ...(aparelhos.length > 0 ? { aparelhos } : {}),
+  };
 }

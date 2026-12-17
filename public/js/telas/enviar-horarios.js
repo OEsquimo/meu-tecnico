@@ -12,7 +12,7 @@
 
 import { html, mostrar, aoClicar, aoEnviar, lerCampos, mostrarErrosNosCampos, limparErrosGerais, comCarregando, copiarTexto, toast, avancarEntreCampos } from '../nucleo/ui.js';
 import { cabecalho, campoTexto, aviso, botao, esqueletos } from '../nucleo/componentes.js';
-import { sessao, tiposAtivos, recarregarSessao, empresaId } from '../nucleo/sessao.js';
+import { sessao, recarregarSessao, empresaId } from '../nucleo/sessao.js';
 import { traduzirErro } from '../nucleo/erros.js';
 import { tecnicosParaAtribuir, salvarDadosDoAdministrador } from '../servicos/equipe.js';
 import { listarAgendados } from '../servicos/servicos.js';
@@ -51,7 +51,6 @@ export default async function montar(ctx) {
   }
   if (!ctx.ativo()) return undefined;
 
-  const tipos = tiposAtivos();
   const whatsappDoAdmin = normalizarWhatsappBR(sessao.vinculo?.telefone || '') || '';
   const nomeDaEmpresa = sessao.empresa?.nome || 'nossa empresa';
 
@@ -102,7 +101,7 @@ export default async function montar(ctx) {
     });
     // Pacote 25: o link é curto (guardado no banco); se não der para gravar, vai o comprido.
     const link = dias.length === 0 ? '' : await linkDeHorariosParaEnviar({
-      base: enderecoBaseDoApp(window.location.href), empresaId: usuario.empresaId, empresa: nomeDaEmpresa, whatsapp: whatsappDoAdmin, servicos: tipos.map((t) => t.nome), dias, geradoEm: hojeISO(agora),
+      base: enderecoBaseDoApp(window.location.href), empresaId: usuario.empresaId, empresa: nomeDaEmpresa, whatsapp: whatsappDoAdmin, dias, geradoEm: hojeISO(agora),
     });
     const mensagem = link ? mensagemDoLinkDeHorarios({ empresa: nomeDaEmpresa, link }) : '';
     return { dias, link, mensagem };

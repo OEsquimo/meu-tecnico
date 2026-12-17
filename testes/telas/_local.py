@@ -105,3 +105,15 @@ def clicar_menu_servico(pag, rotulo, indice=0):
 def opcoes_menu_servico(pag, indice=0):
     """Textos das opções do menu ⋮ do serviço (agendar/editar); o menu é fechado em seguida."""
     return opcoes_do_menu(pag, pag.locator("[data-acao=menu-servico]").nth(indice))
+
+
+def cliente_marcar(pag, local="Quarto", servicos=("Limpeza",), indice=0, outros="", local_outro=""):
+    """Página do cliente (Pacote 74): preenche o bloco do aparelho `indice` (onde fica + o que fazer nele)."""
+    bloco = f'#area-aparelhos [data-bloco="{indice}"]'
+    pag.locator(f'{bloco} input[name="local-{indice}"][value="{local}"]').check(); pag.wait_for_timeout(120)
+    if local == "Outro":
+        pag.fill(f'input[name="localOutro-{indice}"]', local_outro)
+    for nome in servicos:
+        pag.locator(f'{bloco} input[name="servico-{indice}"][value="{nome}"]').check(); pag.wait_for_timeout(120)
+    if "Outros" in servicos:
+        pag.fill(f'input[name="outros-{indice}"]', outros)

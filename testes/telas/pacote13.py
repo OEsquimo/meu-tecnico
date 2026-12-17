@@ -6,6 +6,7 @@ Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote13.py
 import re
 import urllib.parse
 from playwright.sync_api import sync_playwright
+from _local import cliente_marcar
 
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
@@ -67,11 +68,11 @@ with sync_playwright() as p:
     href = pag.get_attribute("#enviar-whatsapp", "href")
     ok(href.startswith("https://wa.me/?text="), "'Enviar pelo WhatsApp' abre a lista de contatos (sem número)")
     ok(pag.locator("[data-acao=copiar-mensagem]").count() == 1, "botão 'Copiar mensagem'")
-    # Pacote 24: o administrador não escolhe mais o serviço; o link leva a lista para o cliente marcar.
+    # Pacote 24: o administrador não escolhe mais o serviço. Pacote 74: os serviços do cliente são fixos (não vão mais no link).
     ok(pag.locator("label.chip").count() == 0 and "Serviço (opcional)" not in pag.inner_text("#conteudo"), "pacote 24: a ferramenta não pede mais o serviço")
     ok("Atendimento" not in pag.inner_text("#mensagem-previa"), "serviço não aparece escrito na mensagem do administrador")
     link = re.search(r"https?://\S+#/horarios\?\S+", pag.inner_text("#mensagem-previa")).group(0)
-    ok("ts=Instala" in urllib.parse.unquote_plus(link), "o link leva a lista de serviços para o cliente")
+    ok("ts=" not in link, "pacote 74: o link não leva mais a lista de serviços (a lista do cliente é fixa)")
     ok("?demo=1#/horarios" in link, "o link mantém o ?demo=1 (senão abriria 'aplicativo não configurado')")
 
     # ---------------- O cliente abre o link (sem login) ----------------
@@ -79,7 +80,8 @@ with sync_playwright() as p:
     cli.goto(link); cli.wait_for_selector(".pagina-cliente", timeout=8000); cli.wait_for_timeout(500)
     ok("não está configurado" not in cli.inner_text("body"), "o link abre a página do cliente (não a tela de 'não configurado')")
     t = texto(cli)
-    ok("Escolha o melhor dia e horário" in t and "Qual serviço você precisa?" in t, "página do cliente com título e a pergunta do serviço")
+    ok("Agende seu atendimento" in t and "O que você precisa?" in t and "1º aparelho" in t, "página do cliente com título e o bloco do 1º aparelho")
+    ok(cli.locator('#area-aparelhos input[name="servico-0"]').count() == 4 and "Não sei ainda" not in t, "serviços fixos: Limpeza, Instalação, Manutenção e Outros")
     ok(cli.locator(".menu-topo__item").count() == 0 or not cli.locator("#menu-topo").is_visible(), "página pública sem menu")
     ok(cli.locator("#passo-horario").is_hidden() and cli.locator("#passo-dados").is_hidden(), "no começo só aparecem o serviço e o dia")
     dia = cli.locator("[data-acao=dia]:not([disabled])").first
@@ -91,8 +93,11 @@ with sync_playwright() as p:
     hora = cli.locator("[data-acao=hora].horario-botao--escolhido").inner_text()
     ok(cli.locator("#passo-dados").is_visible(), "ao escolher o horário aparecem os dados")
     cli.click("#form-pedido [type=submit]"); cli.wait_for_timeout(400)
-    ok("Marque o serviço que você precisa" in cli.inner_text("body"), "pacote 24: sem marcar serviço não envia")
-    cli.locator("#area-servicos label.chip", has_text="Instalação").click(); cli.wait_for_timeout(300)
+    ok("Diga onde fica o 1º aparelho" in cli.inner_text("body"), "pacote 74: sem dizer onde fica o aparelho não envia")
+    cli.locator('#area-aparelhos input[name="local-0"][value="Quarto"]').check(); cli.wait_for_timeout(200)
+    cli.click("#form-pedido [type=submit]"); cli.wait_for_timeout(400)
+    ok("Marque o que precisa fazer no 1º aparelho" in cli.inner_text("body"), "pacote 74: sem marcar o serviço do aparelho não envia")
+    cli.locator('#area-aparelhos input[name="servico-0"][value="Instalação"]').check(); cli.wait_for_timeout(300)
     cli.click("#form-pedido [type=submit]"); cli.wait_for_timeout(400)
     ok("Digite o seu nome" in cli.inner_text("body"), "nome vazio mostra erro")
     cli.fill("input[name=nome]", "Cláudia Nogueira"); cli.fill("input[name=whatsapp]", "123")
