@@ -604,3 +604,12 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Editar serviço / Novo agendamento:** o lápis e o botão Remover de cada serviço viraram um menu ⋮ (sem borda) com **Trocar serviço** e **Remover serviço**. Ao editar um serviço já marcado, Remover serviço deixa o aparelho na visita sem serviço (para apagar a visita, use Excluir no menu do serviço). Em serviço cancelado só há Trocar serviço.
 - Áreas vazias do formulário (cliente, pedido, resumo) não ocupam mais espaço: o topo da tela Editar serviço ficou com o espaçamento normal.
 - Não há mudança nas regras do Firestore.
+
+## Pacote 73 — Reagendar um serviço pelo mesmo fluxo do cancelado
+- **Substitui a janelinha de Dia e Hora do Pacote 72.** O Reagendar do menu ⋮ de um serviço agendado abre a tela "Reagendar serviço" (a mesma do serviço cancelado): calendário do mês com os dias de horário vago, folha de horários do dia e "Técnicos livres às HH:MM" (marcar mais de um se forem juntos), depois Salvar alterações.
+- **O cliente não aparece nem é buscado** em nenhuma tela de edição ou reagendamento (Reagendar serviço, Reagendar agendamento, Editar serviço): ele é o cliente do próprio agendamento. A tela de reagendar um serviço agendado também não mostra a lista de aparelhos e serviços (só dia, hora e técnicos); a do cancelado continua mostrando.
+- Salvar sem mudar dia, hora nem técnico só avisa "Nada mudou" (não grava).
+- Visita com outros serviços agendados: pergunta "Só <serviço> muda para <data>. Os outros N continuam em <data>." e o serviço vai para uma visita nova (concluídos e cancelados ficam como estão). Visita de um serviço só: muda a própria visita. Depois de salvar, abre o painel de avisos do WhatsApp (cliente e técnicos), como em toda mudança de dia ou hora.
+- Aparelho com outro serviço agendado na mesma visita: o Reagendar do menu continua desativado (um aparelho só tem uma visita aberta); use o Reagendar do agendamento inteiro. Serviço sem serviço informado segue reagendando a visita inteira.
+- Correção: abrir a edição a partir de um serviço adicionado depois agora também enxerga o serviço antigo (sem agendamentoId) da mesma visita (antes ele podia ficar de fora, e a pergunta "só este muda" não aparecia).
+- Não há mudança nas regras do Firestore.

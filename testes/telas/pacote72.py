@@ -1,12 +1,13 @@
 """
 PACOTE 72 (modo demonstração): título "Agendamento" sempre (nome do serviço dentro do bloco), "Reagendar" no menu ⋮ de UM serviço
-(janela com dia e hora, aviso de técnico ocupado, serviço vai para visita nova), menu ⋮ do serviço na tela Editar serviço
+(mesmo fluxo do serviço cancelado: calendário, horário vago e técnicos livres, sem cliente; serviço vai para visita nova), menu ⋮ do serviço na tela Editar serviço
 (Trocar serviço / Remover serviço, no lugar do lápis) e menos espaço em branco no topo dessa tela.
 Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote72.py
 """
 import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 from playwright.sync_api import sync_playwright
+from _quando import escolher_quando
 from _local import clicar_acao, contar_acao, contar_menus, opcoes_do_menu, clicar_menu_servico, opcoes_menu_servico
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
@@ -30,13 +31,6 @@ with sync_playwright() as p:
     texto = lambda: pag.inner_text("#conteudo")
     menu_agendado = lambda i=0: pag.locator("[data-acao=menu-linha][data-situacao=agendado]").nth(i)
 
-    def abrir_janela(i=0):
-        menu_agendado(i).click(); pag.wait_for_selector("dialog[open] .janela__opcao")
-        pag.locator("dialog[open] .janela__opcao", has_text="Reagendar").first.click()
-        pag.wait_for_selector("dialog[data-reagendar][open]")
-
-    botao_sim = lambda: pag.locator("dialog[open] [data-resposta=sim]")
-
     # ---- 1) título e nome do serviço ----
     ir("/servico/s-hoje-1")
     ok(pag.inner_text(".titulo-tela").strip() == "Agendamento", "o título é sempre 'Agendamento' (mesmo com um serviço só)")
@@ -53,43 +47,32 @@ with sync_playwright() as p:
     ok(contar_menus(pag, "agendado") == 2, "a visita agora tem 2 serviços (aparelhos diferentes)")
     url_visita = pag.url
 
-    # ---- 3) janela: abre igual ao serviço atual, botão apagado ----
-    abrir_janela(0)
-    ok(botao_sim().is_disabled() and botao_sim().inner_text().strip() == "Reagendar", "abre com o dia e hora atuais e o botão Reagendar apagado")
-    ok(pag.locator("dialog[open] [data-dia]").input_value() == "2026-12-16" and pag.locator("dialog[open] [data-hora]").input_value() == "14:00", "mostra o dia e a hora atuais do serviço (16/12 às 14:00)")
-    ok(pag.locator("dialog[open] [data-conflito]").is_hidden(), "sem aviso quando nada mudou")
-    # horário livre: o botão acende, sem aviso
-    pag.fill("dialog[open] [data-dia]", "2026-12-19"); pag.fill("dialog[open] [data-hora]", "10:00"); pag.wait_for_timeout(1200)
-    ok(not botao_sim().is_disabled() and botao_sim().inner_text().strip() == "Reagendar" and pag.locator("dialog[open] [data-conflito]").is_hidden(), "horário livre: o botão acende e não há aviso")
-    # voltar ao horário original apaga o botão de novo
-    pag.fill("dialog[open] [data-dia]", "2026-12-16"); pag.fill("dialog[open] [data-hora]", "14:00"); pag.wait_for_timeout(600)
-    ok(botao_sim().is_disabled(), "voltando ao horário de antes, o botão apaga de novo")
-    # técnico ocupado (Rafael Costa tem a instalação de 17/12 às 09:00; e o outro serviço desta visita, às 14:00 de hoje)
-    pag.fill("dialog[open] [data-dia]", "2026-12-17"); pag.fill("dialog[open] [data-hora]", "09:00"); pag.wait_for_timeout(1500)
-    aviso = pag.locator("dialog[open] [data-conflito]")
-    ok(aviso.is_visible() and "Rafael Costa" in aviso.inner_text(), f"técnico ocupado: aparece o aviso ({aviso.inner_text()[:60]!r})")
-    ok(botao_sim().inner_text().strip() == "Reagendar mesmo assim" and not botao_sim().is_disabled(), "o botão vira 'Reagendar mesmo assim'")
-    ok(pag.locator("dialog[open]").inner_text().count("Escolher outro horário") == 0, "não existe o botão 'Escolher outro horário'")
-    ok(pag.locator("dialog[open] [data-resposta=nao]").inner_text().strip() == "Fechar", "tem o botão Fechar")
-    pag.click("dialog[open] [data-resposta=nao]"); pag.wait_for_timeout(500)
-    ok("14:00" in texto() and pag.url == url_visita, "Fechar não muda nada")
+    # ---- 3) Reagendar abre o mesmo fluxo do serviço cancelado: calendário, horário vago e técnicos livres; sem cliente ----
+    menu_agendado(1).click(); pag.wait_for_selector("dialog[open] .janela__opcao")
+    pag.locator("dialog[open] .janela__opcao", has_text="Reagendar").first.click(); pag.wait_for_timeout(1500)
+    ok("reagendar=1" in pag.url and pag.inner_text(".titulo-tela").strip() == "Reagendar serviço", "Reagendar abre a tela 'Reagendar serviço'")
+    ok(pag.locator("#area-cliente").inner_text().strip() == "" and "Cliente" not in texto().split("Quando")[0], "a tela não mostra nem busca o cliente (ele já é conhecido)")
+    ok("Aparelhos e serviços" not in texto(), "sem a lista de aparelhos e serviços (só dia, hora e técnicos)")
+    ok(pag.locator("#area-quando .seletor__mes").count() == 1, "calendário do mês na tela")
+    pag.click("#botao-salvar"); pag.wait_for_timeout(1000)
+    ok("reagendar=1" in pag.url and "Nada mudou" in pag.inner_text("body"), "salvar sem mudar nada só avisa 'Nada mudou'")
 
-    # ---- 4) reagendar mesmo assim: só este serviço vai para uma visita nova ----
-    abrir_janela(1)
-    pag.fill("dialog[open] [data-dia]", "2026-12-17"); pag.fill("dialog[open] [data-hora]", "09:00"); pag.wait_for_timeout(1500)
+    # ---- 4) dia com horário vago + técnico livre: só este serviço vai para uma visita nova ----
+    escolher_quando(pag, "2026-12-21", "10:00", tecnico="Rafael"); pag.wait_for_timeout(500)
+    pag.click("#botao-salvar"); pag.wait_for_selector("dialog[open]")
+    ok("Só " in pag.inner_text("dialog[open]") and "continua" in pag.inner_text("dialog[open]"), "pergunta confirmando que só este serviço muda e o outro continua")
     pag.click("dialog[open] [data-resposta=sim]"); pag.wait_for_timeout(2200)
-    ok(pag.locator(".titulo-tela").count() == 1 and "17/12/2026 às 09:00" in texto() and contar_menus(pag, "agendado") == 1, "o serviço foi para uma visita nova (17/12 às 09:00), sozinho")
-    id_novo = pag.url
+    ok("/editar" not in pag.url and "21/12/2026 às 10:00" in texto() and contar_menus(pag, "agendado") == 1, "o serviço foi para uma visita nova (21/12 às 10:00), sozinho")
     ir(url_visita.split("#")[1])
     ok("16/12/2026 às 14:00" in texto() and contar_menus(pag, "agendado") == 1, "o outro serviço continua na visita antiga, no horário de antes")
 
-    # ---- 5) visita com um serviço só: reagendar muda a própria visita ----
+    # ---- 5) visita com um serviço só: a própria visita muda de dia e hora ----
     ir("/servico/s-amanha")
-    abrir_janela(0)
-    pag.fill("dialog[open] [data-dia]", "2026-12-18"); pag.fill("dialog[open] [data-hora]", "10:30"); pag.wait_for_timeout(1200)
-    ok(botao_sim().inner_text().strip() == "Reagendar", "dia livre: sem aviso")
-    pag.click("dialog[open] [data-resposta=sim]"); pag.wait_for_timeout(2200)
-    ok("18/12/2026 às 10:30" in texto(), "visita de um serviço só: a própria visita muda de dia e hora")
+    menu_agendado(0).click(); pag.wait_for_selector("dialog[open] .janela__opcao")
+    pag.locator("dialog[open] .janela__opcao", has_text="Reagendar").first.click(); pag.wait_for_timeout(1500)
+    escolher_quando(pag, "2026-12-23", "09:00", tecnico="Rafael"); pag.wait_for_timeout(500)
+    pag.click("#botao-salvar"); pag.wait_for_timeout(2200)
+    ok("/editar" not in pag.url and "23/12/2026 às 09:00" in texto(), "visita de um serviço só: muda de dia e hora, sem perguntar nada")
 
     # ---- 6) menu do serviço na tela Editar serviço ----
     ir("/servico/s-amanha/editar?so=s-amanha")

@@ -183,11 +183,15 @@ export default async function montar(ctx) {
    * (os concluídos ficam com o registro e a garantia).
    */
   let reagendarSoEste = false;
+  let reagendarAgendado = false; // Pacote 73: reagendar só um serviço que está agendado (e não cancelado)
   function apenasEste(linhas) {
     const so = consulta.get('so');
     const alvo = so ? linhas.find((l) => l.id === so && (l.status === STATUS.CANCELADO || l.status === STATUS.AGENDADO)) : null;
-    reagendarSoEste = Boolean(alvo) && alvo.status === STATUS.CANCELADO;
-    soAgendado = Boolean(alvo) && alvo.status === STATUS.AGENDADO;
+    // Pacote 73: "?so=ID&reagendar=1" (Reagendar do menu ⋮ de um serviço agendado) usa o mesmo fluxo do serviço cancelado:
+    // calendário do mês, horário vago, técnicos livres; o serviço vai para um agendamento novo e os outros ficam onde estão.
+    reagendarAgendado = Boolean(alvo) && alvo.status === STATUS.AGENDADO && consulta.get('reagendar') === '1';
+    reagendarSoEste = Boolean(alvo) && (alvo.status === STATUS.CANCELADO || reagendarAgendado);
+    soAgendado = Boolean(alvo) && alvo.status === STATUS.AGENDADO && !reagendarAgendado;
     alvoDoServico = alvo ? alvo.id : null;
     outrosAgendados = alvo ? linhas.filter((l) => l.status === STATUS.AGENDADO && l.id !== alvo.id).length : 0;
     aparelhosDosOutros = new Set(alvo ? linhas.filter((l) => l.status === STATUS.AGENDADO && l.id !== alvo.id).map((l) => l.aparelhoId).filter(Boolean) : []);
@@ -542,8 +546,8 @@ export default async function montar(ctx) {
       ouvir(entrada, 'input', filtrar);
       return;
     }
-    // Pacote 45: em "Editar serviço" o cliente não aparece (ele se edita na página do agendamento).
-    if (soAgendado) { mostrar(area, ''); return; }
+    // Pacote 45/73: editando ou reagendando, o cliente não aparece (ele já é conhecido; se edita na página do agendamento).
+    if (editando) { mostrar(area, ''); return; }
     const enderecos = c.enderecos || [];
     mostrar(area, html`
       <div class="campo" data-campo="clienteId">
@@ -589,7 +593,7 @@ export default async function montar(ctx) {
     if (!area) return;
     // Pacote 39: reagendar o agendamento todo só mexe em dia, hora, técnicos, endereço e observação (os serviços não aparecem aqui:
     // para acrescentar serviço usa-se o botão da página do agendamento; para mudar um serviço, o Editar do cartão dele).
-    if (!estado.cliente || (editando && !modoServico())) { mostrar(area, ''); return; }
+    if (!estado.cliente || (editando && !modoServico()) || reagendarAgendado) { mostrar(area, ''); return; } // Pacote 73: reagendar um serviço agendado é só dia, hora e técnicos
     const total = todosOsServicos(estado).length;
     const mapa = aparelhosPorId();
     mostrar(area, html`
@@ -1069,7 +1073,12 @@ export default async function montar(ctx) {
     const mudouDiaHora = quandoOriginal !== `${limpos.data} ${limpos.hora}`;
     const mesmosTecnicos = tecnicosOriginais.length === estado.tecnicoUids.length && tecnicosOriginais.every((uid) => estado.tecnicoUids.includes(uid));
     const separarAgora = reagendarSoEste || (soAgendado && (mudouDiaHora || !mesmosTecnicos));
-    if (soAgendado && separarAgora && outrosAgendados > 0) {
+
+    if (reagendarAgendado && !mudouDiaHora && mesmosTecnicos) {
+      toast('Nada mudou. Escolha outro dia, horário ou técnico.', 'info');
+      return;
+    }
+    if ((soAgendado || reagendarAgendado) && separarAgora && outrosAgendados > 0) {
       const nome = linhasExistentes.find((l) => l.id === alvoDoServico)?.tipoServicoNome || 'O serviço';
       const quandoAntes = formatarDataHoraBR(new Date(`${quandoOriginal.replace(' ', 'T')}:00`));
       const quandoDepois = formatarDataHoraBR(new Date(`${limpos.data}T${limpos.hora}:00`));
@@ -1136,7 +1145,7 @@ export default async function montar(ctx) {
       const restantes = await listarLinhasDoAgendamento(usuario.empresaId, { agendamentoId: id });
       const destino = restantes.find((l) => l.status === STATUS.AGENDADO) || restantes[0];
       if (reagendouAgora) toast('Agendamento reagendado.', 'sucesso');
-      else if (soAgendado) toast(separarAgora ? 'Serviço reagendado.' : 'Serviço atualizado.', 'sucesso');
+      else if (soAgendado || reagendarAgendado) toast(separarAgora ? 'Serviço reagendado.' : 'Serviço atualizado.', 'sucesso');
       else if (editando) toast('Agendamento atualizado.', 'sucesso');
       else toast(`Agendado para ${formatarDataHoraBR(new Date(`${limpos.data}T${limpos.hora}:00`))}.`, 'sucesso');
       // Avisa cliente e técnicos (só administrador, e só quem tem WhatsApp): novo agendamento, ou mudou o dia/hora.
