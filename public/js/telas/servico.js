@@ -15,7 +15,7 @@ import { cabecalho, botao, selo, listaDeDados, esqueletos, aviso } from '../nucl
 import { podeVerValores, podeGerirClientes } from '../nucleo/permissoes.js';
 import { sessao, tiposAtivos } from '../nucleo/sessao.js';
 import {
-  buscarServico, listarLinhasDoAgendamento, cancelarAgendamentoCompleto, excluirAgendamentoCompleto, excluirServicoMantendoAgendamento, excluirServico, editarDescricao, marcarPago, registrarCobranca, informarServicoNaVisita, informarAparelhoNaLinha, corrigirServicoAdicionado, excluirServicoAdicionado, marcarIncluidosComoVistos, marcarReatribuicoesComoVistas, buscarValores, iniciarVisita, corrigirHorariosDoServico, registrarPagamento, corrigirPagamento, apagarPagamento, limparPagamentos, registrarRecebimentoDaVisita, corrigirTipoDoConcluido, trocarAparelhoDaVisita, reagendarServicoDaVisita, conferirHorarioDoServico } from '../servicos/servicos.js';
+  buscarServico, listarLinhasDoAgendamento, cancelarAgendamentoCompleto, excluirAgendamentoCompleto, excluirServicoMantendoAgendamento, excluirServico, editarDescricao, marcarPago, registrarCobranca, informarServicoNaVisita, informarAparelhoNaLinha, corrigirServicoAdicionado, excluirServicoAdicionado, marcarIncluidosComoVistos, marcarReatribuicoesComoVistas, buscarValores, iniciarVisita, corrigirHorariosDoServico, registrarPagamento, corrigirPagamento, apagarPagamento, limparPagamentos, registrarRecebimentoDaVisita, corrigirTipoDoConcluido, trocarAparelhoDaVisita } from '../servicos/servicos.js';
 import { listarAparelhosDoCliente } from '../servicos/aparelhos.js';
 import { seloDoServico, resumoDaVisita, STATUS, ehLinhaSemServico, precisaInformarAparelhoEServico, textoDosTecnicos, nomesDosTecnicos, servicoTemTecnico } from '../dominio/servicos.js';
 import { resumoDoAparelho } from '../dominio/aparelhos.js';
@@ -26,8 +26,6 @@ import { linkWhatsappDoCliente } from '../dominio/whatsapp.js';
 import { linhasCobraveis, montarCobranca, modeloDaEmpresa, saldoDaLinha } from '../dominio/cobranca.js';
 import { situacaoDePagamento, distribuirRecebimento } from '../dominio/pagamentos.js';
 import { pedirPagamento, textoDaDivisao } from './pagamento-comum.js';
-import { pedirNovoHorario } from './reagendar-janela.js';
-import { regrasDaEmpresa } from '../dominio/expediente.js';
 import { textoDoRetorno } from './agendamento-comum.js';
 import { pedirCorrecaoDeHorarios } from './tempo-comum.js';
 import { horaDeCampo, tempoNoCliente, textoDeMinutos, inicioDaVisita, horarioConferido, seloDaLinha } from '../dominio/tempo-servico.js';
@@ -132,7 +130,7 @@ export default async function montar(ctx) {
     if (l.status === STATUS.CANCELADO) return usuario.admin ? [{ id: 'reagendar', rotulo: 'Reagendar' }, { id: 'excluir-cancelado', rotulo: 'Excluir', perigo: true }] : [];
     if (l.status !== STATUS.AGENDADO) return [];
     if (usuario.admin) {
-      // Pacote 72: Reagendar mexe só neste serviço (janela com dia e hora). Sem serviço informado, a visita inteira muda (tela de edição).
+      // Pacote 73: Reagendar mexe só neste serviço (calendário, horário vago e técnicos livres). Sem serviço informado, a visita inteira muda.
       const mesmoAparelho = Boolean(l.aparelhoId) && linhas.some((o) => o.id !== l.id && o.status === STATUS.AGENDADO && o.aparelhoId === l.aparelhoId);
       return [
         ...(ehLinhaSemServico(l) ? [{ id: 'reagendar', rotulo: 'Reagendar' }] : [
@@ -608,26 +606,8 @@ export default async function montar(ctx) {
       },
       // Editar e Reagendar abrem a tela de edição só deste serviço.
       editar: (el) => ir(`/servico/${encodeURIComponent(el.dataset.id)}/editar?so=${encodeURIComponent(el.dataset.id)}`),
-      'reagendar-servico': async (el) => {
-        const linha = linhas.find((l) => l.id === el.dataset.id);
-        if (!linha || !linha.dataAgendada) return;
-        const regras = regrasDaEmpresa(sessao.empresa);
-        const novo = await pedirNovoHorario({
-          nomeDoServico: linha.tipoServicoNome || '',
-          quandoAtual: linha.dataAgendada,
-          conferir: (data, hora) => conferirHorarioDoServico({ empresaId: usuario.empresaId, linha, data, hora, regras }),
-        });
-        if (!novo) return;
-        await comCarregando(el, async () => {
-          try {
-            const r = await reagendarServicoDaVisita({ empresaId: usuario.empresaId, linhasDaVisita: linhas, linha, data: novo.data, hora: novo.hora, regras, forcar: novo.forcar });
-            toast(`${linha.tipoServicoNome || 'Serviço'} reagendado para ${formatarDataHoraBR(r.inicio)}.`, 'sucesso');
-            await oferecerAvisoDasLinhas('reagendado', [{ ...linha, dataAgendada: r.inicio, agendamentoId: r.agendamentoId }], { anterior: linha.dataAgendada });
-            // Foi para uma visita nova: abre a página dela (a lista desta visita já não o tem).
-            if (r.nova) ir(`/servico/${encodeURIComponent(linha.id)}`, { substituir: true }); else ctx.recarregar();
-          } catch (e) { mostrarErro(e); }
-        });
-      },
+      // Pacote 73: Reagendar de UM serviço agendado = mesmo fluxo do serviço cancelado (calendário do mês, horário vago, técnicos livres).
+      'reagendar-servico': (el) => ir(`/servico/${encodeURIComponent(el.dataset.id)}/editar?so=${encodeURIComponent(el.dataset.id)}&reagendar=1`),
       reagendar: (el) => ir(`/servico/${encodeURIComponent(el.dataset.id)}/editar?so=${encodeURIComponent(el.dataset.id)}`),
       'menu-linha': async (el) => {
         const linha = linhas.find((l) => l.id === el.dataset.id);
