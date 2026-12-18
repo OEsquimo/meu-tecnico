@@ -296,6 +296,18 @@
   color: #fff;
 }
 
+/* Pacote 74: um bloco por aparelho na página do cliente */
+.bloco-aparelho {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 2px solid var(--cor-primaria);
+  border-radius: var(--raio);
+  background: var(--cor-cartao);
+}
+.bloco-aparelho h3 { font-size: 17px; }
+.resumo-pedido__titulo { margin-top: 6px; font-size: 13px; font-weight: 800; color: var(--cor-texto-suave); }
 .resumo-pedido__linha {
   display: flex;
   align-items: center;

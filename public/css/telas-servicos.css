@@ -829,3 +829,28 @@
 .lista-passos { margin: 0; padding-left: 22px; list-style: decimal; display: flex; flex-direction: column; gap: 6px; color: var(--cor-texto-suave, #5b6f7e); }
 .lista-passos li { display: list-item; }
 .item-lista .selo { white-space: nowrap; flex: none; }
+
+/* Pacote 74: janela "Confirmar pedido" (cada aparelho do pedido ligado ao aparelho do cliente) */
+.confirmar-pedido { gap: 12px; }
+.confirmar-pedido__cliente,
+.confirmar-pedido__item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-cartao);
+}
+.confirmar-pedido__rotulo { font-size: 13px; font-weight: 800; color: var(--cor-texto-suave); }
+.confirmar-pedido__novo {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.5px solid var(--cor-primaria);
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-primaria-clara);
+  color: var(--cor-primaria);
+  font-weight: 800;
+}

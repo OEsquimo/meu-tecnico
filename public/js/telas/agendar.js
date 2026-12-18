@@ -45,7 +45,9 @@ import { linhaCurtaDoEndereco } from '../dominio/endereco.js';
 import { formatarTelefone } from '../dominio/telefone.js';
 import { ehISOValido, formatarDataHoraBR, formatarDataBR, hojeISO, paraISO, formatarHora, formatarDiaExtenso, formatarMesAno } from '../dominio/datas.js';
 import { linhaDoEndereco } from '../dominio/endereco.js';
-import { lerPedidoDaConsulta, pedidoNaConsulta, SERVICO_NAO_SEI } from '../dominio/link-horarios.js';
+import { lerPedidoDaConsulta, pedidoNaConsulta, SERVICO_NAO_SEI, textoDoAparelhoDoPedido } from '../dominio/link-horarios.js';
+import { gruposDoPedido } from '../dominio/pedido-aparelhos.js';
+import { abrirConfirmarPedido } from './confirmar-pedido.js';
 import { normalizarWhatsappBR } from '../dominio/telefone.js';
 import { STATUS, chaveDoAgendamento, tecnicosDoServico, nomesDosTecnicos, linhasEditaveis } from '../dominio/servicos.js';
 import { diaDeVolta, carregarEstilos, contextoDoUsuario, mostrarErroComTentar, mostrarNaoEncontrado, oferecerAviso } from './servicos-comum.js';
@@ -476,7 +478,7 @@ export default async function montar(ctx) {
     // Pacote 25: tocar no aviso preenche o agendamento (cliente, serviços pedidos sem aparelho). Dia, hora e endereço já vêm.
     mostrar(area, html`
       <div class="pilha pilha--pequena" data-acao="usar-pedido" role="button" tabindex="0" aria-label="Preencher o agendamento com o pedido do cliente">
-        ${aviso({ tom: 'verde', titulo: 'Pedido do cliente', texto: html`${p.nome || 'Cliente'} pediu ${formatarDiaExtenso(p.data)} às ${p.hora}.${p.whatsapp ? html` WhatsApp: ${formatarTelefone(p.whatsapp)}.` : ''}${p.servicos?.length ? html` Serviços pedidos: ${p.servicos.join(', ')}.` : ''}${p.endereco ? html` Endereço: ${linhaDoEndereco(p.endereco)}.` : ''}${p.referencia ? html` Referência: ${p.referencia}.` : ''}` })}
+        ${aviso({ tom: 'verde', titulo: 'Pedido do cliente', texto: html`${p.nome || 'Cliente'} pediu ${formatarDiaExtenso(p.data)} às ${p.hora}.${p.whatsapp ? html` WhatsApp: ${formatarTelefone(p.whatsapp)}.` : ''}${p.aparelhos?.length ? html` Aparelhos: ${p.aparelhos.map(textoDoAparelhoDoPedido).join(' · ')}.` : p.servicos?.length ? html` Serviços pedidos: ${p.servicos.join(', ')}.` : ''}${p.endereco ? html` Endereço: ${linhaDoEndereco(p.endereco)}.` : ''}${p.referencia ? html` Referência: ${p.referencia}.` : ''}` })}
         ${botao({ texto: 'Preencher o agendamento com o pedido', iconeNome: 'check', bloco: true, acao: 'usar-pedido' })}
       </div>
       ${pedidoSemVaga && aviso({ tom: 'amarelo', texto: `O horário pedido (${p.hora}) já não está livre. Escolha outro em "Quando" e avise o cliente.` })}`);
@@ -490,6 +492,7 @@ export default async function montar(ctx) {
   function usarPedidoDoCliente() {
     const p = pedidoDoCliente;
     if (!p) return;
+    if (p.aparelhos?.length) { confirmarPedidoPorAparelho(); return; } // Pacote 74: pedido feito por aparelho
     if (!estado.cliente) {
       toast('Primeiro escolha o cliente, ou cadastre um novo.', 'info');
       levarAte(raiz.querySelector('#area-cliente'));
@@ -513,6 +516,38 @@ export default async function montar(ctx) {
     }
     redesenharTudo();
     toast(novos > 0 ? `${novos === 1 ? 'Serviço colocado' : 'Serviços colocados'}. Informe o aparelho depois de salvar.` : 'Os serviços do pedido já estão no agendamento.', 'sucesso');
+  }
+
+  /**
+   * Pacote 74: pedido por aparelho. Abre "Confirmar pedido": o administrador só confere o aparelho sugerido de cada item
+   * (ou cria "Novo aparelho"; com cliente novo, cria também o cliente e o endereço com os dados do pedido). Depois os
+   * cartões de aparelho e serviço já estão no agendamento; o que não tem tipo de serviço fica escrito na observação do aparelho.
+   */
+  async function confirmarPedidoPorAparelho() {
+    const p = pedidoDoCliente;
+    const r = await abrirConfirmarPedido({ pedido: p, cliente: estado.cliente, aparelhos, enderecoId: estado.enderecoId, empresaId: usuario.empresaId, uid: sessao.usuario.uid });
+    if (!r || !ctx.ativo()) return;
+    if (r.editar) { sairPara(enderecoDoClienteNovo().replace(/^#/, '')); return; } // cadastro completo, já preenchido; volta aqui com o pedido
+    const cliente = r.usarCliente || r.cliente;
+    if (!todosClientes.some((c) => c.id === cliente.id)) todosClientes.push(cliente);
+    if (!estado.cliente || estado.cliente.id !== cliente.id) { estado.cliente = cliente; estado.grupos = []; estado.enderecoId = ''; }
+    if (r.enderecoId) estado.enderecoId = r.enderecoId;
+    try { await carregarAparelhos(); } catch (erro) { toast(traduzirErro(erro), 'erro'); }
+    if (r.usarCliente) { desenharCliente(); redesenharTudo(); confirmarPedidoPorAparelho(); return; }
+    for (const gp of gruposDoPedido(p.aparelhos, r.aparelhoIds, tiposAtivos())) {
+      let g = estado.grupos.find((x) => x.aparelhoId === gp.aparelhoId);
+      if (!g) { g = novoGrupo(gp.aparelhoId); estado.grupos.push(g); }
+      if (gp.obs && !g.obs.includes(gp.obs)) { g.obs = [g.obs, gp.obs].filter(Boolean).join('\n'); g.obsAberta = true; }
+      for (const tipoId of gp.tipoIds) {
+        if (g.servicos.some((x) => x.tipoId === tipoId)) continue;
+        const s = novoServico({ tipoId });
+        g.servicos.push(s);
+        s.tecnicoUids = tecnicosSugeridos({ ...contexto(), servico: s });
+      }
+    }
+    desenharCliente();
+    redesenharTudo();
+    toast('Aparelhos e serviços do pedido colocados.', 'sucesso');
   }
 
   // ---- Cliente ----

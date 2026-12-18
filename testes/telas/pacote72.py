@@ -4,7 +4,7 @@ PACOTE 72 (modo demonstração): título "Agendamento" sempre (nome do serviço 
 (Trocar serviço / Remover serviço, no lugar do lápis) e menos espaço em branco no topo dessa tela.
 Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote72.py
 """
-import sys, os
+import sys, os, re
 sys.path.insert(0, os.path.dirname(__file__))
 from playwright.sync_api import sync_playwright
 from _quando import escolher_quando
@@ -46,6 +46,7 @@ with sync_playwright() as p:
     pag.locator("dialog[open] .janela__opcao").first.click(); pag.wait_for_timeout(1500)
     ok(contar_menus(pag, "agendado") == 2, "a visita agora tem 2 serviços (aparelhos diferentes)")
     url_visita = pag.url
+    quando_antigo = re.search(r"\d\d/\d\d/\d{4} às \d\d:\d\d", texto()).group(0)  # a visita de demonstração é marcada em relação a HOJE: não fixar a data
 
     # ---- 3) Reagendar abre o mesmo fluxo do serviço cancelado: calendário, horário vago e técnicos livres; sem cliente ----
     menu_agendado(1).click(); pag.wait_for_selector("dialog[open] .janela__opcao")
@@ -64,7 +65,7 @@ with sync_playwright() as p:
     pag.click("dialog[open] [data-resposta=sim]"); pag.wait_for_timeout(2200)
     ok("/editar" not in pag.url and "21/12/2026 às 10:00" in texto() and contar_menus(pag, "agendado") == 1, "o serviço foi para uma visita nova (21/12 às 10:00), sozinho")
     ir(url_visita.split("#")[1])
-    ok("16/12/2026 às 14:00" in texto() and contar_menus(pag, "agendado") == 1, "o outro serviço continua na visita antiga, no horário de antes")
+    ok(quando_antigo in texto() and contar_menus(pag, "agendado") == 1, "o outro serviço continua na visita antiga, no horário de antes")
 
     # ---- 5) visita com um serviço só: a própria visita muda de dia e hora ----
     ir("/servico/s-amanha")
