@@ -33,3 +33,35 @@
   flex-direction: column;
   gap: 8px;
 }
+
+/* ---- Pacote 78: formulário do pedido em passos (uma "folha" por passo) ---- */
+.folha {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  max-width: var(--largura-tela);
+  margin: 0 auto;
+  padding: 12px var(--espaco) 0;
+  box-sizing: border-box;
+  background: var(--cor-cartao);
+}
+.folha__topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.folha__passo { font-weight: 700; font-size: 14px; color: var(--cor-primaria); text-align: center; }
+.folha__barra { height: 6px; margin: 10px 0 4px; border-radius: 3px; background: var(--cor-borda); overflow: hidden; }
+.folha__barra i { display: block; height: 100%; border-radius: 3px; background: var(--cor-primaria); }
+.folha__marca { margin: 6px 0 0; font-size: 13px; color: var(--cor-texto-suave); }
+.folha__titulo { margin: 8px 0 14px; font-size: 22px; line-height: 1.25; }
+.folha__form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.folha__corpo { flex: 1; padding-bottom: 16px; }
+.folha__rodape {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0 calc(12px + env(safe-area-inset-bottom, 0px));
+  background: var(--cor-cartao);
+  border-top: 1px solid var(--cor-borda);
+}
+.folha__dica { margin: 0; min-height: 0; font-size: 13px; text-align: center; color: var(--cor-erro); }
+.folha__dica:empty { display: none; }

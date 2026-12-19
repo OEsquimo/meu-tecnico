@@ -59,6 +59,7 @@ export const ROTAS = [
 
   // ---- Só administrador ----
   { padrao: '/agendar', carregar: () => import('../telas/agendar.js'), acesso: 'admin', menu: 'agenda', titulo: 'Agendar serviço' },
+  { padrao: '/agendar/pedido-editar', carregar: () => import('../telas/pedido-editar.js'), acesso: 'admin', menu: 'agenda', titulo: 'Editar pedido' },
   { padrao: '/servico/:id/editar', carregar: () => import('../telas/agendar.js'), acesso: 'admin', menu: 'agenda', titulo: 'Editar agendamento' },
   { padrao: '/servicos', carregar: () => import('../telas/servicos-lista.js'), acesso: 'admin', menu: 'servicos', titulo: 'Serviços' },
   { padrao: '/reagendamentos', carregar: () => import('../telas/reagendamentos.js'), acesso: 'admin', menu: null, titulo: 'Aguardando reagendamento' },
@@ -105,6 +106,7 @@ export const ROTAS = [
   { padrao: '/dono/oportunidades', carregar: () => import('../telas/dono-oportunidades.js'), acesso: 'dono', menu: 'prestadores', menuTipo: 'dono', titulo: 'Oportunidades' },
   { padrao: '/dono/servicos-equipamento', carregar: () => import('../telas/servicos-equipamento.js'), acesso: 'dono', menu: 'prestadores', menuTipo: 'dono', titulo: 'Serviços por equipamento', extras: { escopo: 'dono' } },
   { padrao: '/dono/servicos-equipamento/:equipamento', carregar: () => import('../telas/servicos-equipamento.js'), acesso: 'dono', menu: 'prestadores', menuTipo: 'dono', titulo: 'Serviços do equipamento', extras: { escopo: 'dono' } },
+  { padrao: '/dono/oportunidades/pedido-editar', carregar: () => import('../telas/pedido-editar.js'), acesso: 'dono', menu: 'prestadores', menuTipo: 'dono', titulo: 'Editar pedido' },
   { padrao: '/dono/oportunidades/nova', carregar: () => import('../telas/dono-oportunidade-nova.js'), acesso: 'dono', menu: 'prestadores', menuTipo: 'dono', titulo: 'Nova oportunidade' },
   { padrao: '/dono/oportunidades/:id', carregar: () => import('../telas/dono-oportunidade.js'), acesso: 'dono', menu: 'prestadores', menuTipo: 'dono', titulo: 'Oportunidade' },
   { padrao: '/dono/prestadores/novo', carregar: () => import('../telas/dono-prestador-form.js'), acesso: 'dono', menu: 'prestadores', menuTipo: 'dono', titulo: 'Novo prestador' },

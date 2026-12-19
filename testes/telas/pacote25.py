@@ -9,7 +9,7 @@ Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote25.py
 import re
 import urllib.parse
 from playwright.sync_api import sync_playwright
-from _local import cliente_marcar, cliente_enviar
+from _local import cliente_marcar, cliente_enviar, cliente_seguir, cliente_quando
 
 BASE = "http://localhost:5173/?demo=1&curtos=1"
 falhas = []
@@ -46,13 +46,11 @@ with sync_playwright() as p:
     ok("#/horarios?" not in msg and len(msg) < 400, f"a mensagem não tem mais o link comprido ({len(msg)} letras)")
     codigo = achado.group(1)
     ir(f"/h/{codigo}")
-    pag.wait_for_selector("#area-calendario"); pag.wait_for_timeout(400)
-    ok("O que você precisa?" in pag.inner_text("body"), "o cliente abre pelo link curto e vê os aparelhos e serviços")
+    pag.wait_for_selector("#area-aparelhos"); pag.wait_for_timeout(400)
+    ok("Qual equipamento?" in pag.inner_text("body"), "o cliente abre pelo link curto e vê os aparelhos e serviços")
     cliente_marcar(pag, "Ar condicionado", ("Limpeza",), btus="12000")
-    dia_btn = pag.locator("[data-acao=dia]:not([disabled])").first
-    iso = dia_btn.get_attribute("data-iso"); dia_btn.click(); pag.wait_for_timeout(300)
-    hora_btn = pag.locator("[data-acao=hora]").first
-    hora = hora_btn.inner_text().strip(); hora_btn.click(); pag.wait_for_timeout(400)
+    cliente_seguir(pag)
+    iso, hora = cliente_quando(pag)
     pag.fill("input[name=nome]", "Cláudia Nogueira"); pag.fill("input[name=whatsapp]", "81 99999-1234")
     pag.fill("input[name=rua]", "Rua A"); pag.fill("input[name=numero]", "10"); pag.fill("input[name=bairro]", "Centro"); pag.fill("input[name=cidade]", "Recife"); pag.fill("input[name=uf]", "PE")
     cliente_enviar(pag); pag.wait_for_timeout(600)

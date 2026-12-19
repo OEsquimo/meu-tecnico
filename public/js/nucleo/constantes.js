@@ -56,7 +56,7 @@ export const TIPOS_APARELHO = [
 ];
 
 /** Opções de BTUs mais comuns (o campo também aceita outro valor digitado). */
-export const BTUS_COMUNS = [7000, 7500, 9000, 10000, 12000, 18000, 22000, 24000, 30000, 36000, 48000, 60000];
+export const BTUS_COMUNS = [7000, 7500, 9000, 12000, 18000, 22000, 24000, 30000, 36000, 48000, 60000];
 
 /** Duração padrão (em minutos) de um serviço quando o tipo não define a sua. */
 export const DURACAO_PADRAO_MIN = 60;

@@ -482,6 +482,7 @@ export default async function montar(ctx) {
         ${aviso({ tom: 'verde', titulo: 'Pedido do cliente', texto: html`${p.nome || 'Cliente'} pediu ${formatarDiaExtenso(p.data)} às ${p.hora}.${p.whatsapp ? html` WhatsApp: ${formatarTelefone(p.whatsapp)}.` : ''}${p.aparelhos?.length ? html` Aparelhos: ${p.aparelhos.map(textoDoAparelhoDoPedido).join(' · ')}.` : p.servicos?.length ? html` Serviços pedidos: ${p.servicos.join(', ')}.` : ''}${p.endereco ? html` Endereço: ${linhaDoEndereco(p.endereco)}.` : ''}${p.referencia ? html` Referência: ${p.referencia}.` : ''}` })}
         ${botao({ texto: 'Preencher o agendamento com o pedido', iconeNome: 'check', bloco: true, acao: 'usar-pedido' })}
       </div>
+      ${botao({ texto: 'Editar pedido', variante: 'secundario', bloco: true, acao: 'editar-pedido' })}
       ${pedidoSemVaga && aviso({ tom: 'amarelo', texto: `O horário pedido (${p.hora}) já não está livre. Escolha outro em "Quando" e avise o cliente.` })}`);
   }
 
@@ -894,6 +895,7 @@ export default async function montar(ctx) {
       'escolher-cliente': (el) => escolherCliente(el.dataset.id),
       'trocar-cliente': trocarCliente,
       'usar-pedido': usarPedidoDoCliente,
+      'editar-pedido': () => ctx.ir(`/agendar/pedido-editar?${consulta.toString()}`),
       'buscar-cliente-pedido': () => {
         buscandoPedido = true;
         desenharCliente();
