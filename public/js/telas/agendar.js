@@ -28,6 +28,7 @@
 
 import { html, mostrar, aoClicar, aoEnviar, lerCampos, mostrarErrosNosCampos, limparErrosGerais, comCarregando, esperarDigitar, toast, escolher, confirmar, levarAte, mostrarErro } from '../nucleo/ui.js';
 import { cabecalho, botao, aviso, avatar, estadoVazio, esqueletos, campoTextoLongo, campoPilulas, selo } from '../nucleo/componentes.js';
+import { criarTipo } from '../servicos/tiposServico.js';
 import { sessao, tiposAtivos } from '../nucleo/sessao.js';
 import { menorDuracaoDosTipos, escolherTecnicoEquilibrado } from '../dominio/disponibilidade.js';
 import { mesVizinho } from '../dominio/agenda.js';
@@ -46,7 +47,7 @@ import { formatarTelefone } from '../dominio/telefone.js';
 import { ehISOValido, formatarDataHoraBR, formatarDataBR, hojeISO, paraISO, formatarHora, formatarDiaExtenso, formatarMesAno } from '../dominio/datas.js';
 import { linhaDoEndereco } from '../dominio/endereco.js';
 import { lerPedidoDaConsulta, pedidoNaConsulta, SERVICO_NAO_SEI, textoDoAparelhoDoPedido } from '../dominio/link-horarios.js';
-import { gruposDoPedido } from '../dominio/pedido-aparelhos.js';
+import { gruposDoPedido, servicosSemTipo } from '../dominio/pedido-aparelhos.js';
 import { abrirConfirmarPedido } from './confirmar-pedido.js';
 import { normalizarWhatsappBR } from '../dominio/telefone.js';
 import { STATUS, chaveDoAgendamento, tecnicosDoServico, nomesDosTecnicos, linhasEditaveis } from '../dominio/servicos.js';
@@ -534,6 +535,10 @@ export default async function montar(ctx) {
     if (r.enderecoId) estado.enderecoId = r.enderecoId;
     try { await carregarAparelhos(); } catch (erro) { toast(traduzirErro(erro), 'erro'); }
     if (r.usarCliente) { desenharCliente(); redesenharTudo(); confirmarPedidoPorAparelho(); return; }
+    // Pacote 77: serviço do pedido sem tipo na empresa vira tipo (sem retorno), para entrar já no aparelho.
+    for (const nome of servicosSemTipo(p.aparelhos, tiposAtivos())) {
+      try { await criarTipo(usuario.empresaId, { nome, geraRetorno: false, retornoPadraoMeses: 0 }); } catch { /* sem permissão: fica na observação */ }
+    }
     for (const gp of gruposDoPedido(p.aparelhos, r.aparelhoIds, tiposAtivos())) {
       let g = estado.grupos.find((x) => x.aparelhoId === gp.aparelhoId);
       if (!g) { g = novoGrupo(gp.aparelhoId); estado.grupos.push(g); }

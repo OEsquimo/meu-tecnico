@@ -26,10 +26,10 @@ import { mascararTelefoneDigitando } from '../dominio/telefone.js';
 import { camposDeLocal, ligarLocal, lerLocalDoFormulario } from './_local-mapa.js';
 import { textoDoLocal, arredondarKm } from '../dominio/local.js';
 import { traduzirErro } from '../nucleo/erros.js';
-import { catalogoPadraoDoApp } from '../servicos/catalogo.js';
+import { catalogoPadraoDoApp, gravarCatalogoPadrao } from '../servicos/catalogo.js';
 import { nomesDosEquipamentos } from '../dominio/catalogo-servicos.js';
 import { lerPedidoDaConsulta } from '../dominio/link-horarios.js';
-import { gruposPorEquipamento, fichaDoPedido } from '../dominio/pedido-aparelhos.js';
+import { gruposPorEquipamento, fichaDoPedido, catalogoComServicosDoPedido } from '../dominio/pedido-aparelhos.js';
 import { MUNICIPIOS } from '../dados/municipios.js';
 
 const FICHA_VAZIA = {
@@ -42,6 +42,7 @@ export default async function montar(ctx) {
   const { raiz, ir } = ctx;
   mostrar(raiz, html`${cabecalho({ titulo: 'Nova oportunidade', voltarPara: '#/dono/oportunidades' })}${esqueletos(3)}`);
   let prestadores; let regras; let catalogo;
+  
   try { [prestadores, regras, catalogo] = await Promise.all([listarPrestadores(), lerRegras().catch(() => null), catalogoPadraoDoApp()]); } catch (erro) { if (ctx.ativo()) mostrarFalha(raiz, erro, ctx.recarregar); return; }
   if (!ctx.ativo()) return;
   const opcoesDeServico = () => servicosDisponiveis(ficha.equipamento, catalogo);
@@ -61,6 +62,11 @@ export default async function montar(ctx) {
       const m = MUNICIPIOS[uf]?.find((x) => semAcentoMin(x[0]) === semAcentoMin(cidade));
       return m ? { nome: m[0], lat: m[1], lng: m[2] } : null;
     };
+    // Pacote 77: serviço pedido que não está na lista do equipamento entra sozinho no catálogo padrão (o dono edita depois).
+    const novo = catalogoComServicosDoPedido(catalogo, gruposDoPedido[grupoAtual]);
+    if (novo.adicionados.length > 0) {
+      try { await gravarCatalogoPadrao(novo.catalogo); catalogo = novo.catalogo; } catch { /* sem permissão: segue na descrição */ }
+    }
     ficha = { ...ficha, ...fichaDoPedido(pedido, gruposDoPedido[grupoAtual], catalogo, acharMunicipio) };
   }
   /** Endereço da mesma tela para o outro equipamento do pedido. */
