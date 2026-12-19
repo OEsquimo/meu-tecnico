@@ -27,7 +27,7 @@ import { camposDeLocal, ligarLocal, lerLocalDoFormulario } from './_local-mapa.j
 import { textoDoLocal, arredondarKm } from '../dominio/local.js';
 import { traduzirErro } from '../nucleo/erros.js';
 import { catalogoPadraoDoApp, gravarCatalogoPadrao } from '../servicos/catalogo.js';
-import { nomesDosEquipamentos } from '../dominio/catalogo-servicos.js';
+import { nomesDosEquipamentos, AJUDA_ACESSO } from '../dominio/catalogo-servicos.js';
 import { lerPedidoDaConsulta } from '../dominio/link-horarios.js';
 import { gruposPorEquipamento, fichaDoPedido, catalogoComServicosDoPedido } from '../dominio/pedido-aparelhos.js';
 import { MUNICIPIOS } from '../dados/municipios.js';
@@ -94,6 +94,7 @@ export default async function montar(ctx) {
       <form id="form-op" class="formulario" novalidate>
         <p class="texto-suave">Passo 1 de 3 · Serviços</p>
         ${gruposDoPedido.length > 0 && aviso({ tom: 'verde', titulo: 'Pedido do cliente', texto: html`${pedido.nome || 'Cliente'} pediu ${gruposDoPedido.length === 1 ? 'um equipamento' : `${gruposDoPedido.length} equipamentos`}. Confira os campos, que já vieram preenchidos.${gruposDoPedido.length > 1 ? html` Esta oportunidade é de ${gruposDoPedido[grupoAtual].equipamento}. Para os outros equipamentos: ${gruposDoPedido.map((g, i) => (i === grupoAtual ? '' : html`<a href="${enderecoDoGrupo(i)}">${g.equipamento}</a> `))}` : ''}` })}
+        ${gruposDoPedido.length > 0 && botao({ texto: 'Editar pedido', variante: 'secundario', bloco: true, acao: 'editar-pedido' })}
         <div data-erros-gerais></div>
         ${campoPilulas({ nome: 'equipamento', rotulo: 'Equipamento', opcoes: [...nomesDosEquipamentos(catalogo), EQUIPAMENTO_OUTRO].map((e) => ({ valor: e, rotulo: e })), valor: ficha.equipamento })}
         ${ficha.equipamento === EQUIPAMENTO_OUTRO && campoTexto({ nome: 'equipamentoOutro', rotulo: 'Qual equipamento?', valor: ficha.equipamentoOutro, maximo: MAXIMO_SERVICO, autocompletar: 'off' })}
@@ -105,6 +106,7 @@ export default async function montar(ctx) {
         ${pedidos().length > 0 && (quem.length > 0
           ? html`<p class="texto-suave" data-quantos>${textoQuem()} este equipamento.</p>`
           : aviso({ tom: 'amarelo', texto: 'Nenhum prestador Ligado faz este equipamento.' }))}
+        <p class="campo__ajuda">${AJUDA_ACESSO}</p>
         ${campoPilulas({ nome: 'acesso', rotulo: `${ROTULO_ACESSO} (opcional)`, opcoes: Object.entries(ACESSOS).map(([valor, rotulo]) => ({ valor, rotulo })), valor: ficha.acesso })}
         ${campoPilulas({ nome: 'tipoAtendimento', rotulo: 'Tipo de atendimento', opcoes: Object.entries(TIPOS_ATENDIMENTO).map(([valor, rotulo]) => ({ valor, rotulo })), valor: ficha.tipoAtendimento })}
         ${campoTexto({ nome: 'aparelhos', rotulo: 'Quantidade de aparelhos', tipo: 'number', modo: 'numeric', valor: ficha.aparelhos, minimo: 1, maximo: MAXIMO_APARELHOS })}
@@ -124,6 +126,7 @@ export default async function montar(ctx) {
       i.addEventListener('pointerdown', () => { i.dataset.estava = i.checked ? '1' : ''; });
       i.addEventListener('click', () => { if (i.dataset.estava === '1') i.checked = false; i.dataset.estava = ''; });
     });
+    aoClicar(raiz, { 'editar-pedido': () => ctx.ir(`/dono/oportunidades/pedido-editar?${ctx.consulta.toString()}`) });
     ligarListaComBusca(form, 'servico', {
       opcoes: () => opcoesDeServico().filter((s) => !ficha.servicos.includes(s)), titulo: `Serviço pedido · ${ar ? 'Ar condicionado' : nomeEquip() || 'Equipamento'}`, vazio: '+ Adicionar serviço', maximo: MAXIMO_SERVICO,
       outro: 'Outro serviço (digitar)', livre: ficha.equipamento === EQUIPAMENTO_OUTRO,

@@ -108,27 +108,40 @@ def opcoes_menu_servico(pag, indice=0):
 
 
 def cliente_marcar(pag, equipamento="Ar condicionado", servicos=("Limpeza",), indice=0, btus="", outros="", equip_outro="", dificuldade=""):
-    """Página do cliente (Pacote 75): preenche o bloco do aparelho `indice` (equipamento, capacidade, serviços, dificuldade).
-    No ar condicionado, serviço que não é botão fixo fica em "Outros serviços" (abre ao tocar)."""
-    bloco = f'#area-aparelhos .bloco-aparelho[data-bloco="{indice}"]'
-    pag.locator(f'{bloco} input[name="equipamento-{indice}"][value="{equipamento}"]').check(); pag.wait_for_timeout(150)
+    """Página do cliente (Pacote 78, em passos): preenche o aparelho `indice` — passo 1 (equipamento e, no ar condicionado, BTUs)
+    e passo 2 (serviços e dificuldade) — e PARA no passo de serviços ("Continuar" e "+ Outro aparelho" ficam por conta do teste)."""
+    pag.locator(f'input[name="equipamento-{indice}"][value="{equipamento}"]').click(); pag.wait_for_timeout(250)  # click (não check): fora o ar, a tela já avança
     if equipamento == "Outro":
         pag.fill(f'input[name="equipamentoOutro-{indice}"]', equip_outro)
     if btus:
-        pag.locator(f'{bloco} input[name="btus-{indice}"][value="{btus}"]').check(); pag.wait_for_timeout(150)
+        pag.locator(f'input[name="btus-{indice}"][value="{btus}"]').check(); pag.wait_for_timeout(150)
+    if equipamento == "Ar condicionado" or equipamento == "Outro":
+        pag.click("[data-acao=passo-avancar]"); pag.wait_for_timeout(250)  # fora o ar condicionado, tocar no equipamento já avança
     for nome in servicos:
-        campo = pag.locator(f'{bloco} input[name="servico-{indice}"][value="{nome}"]')
-        if campo.count() == 0:
-            pag.locator(f'{bloco} [data-acao=alternar-outros]').click(); pag.wait_for_timeout(150)
-        pag.locator(f'{bloco} input[name="servico-{indice}"][value="{nome}"]').check(); pag.wait_for_timeout(150)
+        pag.locator(f'input[name="servico-{indice}"][value="{nome}"]').check(); pag.wait_for_timeout(150)
     if "Outros" in servicos:
         pag.fill(f'input[name="outros-{indice}"]', outros)
     if dificuldade:
-        pag.locator(f'{bloco} input[name="dificuldade-{indice}"][value="{dificuldade}"]').check(); pag.wait_for_timeout(150)
+        pag.locator(f'input[name="dificuldade-{indice}"][value="{dificuldade}"]').check(); pag.wait_for_timeout(150)
+
+
+def cliente_seguir(pag):
+    """Passo de serviços → "Continuar" (próximo passo: dia e horário, ou seus dados no formulário do dono)."""
+    pag.click("[data-acao=passo-avancar]"); pag.wait_for_timeout(300)
+
+
+def cliente_quando(pag):
+    """Passo "Dia e horário": primeiro dia livre e primeiro horário; devolve (iso, hora). Depois toca em "Próximo"."""
+    dia = pag.locator("[data-acao=dia]:not([disabled])").first
+    iso = dia.get_attribute("data-iso"); dia.click(); pag.wait_for_timeout(300)
+    pag.locator("[data-acao=hora]").first.click(); pag.wait_for_timeout(300)
+    hora = pag.locator("[data-acao=hora].horario-botao--escolhido").inner_text().strip()
+    pag.click("[data-acao=passo-avancar]"); pag.wait_for_timeout(300)
+    return iso, hora
 
 
 def cliente_enviar(pag, autorizar=True):
-    """Página do cliente (Pacote 75): "Conferir o pedido" → "Confirme seu pedido" → marca a autorização → "Enviar pedido"
+    """Página do cliente (Pacote 78): "Próximo" em "Seus dados" → "Confirme seu pedido" → marca a autorização → "Enviar pedido"
     → "Quase lá!" (onde está o botão #enviar-pedido do WhatsApp)."""
     pag.click("#form-pedido [type=submit]"); pag.wait_for_selector("#autorizo", timeout=8000)
     if autorizar:

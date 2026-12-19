@@ -9,7 +9,7 @@ Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote24.py
 import re
 import urllib.parse
 from playwright.sync_api import sync_playwright
-from _local import clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu, cliente_marcar, cliente_enviar
+from _local import clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu, cliente_marcar, cliente_enviar, cliente_seguir, cliente_quando
 from _quando import _abrir_dia, _abrir_no_mes, CALENDARIO, SELETOR
 
 BASE = "http://localhost:5173/?demo=1"
@@ -45,13 +45,13 @@ with sync_playwright() as p:
     ctx2 = nav.new_context(viewport={"width": 390, "height": 844})
     cli = ctx2.new_page()
     cli.on("pageerror", lambda e: erros.append(str(e)))
-    cli.goto(link); cli.wait_for_selector("#area-calendario"); cli.wait_for_timeout(500)
-    ok("O que você precisa?" in cli.inner_text("body"), "o cliente vê 'O que você precisa?'")
+    cli.goto(link); cli.wait_for_selector("#area-aparelhos"); cli.wait_for_timeout(500)
+    ok("Qual equipamento?" in cli.inner_text("body"), "o cliente vê 'Qual equipamento?' (primeiro passo)")
     cliente_marcar(cli, "Ar condicionado", ("Instalação", "Limpeza"), btus="12000")
-    ok(cli.locator('#area-aparelhos input[name="servico-0"]').count() == 3, "ar condicionado: 3 serviços em destaque (Limpeza, Instalação, Manutenção preventiva)")
+    nomes = cli.locator('#area-aparelhos input[name="servico-0"]').evaluate_all("els => els.map(e => e.value)")
+    ok(nomes[:3] == ["Limpeza", "Instalação", "Manutenção preventiva"] and len(nomes) > 3, "ar condicionado: lista única, com Limpeza, Instalação e Manutenção preventiva no começo")
     ok(cli.locator('#area-aparelhos input[name="servico-0"]:checked').count() == 2, "pode marcar vários serviços no mesmo aparelho")
-    cli.locator("[data-acao=dia]:not([disabled])").first.click(); cli.wait_for_timeout(300)
-    cli.locator("[data-acao=hora]").first.click(); cli.wait_for_timeout(400)
+    cliente_seguir(cli); cliente_quando(cli)
     cli.fill("input[name=nome]", "Cláudia"); cli.fill("input[name=whatsapp]", "81 99999-1234")
     cli.fill("input[name=rua]", "Rua A"); cli.fill("input[name=numero]", "10"); cli.fill("input[name=bairro]", "Centro"); cli.fill("input[name=cidade]", "Recife"); cli.fill("input[name=uf]", "PE")
     cliente_enviar(cli)

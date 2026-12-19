@@ -7,6 +7,7 @@
 // item ao aparelho cadastrado do cliente (o app só SUGERE) ou cria um aparelho novo ("Aparelho 1", "Aparelho 2"...).
 // =============================================================================
 
+import { BTUS_COMUNS } from '../nucleo/constantes.js';
 import { ACESSOS, ehAr, EQUIPAMENTO_OUTRO, SERVICO_OUTROS, nomesDosEquipamentos, servicosDoEquipamento, validarNomeDoServico, adicionarServico } from './catalogo-servicos.js';
 
 const semAcento = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -176,5 +177,20 @@ export function fichaDoPedido(pedido, grupo, catalogo, acharMunicipio = () => nu
     estado: e.uf || '', cidade: m ? m.nome : e.cidade || '', lat: m ? String(m.lat) : '', lng: m ? String(m.lng) : '',
     bairro: e.bairro || '', rua: e.rua || '', numero: e.numero || '', complemento: e.complemento || '', referencia: pedido.referencia || '',
     consentimento: pedido.autorizou === true,
+  };
+}
+
+/** Aparelho do pedido → bloco do formulário em passos. */
+export function blocoDoAparelho(a, equipamentos) {
+  const conhecido = equipamentos.find((n) => n.toLowerCase() === String(a.equipamento).toLowerCase());
+  const btus = Number(a.btus) || 0;
+  return {
+    equipamento: conhecido || EQUIPAMENTO_OUTRO,
+    equipamentoOutro: conhecido ? '' : a.equipamento,
+    btus: btus ? (BTUS_COMUNS.includes(btus) ? String(btus) : 'outra') : '',
+    btusOutra: btus && !BTUS_COMUNS.includes(btus) ? String(btus) : '',
+    servicos: [...a.servicos],
+    outros: a.outros || '',
+    dificuldade: a.dificuldade || '',
   };
 }

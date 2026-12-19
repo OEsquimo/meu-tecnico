@@ -18,6 +18,7 @@ export const DESTAQUES_AR = ['Limpeza', 'Instalação', 'Manutenção preventiva
 /** Dificuldade de acesso ao equipamento (Pacote 62; no formulário do cliente desde o Pacote 75). */
 export const ACESSOS = { facil: 'Fácil', medio: 'Médio', dificil: 'Difícil' };
 export const ROTULO_ACESSO = 'Dificuldade de acesso ao equipamento';
+export const AJUDA_ACESSO = 'Grau de dificuldade para chegar ao aparelho e realizar o serviço.';
 
 export const MAXIMO_EQUIPAMENTOS = 15;
 export const MAXIMO_SERVICOS_DO_EQUIPAMENTO = 30;

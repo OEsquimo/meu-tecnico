@@ -10,7 +10,7 @@ import re
 import urllib.parse
 from playwright.sync_api import sync_playwright
 from _quando import escolher_quando
-from _local import cliente_marcar, cliente_enviar
+from _local import cliente_marcar, cliente_enviar, cliente_seguir, cliente_quando
 
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
@@ -44,10 +44,9 @@ with sync_playwright() as p:
     ctx2.route("**/reverse?**", lambda r: r.fulfill(status=200, content_type="application/json", body='{"lat":"-8.05","lon":"-34.9","address":{"road":"Rua das Flores","suburb":"Boa Viagem","city":"Recife","ISO3166-2-lvl4":"BR-PE"}}'))
     cli = ctx2.new_page()
     cli.on("pageerror", lambda e: erros.append(str(e)))
-    cli.goto(link); cli.wait_for_selector("#area-calendario"); cli.wait_for_timeout(500)
+    cli.goto(link); cli.wait_for_selector("#area-aparelhos"); cli.wait_for_timeout(500)
     cliente_marcar(cli)
-    cli.locator("[data-acao=dia]:not([disabled])").first.click(); cli.wait_for_timeout(300)
-    cli.locator("[data-acao=hora]").first.click(); cli.wait_for_timeout(400)
+    cliente_seguir(cli); cliente_quando(cli)
     ok(cli.locator("button:has-text('Usar minha localização')").count() == 1, "a página tem o botão 'Usar minha localização'")
     ok(cli.locator("input[name=referencia]").count() == 1 and cli.locator("input[name=rua]").count() == 1, "campos de endereço e referência")
     # Não: o botão some e o endereço é à mão
@@ -56,18 +55,17 @@ with sync_playwright() as p:
     cli.click("dialog[open] [data-escolha=nao]"); cli.wait_for_timeout(400)
     ok(cli.locator("button:has-text('Usar minha localização')").count() == 0, "respondeu Não: o botão some")
     ok(cli.locator("input[name=rua]").is_visible(), "o endereço continua para preencher à mão")
-    cli.reload(); cli.wait_for_selector("#area-calendario")
+    cli.reload(); cli.wait_for_selector("#area-aparelhos")
     cliente_marcar(cli)
-    cli.locator("[data-acao=dia]:not([disabled])").first.click(); cli.wait_for_timeout(300)
-    cli.locator("[data-acao=hora]").first.click(); cli.wait_for_timeout(400)
+    cliente_seguir(cli); cliente_quando(cli)
     # Sim: preenche pelo GPS (o número fica para o cliente)
     cli.click("button:has-text('Usar minha localização')"); cli.wait_for_timeout(300)
     cli.click("dialog[open] [data-escolha=sim]"); cli.wait_for_timeout(1500)
     ok(cli.input_value("input[name=rua]") == "Rua das Flores" and cli.input_value("input[name=cidade]") == "Recife" and cli.input_value("input[name=uf]") == "PE", "Sim: a localização preenche rua, cidade e estado")
     ok(cli.input_value("input[name=numero]") == "", "o número fica para o cliente digitar")
     cli.fill("input[name=nome]", "Cláudia Nogueira"); cli.fill("input[name=whatsapp]", "81 99999-1234")
-    cli.click("#form-pedido [type=submit]"); cli.wait_for_timeout(400)
-    ok("Informe o número" in cli.inner_text("body"), "sem número não envia")
+    cli.wait_for_timeout(300)
+    ok(cli.locator("#form-pedido [data-avancar]").is_disabled() and "número" in cli.inner_text("[data-dica]").lower(), "sem número não avança: o botão fica apagado e a linha diz o que falta")
     cli.fill("input[name=numero]", "120"); cli.fill("input[name=referencia]", "portão azul")
     cliente_enviar(cli)
     zap = urllib.parse.unquote(cli.get_attribute("#enviar-pedido", "href"))
@@ -78,8 +76,7 @@ with sync_playwright() as p:
     # Mexeu na rua depois do GPS: sem link de mapa
     cli.click("[data-acao=mudar]"); cli.wait_for_timeout(800)
     cliente_marcar(cli)
-    cli.locator("[data-acao=dia]:not([disabled])").first.click(); cli.wait_for_timeout(300)
-    cli.locator("[data-acao=hora]").first.click(); cli.wait_for_timeout(400)
+    cliente_seguir(cli); cliente_quando(cli)
     cli.click("button:has-text('Usar minha localização')"); cli.wait_for_timeout(300)
     cli.click("dialog[open] [data-escolha=sim]"); cli.wait_for_timeout(1500)
     cli.fill("input[name=nome]", "Cláudia"); cli.fill("input[name=whatsapp]", "81 99999-1234"); cli.fill("input[name=numero]", "5")
