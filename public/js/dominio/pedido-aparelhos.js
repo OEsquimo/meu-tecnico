@@ -7,7 +7,7 @@
 // item ao aparelho cadastrado do cliente (o app só SUGERE) ou cria um aparelho novo ("Aparelho 1", "Aparelho 2"...).
 // =============================================================================
 
-import { ACESSOS, ehAr, EQUIPAMENTO_OUTRO, SERVICO_OUTROS, nomesDosEquipamentos, servicosDoEquipamento } from './catalogo-servicos.js';
+import { ACESSOS, ehAr, EQUIPAMENTO_OUTRO, SERVICO_OUTROS, nomesDosEquipamentos, servicosDoEquipamento, validarNomeDoServico, adicionarServico } from './catalogo-servicos.js';
 
 const semAcento = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
@@ -87,6 +87,44 @@ export function gruposDoPedido(itens, aparelhoIds, tipos) {
     if (linhas.length > 0) g.obs = [g.obs, linhas.join('\n')].filter(Boolean).join('\n');
   });
   return grupos;
+}
+
+/**
+ * Pacote 77: nomes dos serviços do pedido que ainda não têm tipo de serviço na empresa (sem repetir; "Outros" é texto livre
+ * e não vira serviço). O administrador cria esses tipos (sem retorno) ao confirmar o pedido.
+ */
+export function servicosSemTipo(itens, tipos) {
+  const vistos = new Set();
+  const nomes = [];
+  for (const item of itens || []) {
+    for (const nome of item.servicos || []) {
+      const n = semAcento(nome);
+      if (!n || n === semAcento(SERVICO_OUTROS) || vistos.has(n)) continue;
+      vistos.add(n);
+      if (!tipoDoServicoDoCliente(nome, tipos)) nomes.push(String(nome).trim().slice(0, 60));
+    }
+  }
+  return nomes;
+}
+
+/**
+ * Pacote 77 (dono): põe no catálogo padrão, no equipamento certo, os serviços do pedido que não estão na lista.
+ * Equipamento fora do catálogo não recebe nada (esses serviços seguem na descrição).
+ * @returns {{catalogo: Array, adicionados: string[]}}
+ */
+export function catalogoComServicosDoPedido(catalogo, grupo) {
+  const nomes = nomesDosEquipamentos(catalogo);
+  const equipamento = nomes.find((n) => semAcento(n) === semAcento(grupo.equipamento));
+  if (!equipamento) return { catalogo, adicionados: [] };
+  let atual = catalogo;
+  const adicionados = [];
+  for (const bruto of grupo.servicos) {
+    const v = validarNomeDoServico(bruto, servicosDoEquipamento(atual, equipamento), '', equipamento);
+    if (!v.valido) continue;
+    atual = adicionarServico(atual, equipamento, v.dados);
+    adicionados.push(v.dados);
+  }
+  return { catalogo: atual, adicionados };
 }
 
 /** Texto para o cadastro do aparelho novo: o equipamento (e a dificuldade) que o cliente informou. */

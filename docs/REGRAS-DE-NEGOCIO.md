@@ -639,3 +639,7 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - Aparelho criado pelo pedido mostra o **equipamento** no lugar de "Outro" (Aparelho 1 · Ar condicionado · 9.000 BTUs; Aparelho 2 · Geladeira). O equipamento vem da descrição do aparelho ("Equipamento: X"); **BTUs só aparecem no ar condicionado**.
 - "Confirmar pedido": o app só sugere o aparelho cadastrado quando existe **um único** ar condicionado com a mesma capacidade. Com dois ou mais iguais começa em "Escolha o aparelho" e o Confirmar recusa até escolher (ou "Novo aparelho"). Geladeira e outros: "Novo aparelho".
 - "Manutenção corretiva" do cliente não liga mais ao tipo "Manutenção preventiva": vai escrita na observação (como Carga de gás).
+
+## Pacote 77 — serviço do pedido nasce sozinho
+- **Administrador (Confirmar pedido):** serviço do pedido sem tipo de serviço na empresa (ex.: "Troca de compressor", "Manutenção corretiva (conserto)") é **criado como tipo, sem retorno**, e já entra no aparelho (some o "Serviço a definir"). Mesmo nome = reaproveita o tipo existente. "Outros" (texto livre) continua na observação. Sem permissão: volta a escrever na observação. O tipo criado se edita em Serviços.
+- **Dono (Nova oportunidade):** serviço do pedido fora da lista do equipamento é **acrescentado ao catálogo padrão**, nesse equipamento, e vem marcado. Equipamento fora do catálogo continua indo para a descrição. O dono edita/exclui depois em "Serviços por equipamento". O formulário do dono gera só a oportunidade (nunca agendamento).

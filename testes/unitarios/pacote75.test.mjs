@@ -238,3 +238,20 @@ test('gruposPorEquipamento e fichaDoPedido: nova oportunidade já preenchida; se
   assert.equal(o.equipamentoOutro, 'Adega');
   assert.equal(o.descricao, 'não gela');
 });
+
+import { servicosSemTipo, catalogoComServicosDoPedido } from '../../public/js/dominio/pedido-aparelhos.js';
+import { CATALOGO_PADRAO as CAT77, servicosDoEquipamento as sde77 } from '../../public/js/dominio/catalogo-servicos.js';
+test('Pacote 77: servicosSemTipo lista só o que não tem tipo, sem repetir nem "Outros"', () => {
+  const tipos = [{ id: 'l', nome: 'Limpeza' }];
+  const itens = [{ servicos: ['Limpeza', 'Troca de compressor', 'Outros'] }, { servicos: ['troca de compressor', 'Manutenção corretiva (conserto)'] }];
+  assert.deepEqual(servicosSemTipo(itens, tipos), ['Troca de compressor', 'Manutenção corretiva (conserto)']);
+  assert.deepEqual(servicosSemTipo(itens, [...tipos, { id: 'c', nome: 'Troca de compressor' }, { id: 'm', nome: 'Manutenção corretiva (conserto)' }]), []);
+});
+test('Pacote 77: dono — serviço novo entra no equipamento do catálogo; equipamento desconhecido não', () => {
+  const eq = CAT77.find((i) => i.nome !== 'Ar condicionado').nome;
+  const r = catalogoComServicosDoPedido(CAT77, { equipamento: eq, servicos: ['Troca de placa especial'] });
+  assert.deepEqual(r.adicionados, ['Troca de placa especial']);
+  assert.ok(sde77(r.catalogo, eq).includes('Troca de placa especial'));
+  assert.equal(catalogoComServicosDoPedido(r.catalogo, { equipamento: eq, servicos: ['Troca de placa especial'] }).adicionados.length, 0);
+  assert.equal(catalogoComServicosDoPedido(CAT77, { equipamento: 'Fogão', servicos: ['X1'] }).adicionados.length, 0);
+});
