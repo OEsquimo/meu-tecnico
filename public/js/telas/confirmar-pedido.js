@@ -20,7 +20,7 @@ import { novoEndereco, linhaDoEndereco } from '../dominio/endereco.js';
 import { formatarTelefone } from '../dominio/telefone.js';
 import { resumoDoAparelho } from '../dominio/aparelhos.js';
 import { acharClientesParecidos, textoDoAvisoDeCliente } from '../dominio/duplicidade.js';
-import { sugerirAparelhos, descricaoDoAparelhoNovo } from '../dominio/pedido-aparelhos.js';
+import { sugerirAparelhos, itensParaEscolher, descricaoDoAparelhoNovo } from '../dominio/pedido-aparelhos.js';
 import { textoDosServicosDoAparelho, titulosDoAparelhoDoPedido, nomeSugeridoDoAparelho } from '../dominio/link-horarios.js';
 import { ACESSOS } from '../dominio/catalogo-servicos.js';
 
@@ -37,6 +37,7 @@ export function abrirConfirmarPedido({ pedido, cliente, aparelhos, enderecoId, e
   return new Promise((resolver) => {
     const itens = pedido.aparelhos;
     const sugeridos = cliente ? sugerirAparelhos(itens, aparelhos) : itens.map(() => '');
+    const escolher_ = cliente ? itensParaEscolher(itens, aparelhos) : itens.map(() => false); // Pacote 76: dois ou mais iguais, o app não adivinha
     const janela = criarJanela();
     janela.classList.add('janela--lista');
     janela.setAttribute('aria-labelledby', 'janela-titulo');
@@ -45,7 +46,7 @@ export function abrirConfirmarPedido({ pedido, cliente, aparelhos, enderecoId, e
       <h2 id="janela-titulo">Confirmar pedido</h2>
       <div class="lista-opcoes confirmar-pedido">
         ${cliente
-          ? html`<p class="texto-suave">Cliente: <strong>${cliente.nome}</strong>. Sugeri o aparelho de cada item. Confira.</p>`
+          ? html`<p class="texto-suave">Cliente: <strong>${cliente.nome}</strong>. Confira o aparelho de cada item.</p>`
           : html`
             <div class="confirmar-pedido__cliente">
               <div class="confirmar-pedido__rotulo">Cliente novo (dados do pedido)</div>
@@ -60,10 +61,11 @@ export function abrirConfirmarPedido({ pedido, cliente, aparelhos, enderecoId, e
             <div class="texto-suave texto-pequeno">${textoDosServicosDoAparelho(item)}${item.dificuldade ? ` · Dificuldade: ${ACESSOS[item.dificuldade]}` : ''}</div>
             ${cliente && aparelhos.length > 0 && html`
               <select class="campo__entrada" name="ap-${i}" aria-label="Aparelho cadastrado para o ${nomeSugeridoDoAparelho(i)}">
+                ${escolher_[i] && html`<option value="?" selected>Escolha o aparelho</option>`}
                 ${aparelhos.map((a) => html`<option value="${a.id}" ${a.id === sugeridos[i] ? html`selected` : ''}>${resumoDoAparelho(a) || 'Aparelho'}</option>`)}
-                <option value="" ${sugeridos[i] ? '' : html`selected`}>Novo aparelho</option>
+                <option value="" ${sugeridos[i] || escolher_[i] ? '' : html`selected`}>Novo aparelho</option>
               </select>`}
-            <input class="campo__entrada" name="nome-${i}" value="${nomeSugeridoDoAparelho(i)}" maxlength="80" aria-label="Nome do ${nomeSugeridoDoAparelho(i)}" ${sugeridos[i] ? html`hidden` : ''} />
+            <input class="campo__entrada" name="nome-${i}" value="${nomeSugeridoDoAparelho(i)}" maxlength="80" aria-label="Nome do ${nomeSugeridoDoAparelho(i)}" ${sugeridos[i] || escolher_[i] ? html`hidden` : ''} />
           </div>`)}
       </div>
       <div data-erro-confirmar role="alert" class="campo__erro"></div>
@@ -79,6 +81,7 @@ export function abrirConfirmarPedido({ pedido, cliente, aparelhos, enderecoId, e
     janela.addEventListener('change', (ev) => {
       const m = /^ap-(\d+)$/.exec(ev.target.name || '');
       if (m) janela.querySelector(`[name="nome-${m[1]}"]`).hidden = ev.target.value !== '';
+    // ("?" = ainda não escolheu: o campo do nome também fica escondido)
     });
 
     janela.addEventListener('click', async (ev) => {
@@ -88,6 +91,8 @@ export function abrirConfirmarPedido({ pedido, cliente, aparelhos, enderecoId, e
       if (alvo.dataset.acao === 'editar') { resultado = { editar: true }; janela.close(); return; }
       if (alvo.dataset.acao !== 'confirmar') return;
       mostrarErro('');
+      const faltando = escolhidos().findIndex((v) => v === '?');
+      if (faltando >= 0) { mostrarErro(`Escolha o aparelho do ${nomeSugeridoDoAparelho(faltando)}, ou "Novo aparelho".`); return; }
       await comCarregando(alvo, async () => {
         try {
           let dono = cliente;

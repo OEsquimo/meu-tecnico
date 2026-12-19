@@ -9,7 +9,8 @@ import {
   validarAparelhosDoPedido, limparAparelhosDoPedido, consultaDoPedido, lerPedidoDaConsulta, mensagemDoPedido, textoDoAparelhoDoPedido,
   servicosDosAparelhos, nomeSugeridoDoAparelho, montarLinkDeHorarios, lerLinkDeHorarios, linkDoPedidoNoApp, validarPedidoDoCliente,
 } from '../../public/js/dominio/link-horarios.js';
-import { sugerirAparelhos, tipoDoServicoDoCliente, gruposDoPedido, gruposPorEquipamento, fichaDoPedido } from '../../public/js/dominio/pedido-aparelhos.js';
+import { equipamentoDoAparelho, resumoDoAparelho, descricaoTecnica, tituloDoAparelho } from '../../public/js/dominio/aparelhos.js';
+import { sugerirAparelhos, itensParaEscolher, tipoDoServicoDoCliente, gruposDoPedido, gruposPorEquipamento, fichaDoPedido } from '../../public/js/dominio/pedido-aparelhos.js';
 
 const copia = () => CATALOGO_PADRAO.map((i) => ({ nome: i.nome, servicos: [...i.servicos] }));
 
@@ -157,11 +158,41 @@ test('cliente: bairro e estado são obrigatórios', () => {
   assert.equal(r.erros.uf, 'Digite o estado (sigla), por exemplo SP.');
 });
 
-const cadastrados = [{ id: 'a1', nome: 'Quarto', btus: 12000 }, { id: 'a2', nome: 'Sala', btus: 12000 }, { id: 'a3', nome: 'X', btus: 18000 }];
+const cadastrados = [{ id: 'a1', nome: 'Quarto', tipo: 'split', btus: 12000 }, { id: 'a2', nome: 'Sala', tipo: 'split', btus: 9000 }, { id: 'a3', nome: 'X', tipo: 'janela', btus: 18000 }];
 
-test('sugerirAparelhos: só ar condicionado com os mesmos BTUs, sem repetir o aparelho', () => {
-  const itens = [{ equipamento: 'Ar condicionado', btus: 12000 }, { equipamento: 'Ar condicionado', btus: 12000 }, { equipamento: 'Ar condicionado', btus: 12000 }, { equipamento: 'Geladeira', btus: null }, { equipamento: 'Ar condicionado', btus: null }];
-  assert.deepEqual(sugerirAparelhos(itens, cadastrados), ['a1', 'a2', '', '', '']);
+test('sugerirAparelhos (Pacote 76): só quando há UM ar condicionado cadastrado com aquela capacidade; sem repetir', () => {
+  const itens = [{ equipamento: 'Ar condicionado', btus: 12000 }, { equipamento: 'Ar condicionado', btus: 12000 }, { equipamento: 'Ar condicionado', btus: 9000 }, { equipamento: 'Geladeira', btus: null }, { equipamento: 'Ar condicionado', btus: null }];
+  assert.deepEqual(sugerirAparelhos(itens, cadastrados), ['a1', '', 'a2', '', '']);
+  assert.deepEqual(itensParaEscolher(itens, cadastrados), [false, false, false, false, false]);
+});
+
+test('Pacote 76: dois ou mais aparelhos iguais → o app não adivinha (o administrador escolhe)', () => {
+  const dois = [...cadastrados, { id: 'a4', nome: 'Quarto do casal', tipo: 'split', btus: 12000 }];
+  const itens = [{ equipamento: 'Ar condicionado', btus: 12000 }, { equipamento: 'Ar condicionado', btus: 9000 }];
+  assert.deepEqual(sugerirAparelhos(itens, dois), ['', 'a2']);
+  assert.deepEqual(itensParaEscolher(itens, dois), [true, false]);
+});
+
+test('Pacote 76: aparelho criado pelo pedido mostra o equipamento no lugar de "Outro"; BTUs só no ar condicionado', () => {
+  const ar = { nome: 'Aparelho 1', tipo: 'outro', btus: 9000, descricao: 'Equipamento: Ar condicionado. Dificuldade de acesso: Médio' };
+  const gel = { nome: 'Aparelho 2', tipo: 'outro', btus: 7000, descricao: 'Equipamento: Geladeira' };
+  assert.equal(equipamentoDoAparelho(ar), 'Ar condicionado');
+  assert.equal(equipamentoDoAparelho(gel), 'Geladeira');
+  assert.equal(equipamentoDoAparelho({ tipo: 'split' }), 'Ar condicionado');
+  assert.equal(equipamentoDoAparelho({ tipo: 'outro', descricao: '' }), '');
+  assert.equal(resumoDoAparelho(ar), 'Aparelho 1 · Ar condicionado · 9.000 BTUs');
+  assert.equal(resumoDoAparelho(gel), 'Aparelho 2 · Geladeira');
+  assert.equal(descricaoTecnica(gel), 'Geladeira');
+  assert.equal(tituloDoAparelho({ ...gel, nome: '' }), 'Geladeira');
+  assert.equal(resumoDoAparelho({ nome: 'Sala', tipo: 'split', btus: 12000 }), 'Sala · Split (parede) · 12.000 BTUs');
+  assert.equal(resumoDoAparelho({ nome: 'X', tipo: 'outro', btus: null, descricao: '' }), 'X · Outro');
+});
+
+test('Pacote 76: Manutenção corretiva não liga à Manutenção preventiva da empresa', () => {
+  const t2 = [{ id: 'p', nome: 'Manutenção preventiva' }, { id: 'c', nome: 'Manutenção corretiva' }];
+  assert.equal(tipoDoServicoDoCliente('Manutenção preventiva', t2).id, 'p');
+  assert.equal(tipoDoServicoDoCliente('Manutenção corretiva (conserto)', [t2[0]]), null);
+  assert.equal(tipoDoServicoDoCliente('Manutenção corretiva (conserto)', t2), null);
 });
 
 const tipos = [{ id: 't1', nome: 'Limpeza' }, { id: 't2', nome: 'Instalação de split' }, { id: 't3', nome: 'Manutenção preventiva', ativo: false }, { id: 't4', nome: 'Carga de gás' }];

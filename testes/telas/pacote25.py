@@ -81,7 +81,7 @@ with sync_playwright() as p:
     pag.locator("[data-acao=escolher-cliente]", has_text="Ana Lima").click(); pag.wait_for_timeout(900)
     pag.locator("#area-pedido button[data-acao=usar-pedido]").click(); pag.wait_for_timeout(700)
     janela = pag.inner_text("dialog[open]")
-    ok("Cliente: Ana Lima" in janela and "Sugeri o aparelho" in janela, "com cliente: 'Confirmar pedido' pede só para conferir os aparelhos")
+    ok("Cliente: Ana Lima" in janela and "Confira o aparelho de cada item" in janela, "com cliente: 'Confirmar pedido' pede só para conferir os aparelhos")
     if pag.locator("dialog[open] select[name=ap-0]").count():
         pag.select_option("dialog[open] select[name=ap-0]", value="")  # força 'Novo aparelho' (um aparelho com outro agendamento aberto seria recusado)
     pag.click("dialog[open] [data-acao=confirmar]"); pag.wait_for_timeout(1500)

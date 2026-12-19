@@ -170,6 +170,7 @@ with sync_playwright() as p:
     ok(pag.locator("dialog[open]").count() == 0, "Confirmar fecha a janela")
     cartoes = pag.inner_text("#area-aparelhos")
     ok("Aparelho 1" in cartoes and "Bebedouro da copa" in cartoes, "os dois aparelhos já estão no agendamento (com o nome trocado)")
+    ok("Ar condicionado · 12.000 BTUs" in cartoes and "Outro" not in cartoes and "Bebedouro" in cartoes, "Pacote 76: o cartão mostra o equipamento (Ar condicionado · 12.000 BTUs) e não 'Outro'")
     obs = pag.locator("textarea").evaluate_all("els => els.map(e => e.value).join('|')")
     ok("Carga de gás" in cartoes and "Dificuldade de acesso: Médio" in obs, "'Carga de gás' vira serviço do cartão (a empresa tem esse tipo) e a dificuldade fica escrita na observação")
     ok("Troca do filtro" in obs and "Outros: Está pingando" in obs, "'Outros' do cliente também fica escrito")
@@ -189,12 +190,28 @@ with sync_playwright() as p:
     ok("Ana Lima" in pag.inner_text("#area-cliente"), "Ana Lima foi achada pelo WhatsApp")
     pag.locator("#area-pedido [data-acao=usar-pedido]").first.click(); pag.wait_for_timeout(700)
     janela = pag.inner_text("dialog[open]")
-    ok("Cliente: Ana Lima" in janela and "Sugeri o aparelho" in janela and "Cliente novo" not in janela, "cliente cadastrado: só pede para conferir")
+    ok("Cliente: Ana Lima" in janela and "Confira o aparelho de cada item" in janela and "Cliente novo" not in janela, "cliente cadastrado: só pede para conferir")
     sel = lambda i: pag.locator(f"dialog[open] select[name=ap-{i}]").evaluate("e => e.selectedOptions[0].textContent")
     ok(sel(0).startswith("Quarto") and sel(1).startswith("Sala"), "sugere pela capacidade: 9.000 → Quarto, 12.000 → Sala")
     ok(sel(2) == "Novo aparelho" and sel(3) == "Novo aparelho", "sem aparelho de mesma capacidade (ou não é ar): 'Novo aparelho'")
     pag.click("dialog[open] [data-acao=cancelar]"); pag.wait_for_timeout(400)
     ok(pag.locator("dialog[open]").count() == 0 and "Limpeza" not in pag.inner_text("#area-aparelhos"), "Cancelar não muda nada")
+
+    # ---------------- D2) Pacote 76: dois aparelhos iguais → o app não adivinha ----------------
+    def pedido_joana(*aps):
+        q = [("pedido", "1"), ("data", iso), ("hora", hora), ("nome", "Joana Teste Pacote"), ("whatsapp", "81988887766")] + [("ap", a) for a in aps] + [("aut", "1")]
+        ir("/agendar?" + urllib.parse.urlencode(q)); pag.wait_for_selector("#area-pedido")
+        pag.locator("#area-pedido button[data-acao=usar-pedido]").click(); pag.wait_for_selector("dialog[open] select[name=ap-0]"); pag.wait_for_timeout(400)
+    pedido_joana("Ar condicionado|12000||Limpeza|", "Ar condicionado|12000||Instalação|")
+    ok(sel(0).startswith("Aparelho 1") and sel(1) == "Novo aparelho", "um único ar de 12.000 BTUs cadastrado: sugere para o 1º item; o 2º fica 'Novo aparelho'")
+    pag.click("dialog[open] [data-acao=confirmar]"); pag.wait_for_timeout(2500)
+    pedido_joana("Ar condicionado|12000||Limpeza|")
+    ok(sel(0) == "Escolha o aparelho", "dois ares de 12.000 BTUs: começa em 'Escolha o aparelho' (o app não adivinha)")
+    pag.click("dialog[open] [data-acao=confirmar]"); pag.wait_for_timeout(500)
+    ok("Escolha o aparelho do Aparelho 1" in pag.inner_text("dialog[open]"), "sem escolher, o Confirmar recusa e explica")
+    pag.locator("dialog[open] select[name=ap-0]").select_option(index=1); pag.wait_for_timeout(200)
+    pag.click("dialog[open] [data-acao=confirmar]"); pag.wait_for_timeout(2000)
+    ok(pag.locator("dialog[open]").count() == 0 and "Limpeza" in pag.inner_text("#area-aparelhos"), "escolhendo o aparelho, confirma e coloca o serviço")
 
     # ---------------- E) dados do cliente incompletos ----------------
     q = [("pedido", "1"), ("data", iso), ("hora", hora), ("nome", "Fulano Sem Endereco"), ("whatsapp", "81977776655"), ("ap", "Geladeira|||Degelo|")]

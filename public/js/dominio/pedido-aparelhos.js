@@ -11,27 +11,40 @@ import { ACESSOS, ehAr, EQUIPAMENTO_OUTRO, SERVICO_OUTROS, nomesDosEquipamentos,
 
 const semAcento = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
+import { equipamentoDoAparelho } from './aparelhos.js';
+
+/** Aparelhos cadastrados que PODEM ser o do item: ar condicionado com a mesma capacidade (só ar; só se o cliente informou os BTUs). */
+function candidatos(item, cadastrados) {
+  if (!ehAr(item.equipamento) || !item.btus) return [];
+  return cadastrados.filter((a) => ehAr(equipamentoDoAparelho(a)) && a.btus === item.btus);
+}
+
 /**
- * Sugere, para cada aparelho do pedido, o aparelho cadastrado que combina: ar condicionado com a MESMA capacidade em BTUs.
- * Só sugere quando o cliente informou os BTUs; um aparelho cadastrado não é sugerido para dois itens se houver outro livre.
- * @returns {string[]} um id por item do pedido ('' = nenhum combina: fica "Novo aparelho")
+ * Sugere, para cada aparelho do pedido, o aparelho cadastrado (Pacote 76): só quando existe UM ÚNICO ar condicionado
+ * cadastrado com a mesma capacidade em BTUs. Com dois ou mais iguais o administrador escolhe (veja `itensParaEscolher`).
+ * Um aparelho cadastrado não é sugerido para dois itens.
+ * @returns {string[]} um id por item do pedido ('' = nenhum sugerido: "Novo aparelho" ou "Escolha")
  */
 export function sugerirAparelhos(itens, cadastrados) {
   const usados = new Set();
   return itens.map((item) => {
-    if (!ehAr(item.equipamento) || !item.btus) return '';
-    const livre = cadastrados.find((a) => a.btus === item.btus && !usados.has(a.id));
-    if (!livre) return '';
-    usados.add(livre.id);
-    return livre.id;
+    const c = candidatos(item, cadastrados);
+    if (c.length !== 1 || usados.has(c[0].id)) return '';
+    usados.add(c[0].id);
+    return c[0].id;
   });
 }
 
-const RAIZES = [['limpeza', 'limpeza'], ['instalacao', 'instala'], ['manutencao', 'manuten']];
+/** Itens em que o app NÃO adivinha: há dois ou mais aparelhos de ar condicionado cadastrados com a mesma capacidade. */
+export function itensParaEscolher(itens, cadastrados) {
+  return itens.map((item) => candidatos(item, cadastrados).length >= 2);
+}
+
+const RAIZES = [['limpeza', 'limpeza'], ['instalacao', 'instala'], ['manutencao preventiva', 'manuten']];
 
 /**
  * Tipo de serviço da empresa que corresponde ao serviço que o cliente marcou (pelo nome, sem acento): nome igual, ou
- * Limpeza / Instalação / Manutenção (preventiva ou corretiva) ligam ao tipo de nome parecido. O resto (carga de gás,
+ * Limpeza / Instalação / Manutenção preventiva ligam ao tipo de nome parecido (a corretiva NÃO liga: Pacote 76). O resto (carga de gás,
  * troca de peça, "Outros"...) nunca liga a nada.
  */
 export function tipoDoServicoDoCliente(nome, tipos) {
@@ -39,8 +52,10 @@ export function tipoDoServicoDoCliente(nome, tipos) {
   const n = semAcento(nome);
   const igual = ativos.find((t) => semAcento(t.nome) === n);
   if (igual) return igual;
-  const raiz = RAIZES.find(([inicio]) => n === inicio || (inicio === 'manutencao' && n.startsWith('manutencao')))?.[1];
-  return raiz ? ativos.find((t) => semAcento(t.nome).includes(raiz)) || null : null;
+  const raiz = RAIZES.find(([inicio]) => n === inicio)?.[1];
+  if (!raiz) return null;
+  if (raiz === 'manuten') return ativos.find((t) => semAcento(t.nome).includes('preventiva')) || ativos.find((t) => semAcento(t.nome) === 'manutencao') || null;
+  return ativos.find((t) => semAcento(t.nome).includes(raiz)) || null;
 }
 
 /**
