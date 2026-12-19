@@ -634,3 +634,8 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Administrador**: "Confirmar pedido" cria cliente e aparelhos chamados "Aparelho N" (nome editável; aparelho do cliente sugerido pela capacidade). Serviço sem tipo na empresa e a dificuldade vão escritos na observação.
 - **Dono**: "Enviar formulário ao cliente" gera um link sem dia/hora (pode ser repassado por prestador sem login); o pedido chega no WhatsApp do dono e o link abre a "Nova oportunidade" já preenchida (`?eq=N` troca de equipamento quando o pedido tem mais de um).
 - Link do Pacote 74 com `ap` de 3 campos não é mais lido (o formulário mudou).
+
+## Pacote 76 — ajustes do pedido do cliente
+- Aparelho criado pelo pedido mostra o **equipamento** no lugar de "Outro" (Aparelho 1 · Ar condicionado · 9.000 BTUs; Aparelho 2 · Geladeira). O equipamento vem da descrição do aparelho ("Equipamento: X"); **BTUs só aparecem no ar condicionado**.
+- "Confirmar pedido": o app só sugere o aparelho cadastrado quando existe **um único** ar condicionado com a mesma capacidade. Com dois ou mais iguais começa em "Escolha o aparelho" e o Confirmar recusa até escolher (ou "Novo aparelho"). Geladeira e outros: "Novo aparelho".
+- "Manutenção corretiva" do cliente não liga mais ao tipo "Manutenção preventiva": vai escrita na observação (como Carga de gás).
