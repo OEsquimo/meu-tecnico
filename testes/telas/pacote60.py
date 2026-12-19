@@ -112,9 +112,9 @@ with sync_playwright() as p:
     ir(a, "/dono/oportunidades/nova"); a.wait_for_selector("#form-op")
     a.click("#campo-servico"); a.wait_for_selector("dialog[open] .lista-opcoes__item")
     itens = [x.strip() for x in a.locator("dialog[open] .lista-opcoes__item:not(.lista-opcoes__item--extra)").all_inner_texts()]
-    ok(len(itens) == 17 and itens[-1] == "Outros", f"lista da oportunidade: ar condicionado com lista completa (Pacote 65) {len(itens)}")
+    ok(len(itens) == 11 and itens[-1] == "Outros", f"lista da oportunidade: ar condicionado com lista completa (Pacote 65) {len(itens)}")
     ok("Outro serviço" not in a.inner_text("dialog[open]"), "lista da oportunidade não tem 'Outro serviço (digitar)' (Pacote 65: usa 'Outros')")
-    a.locator("dialog[open] .lista-opcoes__item[data-valor='Carga de gás (recarga)']").click(); a.wait_for_timeout(400)
+    a.locator("dialog[open] .lista-opcoes__item[data-valor='Carga de gás']").click(); a.wait_for_timeout(400)
     ok("1 prestador faz este equipamento" in a.inner_text("#form-op"), "o prestador só de Manutenção também recebe 'Carga de gás' (Pacote 65)")
 
     # --- sem pagamento: botão "Excluir" (e só ele) ---

@@ -25,6 +25,7 @@ import {
   DIAS_A_FRENTE, VALIDADE_DIAS, DURACAO_SEM_SERVICO_MIN,
 } from '../dominio/link-horarios.js';
 import { linkDeHorariosParaEnviar } from '../servicos/links-curtos.js';
+import { catalogoDaEmpresa, textoDoCatalogo } from '../servicos/catalogo.js';
 import { contextoDoUsuario, mostrarErroComTentar, carregarEstilos } from './servicos-comum.js';
 import { textoDaDuracao } from './agendamento-comum.js';
 
@@ -100,8 +101,10 @@ export default async function montar(ctx) {
       expediente: expedienteDaEmpresa(sessao.empresa), tecnicos, agendados, duracaoMin, regras: regrasDaEmpresa(sessao.empresa), agora,
     });
     // Pacote 25: o link é curto (guardado no banco); se não der para gravar, vai o comprido.
+    // Pacote 75: o link leva os equipamentos e serviços da empresa (a página do cliente não lê o banco).
+    const catalogo = dias.length === 0 ? '' : textoDoCatalogo((await catalogoDaEmpresa(usuario.empresaId)).efetivo);
     const link = dias.length === 0 ? '' : await linkDeHorariosParaEnviar({
-      base: enderecoBaseDoApp(window.location.href), empresaId: usuario.empresaId, empresa: nomeDaEmpresa, whatsapp: whatsappDoAdmin, dias, geradoEm: hojeISO(agora),
+      base: enderecoBaseDoApp(window.location.href), empresaId: usuario.empresaId, empresa: nomeDaEmpresa, whatsapp: whatsappDoAdmin, dias, geradoEm: hojeISO(agora), catalogo,
     });
     const mensagem = link ? mensagemDoLinkDeHorarios({ empresa: nomeDaEmpresa, link }) : '';
     return { dias, link, mensagem };

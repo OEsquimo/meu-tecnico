@@ -37,6 +37,7 @@ export default async function montar(ctx) {
       })}`);
     return undefined;
   }
-  ctx.ir(`/agendar?${consulta.toString()}`, { substituir: true });
+  // Pacote 75: pedido do formulário do dono abre a nova oportunidade; o do administrador abre o Agendar.
+  ctx.ir(`${lerPedidoDaConsulta(consulta).dono ? '/dono/oportunidades/nova' : '/agendar'}?${consulta.toString()}`, { substituir: true });
   return () => {};
 }

@@ -6,7 +6,7 @@ Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote13.py
 import re
 import urllib.parse
 from playwright.sync_api import sync_playwright
-from _local import cliente_marcar
+from _local import cliente_marcar, cliente_enviar
 
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
@@ -80,8 +80,8 @@ with sync_playwright() as p:
     cli.goto(link); cli.wait_for_selector(".pagina-cliente", timeout=8000); cli.wait_for_timeout(500)
     ok("não está configurado" not in cli.inner_text("body"), "o link abre a página do cliente (não a tela de 'não configurado')")
     t = texto(cli)
-    ok("Agende seu atendimento" in t and "O que você precisa?" in t and "1º aparelho" in t, "página do cliente com título e o bloco do 1º aparelho")
-    ok(cli.locator('#area-aparelhos input[name="servico-0"]').count() == 4 and "Não sei ainda" not in t, "serviços fixos: Limpeza, Instalação, Manutenção e Outros")
+    ok("Agende seu atendimento" in t and "O que você precisa?" in t and "Aparelho 1" in t, "página do cliente com título e o bloco do Aparelho 1")
+    ok(cli.locator('#area-aparelhos input[name="equipamento-0"]').count() >= 6 and "Não sei ainda" not in t, "Pacote 75: o cliente escolhe o equipamento (botões do catálogo + Outro)")
     ok(cli.locator(".menu-topo__item").count() == 0 or not cli.locator("#menu-topo").is_visible(), "página pública sem menu")
     ok(cli.locator("#passo-horario").is_hidden() and cli.locator("#passo-dados").is_hidden(), "no começo só aparecem o serviço e o dia")
     dia = cli.locator("[data-acao=dia]:not([disabled])").first
@@ -93,10 +93,11 @@ with sync_playwright() as p:
     hora = cli.locator("[data-acao=hora].horario-botao--escolhido").inner_text()
     ok(cli.locator("#passo-dados").is_visible(), "ao escolher o horário aparecem os dados")
     cli.click("#form-pedido [type=submit]"); cli.wait_for_timeout(400)
-    ok("Diga onde fica o 1º aparelho" in cli.inner_text("body"), "pacote 74: sem dizer onde fica o aparelho não envia")
-    cli.locator('#area-aparelhos input[name="local-0"][value="Quarto"]').check(); cli.wait_for_timeout(200)
+    ok("Escolha o equipamento do Aparelho 1" in cli.inner_text("body"), "pacote 75: sem escolher o equipamento não envia")
+    cli.locator('#area-aparelhos input[name="equipamento-0"][value="Ar condicionado"]').check(); cli.wait_for_timeout(300)
+    ok(cli.locator('#area-aparelhos input[name="servico-0"]').count() == 3 and "Capacidade em BTUs" in cli.inner_text("#area-aparelhos"), "ar condicionado: 3 serviços em destaque e a pergunta 'Capacidade em BTUs'")
     cli.click("#form-pedido [type=submit]"); cli.wait_for_timeout(400)
-    ok("Marque o que precisa fazer no 1º aparelho" in cli.inner_text("body"), "pacote 74: sem marcar o serviço do aparelho não envia")
+    ok("Marque o que precisa fazer no Aparelho 1" in cli.inner_text("body"), "pacote 75: sem marcar o serviço do aparelho não envia")
     cli.locator('#area-aparelhos input[name="servico-0"][value="Instalação"]').check(); cli.wait_for_timeout(300)
     cli.click("#form-pedido [type=submit]"); cli.wait_for_timeout(400)
     ok("Digite o seu nome" in cli.inner_text("body"), "nome vazio mostra erro")
@@ -108,9 +109,11 @@ with sync_playwright() as p:
     ok("Digite o seu WhatsApp" in cli.inner_text("body"), "pacote 23: WhatsApp é obrigatório")
     cli.fill("input[name=whatsapp]", "81 99999-1234")
     cli.click("#form-pedido [type=submit]"); cli.wait_for_timeout(400)
-    ok("Informe a rua" in cli.inner_text("body") and "Informe o número" in cli.inner_text("body") and "Informe a cidade" in cli.inner_text("body"), "pacote 23: endereço (rua, número e cidade) é obrigatório")
-    cli.fill("input[name=rua]", "Rua das Flores"); cli.fill("input[name=numero]", "120"); cli.fill("input[name=cidade]", "Recife"); cli.fill("input[name=referencia]", "portão azul")
-    cli.click("#form-pedido [type=submit]"); cli.wait_for_timeout(600)
+    ok("Informe a rua" in cli.inner_text("body") and "Informe o número" in cli.inner_text("body") and "Informe a cidade" in cli.inner_text("body") and "Digite o bairro" in cli.inner_text("body") and "Digite o estado" in cli.inner_text("body"), "pacote 75: endereço (rua, número, bairro, cidade e estado) é obrigatório")
+    cli.fill("input[name=rua]", "Rua das Flores"); cli.fill("input[name=numero]", "120"); cli.fill("input[name=bairro]", "Boa Viagem"); cli.fill("input[name=cidade]", "Recife"); cli.fill("input[name=uf]", "PE"); cli.fill("input[name=referencia]", "portão azul")
+    cli.click("#form-pedido [type=submit]"); cli.wait_for_selector("#autorizo")
+    ok("Confirme seu pedido" in texto(cli) and cli.locator("#botao-enviar-pedido").is_disabled(), "pacote 75: antes de enviar, o resumo; 'Enviar pedido' só liga depois de marcar a autorização")
+    cli.check("#autorizo"); cli.click("#botao-enviar-pedido"); cli.wait_for_selector("#enviar-pedido"); cli.wait_for_timeout(300)
     ok("Quase lá" in texto(cli) and "Cláudia Nogueira" in texto(cli), "com WhatsApp e endereço segue para 'Quase lá'")
     ok("agendad" not in texto(cli).lower().replace("agendamento", ""), "a página não promete agendamento")
     zap = urllib.parse.unquote(cli.get_attribute("#enviar-pedido", "href"))

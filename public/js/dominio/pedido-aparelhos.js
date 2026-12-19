@@ -1,49 +1,54 @@
 // =============================================================================
-// PEDIDO DO CLIENTE POR APARELHO — ligar cada aparelho do pedido ao cadastro (Pacote 74)
+// PEDIDO DO CLIENTE POR APARELHO — ligar cada aparelho do pedido ao cadastro (Pacotes 74 e 75)
 // =============================================================================
-// Funções puras (sem tela, sem banco), testadas em testes/unitarios/pacote74.test.mjs.
+// Funções puras (sem tela, sem banco), testadas em testes/unitarios/pacote74.test.mjs e pacote75.test.mjs.
 //
-// O cliente descreve cada aparelho com palavras simples ("Quarto: Limpeza, Manutenção"). O administrador liga cada
-// item ao aparelho cadastrado do cliente (o app só SUGERE) ou cria um aparelho novo só com o lugar.
+// O cliente descreve cada aparelho com equipamento, capacidade (se souber), serviços e dificuldade. O administrador liga cada
+// item ao aparelho cadastrado do cliente (o app só SUGERE) ou cria um aparelho novo ("Aparelho 1", "Aparelho 2"...).
 // =============================================================================
+
+import { ACESSOS, ehAr, EQUIPAMENTO_OUTRO, SERVICO_OUTROS, nomesDosEquipamentos, servicosDoEquipamento } from './catalogo-servicos.js';
 
 const semAcento = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 /**
- * Sugere, para cada aparelho do pedido, o aparelho cadastrado que combina: o nome do cadastro contém o lugar
- * ("Quarto do Casal" combina com "Quarto"). Um aparelho cadastrado não é sugerido para dois itens se houver outro livre.
+ * Sugere, para cada aparelho do pedido, o aparelho cadastrado que combina: ar condicionado com a MESMA capacidade em BTUs.
+ * Só sugere quando o cliente informou os BTUs; um aparelho cadastrado não é sugerido para dois itens se houver outro livre.
  * @returns {string[]} um id por item do pedido ('' = nenhum combina: fica "Novo aparelho")
  */
 export function sugerirAparelhos(itens, cadastrados) {
   const usados = new Set();
   return itens.map((item) => {
-    const lugar = semAcento(item.local);
-    if (!lugar) return '';
-    const combinam = cadastrados.filter((a) => semAcento(a.nome).includes(lugar) || (semAcento(a.nome) && lugar.includes(semAcento(a.nome))));
-    const livre = combinam.find((a) => !usados.has(a.id));
+    if (!ehAr(item.equipamento) || !item.btus) return '';
+    const livre = cadastrados.find((a) => a.btus === item.btus && !usados.has(a.id));
     if (!livre) return '';
     usados.add(livre.id);
     return livre.id;
   });
 }
 
+const RAIZES = [['limpeza', 'limpeza'], ['instalacao', 'instala'], ['manutencao', 'manuten']];
+
 /**
- * Tipo de serviço da empresa que corresponde ao serviço que o cliente marcou (pelo nome, sem acento):
- * Limpeza, Instalação e Manutenção ligam ao tipo de nome igual ou parecido; "Outros" nunca liga a nada.
+ * Tipo de serviço da empresa que corresponde ao serviço que o cliente marcou (pelo nome, sem acento): nome igual, ou
+ * Limpeza / Instalação / Manutenção (preventiva ou corretiva) ligam ao tipo de nome parecido. O resto (carga de gás,
+ * troca de peça, "Outros"...) nunca liga a nada.
  */
 export function tipoDoServicoDoCliente(nome, tipos) {
-  const raiz = { Limpeza: 'limpeza', 'Instalação': 'instala', 'Manutenção': 'manuten' }[nome];
-  if (!raiz) return null;
   const ativos = (tipos || []).filter((t) => t && t.ativo !== false);
-  return ativos.find((t) => semAcento(t.nome) === semAcento(nome)) || ativos.find((t) => semAcento(t.nome).includes(raiz)) || null;
+  const n = semAcento(nome);
+  const igual = ativos.find((t) => semAcento(t.nome) === n);
+  if (igual) return igual;
+  const raiz = RAIZES.find(([inicio]) => n === inicio || (inicio === 'manutencao' && n.startsWith('manutencao')))?.[1];
+  return raiz ? ativos.find((t) => semAcento(t.nome).includes(raiz)) || null : null;
 }
 
 /**
  * Monta os cartões de aparelho do agendamento a partir do pedido.
- * @param {Array<{local:string, servicos:string[], outros:string}>} itens
+ * @param {Array<{equipamento:string, btus:number|null, dificuldade:string, servicos:string[], outros:string}>} itens
  * @param {string[]} aparelhoIds o aparelho (cadastrado ou recém-criado) de cada item, na mesma ordem
  * @returns {Array<{ aparelhoId: string, tipoIds: string[], obs: string }>} itens do mesmo aparelho viram um cartão só.
- *   O que não tem tipo de serviço na empresa (Outros, ou Manutenção sem tipo parecido) vai escrito em `obs`.
+ *   O que não tem tipo de serviço na empresa (carga de gás, "Outros"...) vai escrito em `obs`, junto com a dificuldade.
  */
 export function gruposDoPedido(itens, aparelhoIds, tipos) {
   const grupos = [];
@@ -55,9 +60,68 @@ export function gruposDoPedido(itens, aparelhoIds, tipos) {
     const escritos = [];
     for (const nome of item.servicos) {
       const tipo = tipoDoServicoDoCliente(nome, tipos);
-      if (tipo) { if (!g.tipoIds.includes(tipo.id)) g.tipoIds.push(tipo.id); } else escritos.push(nome === 'Outros' && item.outros ? `Outros: ${item.outros}` : nome);
+      const texto = nome === 'Outros' && item.outros ? `Outros: ${item.outros}` : nome;
+      if (tipo) {
+        if (!g.tipoIds.includes(tipo.id)) g.tipoIds.push(tipo.id);
+        if (semAcento(nome) !== semAcento(tipo.nome) && semAcento(nome).startsWith('manutencao')) escritos.push(texto); // guarda "corretiva"/"preventiva"
+      } else escritos.push(texto);
     }
-    if (escritos.length > 0) g.obs = [g.obs, `Pedido do cliente: ${escritos.join('; ')}`].filter(Boolean).join('\n');
+    const linhas = [];
+    if (escritos.length > 0) linhas.push(`Pedido do cliente: ${escritos.join('; ')}`);
+    if (item.dificuldade && ACESSOS[item.dificuldade]) linhas.push(`Dificuldade de acesso: ${ACESSOS[item.dificuldade]}`);
+    if (linhas.length > 0) g.obs = [g.obs, linhas.join('\n')].filter(Boolean).join('\n');
   });
   return grupos;
+}
+
+/** Texto para o cadastro do aparelho novo: o equipamento (e a dificuldade) que o cliente informou. */
+export function descricaoDoAparelhoNovo(item) {
+  return [`Equipamento: ${item.equipamento}`, item.dificuldade && ACESSOS[item.dificuldade] ? `Dificuldade de acesso: ${ACESSOS[item.dificuldade]}` : ''].filter(Boolean).join('. ');
+}
+
+// -----------------------------------------------------------------------------
+// Pedido do formulário do DONO → nova oportunidade (Pacote 75)
+// -----------------------------------------------------------------------------
+
+const PESO_ACESSO = { '': 0, facil: 1, medio: 2, dificil: 3 };
+
+/** Um grupo por equipamento do pedido (a oportunidade é de UM equipamento): { equipamento, aparelhos, servicos, dificuldade (a maior) }. */
+export function gruposPorEquipamento(aparelhos) {
+  const grupos = [];
+  for (const a of aparelhos || []) {
+    let g = grupos.find((x) => semAcento(x.equipamento) === semAcento(a.equipamento));
+    if (!g) { g = { equipamento: a.equipamento, aparelhos: [], servicos: [], dificuldade: '', outros: [] }; grupos.push(g); }
+    g.aparelhos.push(a);
+    for (const s of a.servicos) if (!g.servicos.includes(s)) g.servicos.push(s);
+    if (a.outros && !g.outros.includes(a.outros)) g.outros.push(a.outros);
+    if (PESO_ACESSO[a.dificuldade] > PESO_ACESSO[g.dificuldade]) g.dificuldade = a.dificuldade;
+  }
+  return grupos;
+}
+
+/**
+ * Campos da "Nova oportunidade" já preenchidos com o pedido do cliente (o dono confere e ajusta; nada é criado sozinho).
+ * `catalogo` = lista padrão do app; `acharMunicipio(uf, cidade)` devolve { nome, lat, lng } ou null (para escolher a cidade da lista).
+ * Serviço do cliente que não existe na lista do equipamento vai escrito na descrição (e entra "Outros"), para nada se perder.
+ */
+export function fichaDoPedido(pedido, grupo, catalogo, acharMunicipio = () => null) {
+  const nomes = nomesDosEquipamentos(catalogo);
+  const noCatalogo = nomes.find((n) => semAcento(n) === semAcento(grupo.equipamento));
+  const equipamento = noCatalogo || EQUIPAMENTO_OUTRO;
+  const validos = noCatalogo ? servicosDoEquipamento(catalogo, noCatalogo) : [SERVICO_OUTROS];
+  const servicos = grupo.servicos.filter((s) => validos.includes(s));
+  const escritos = grupo.servicos.filter((s) => !validos.includes(s) && s !== SERVICO_OUTROS);
+  if (grupo.outros.length > 0) escritos.unshift(...grupo.outros);
+  if (servicos.length === 0 || (escritos.length > 0 && !servicos.includes(SERVICO_OUTROS))) servicos.push(SERVICO_OUTROS);
+  const e = pedido.endereco || {};
+  const m = e.uf && e.cidade ? acharMunicipio(e.uf, e.cidade) : null;
+  return {
+    equipamento, equipamentoOutro: noCatalogo ? '' : grupo.equipamento, servicos,
+    acesso: grupo.dificuldade, aparelhos: String(Math.min(grupo.aparelhos.length, 20)),
+    descricao: escritos.join('; ').slice(0, 300),
+    clienteNome: pedido.nome || '', clienteWhatsapp: pedido.whatsapp || '',
+    estado: e.uf || '', cidade: m ? m.nome : e.cidade || '', lat: m ? String(m.lat) : '', lng: m ? String(m.lng) : '',
+    bairro: e.bairro || '', rua: e.rua || '', numero: e.numero || '', complemento: e.complemento || '', referencia: pedido.referencia || '',
+    consentimento: pedido.autorizou === true,
+  };
 }

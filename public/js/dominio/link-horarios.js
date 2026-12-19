@@ -23,6 +23,7 @@ import { somarDias, hojeISO, diasEntre, ehISOValido, ehHoraValida, combinarDataH
 import { normalizarWhatsappBR, formatarTelefone } from './telefone.js';
 import { validarEndereco } from './validacoes.js';
 import { linhaDoEndereco } from './endereco.js';
+import { ACESSOS, CATALOGO_PADRAO, EQUIPAMENTO_OUTRO, SERVICO_OUTROS, ehAr, servicosDoEquipamento } from './catalogo-servicos.js';
 
 /** Quantos dias à frente o link mostra. */
 export const DIAS_A_FRENTE = 14;
@@ -169,68 +170,91 @@ export function validarServicosDoPedido(escolhidos, oferecidos) {
 }
 
 // -----------------------------------------------------------------------------
-// Pacote 74: o pedido do cliente é feito por APARELHO (bloco "1º aparelho", "2º aparelho"...)
+// O pedido do cliente é feito por APARELHO (Pacote 74; Pacote 75: equipamento + BTUs + serviços + dificuldade)
 // -----------------------------------------------------------------------------
 
-/** Serviços que o cliente escolhe (fixos, iguais para toda empresa). "Outros": ele escreve o que precisa. */
-export const SERVICOS_DO_CLIENTE = ['Limpeza', 'Instalação', 'Manutenção', 'Outros'];
-/** Lugares sugeridos para o aparelho. "Outro": ele escreve o lugar. */
-export const LOCAIS_DO_APARELHO = ['Quarto', 'Sala', 'Escritório', 'Outro'];
 export const MAXIMO_APARELHOS_DO_PEDIDO = 5;
+const MAXIMO_SERVICOS_POR_APARELHO = 12;
+const BTUS_MINIMO = 1000;
+const BTUS_MAXIMO = 200000;
 
-const textoLimpo = (t, max) => String(t ?? '').replace(/[|~]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+const textoLimpo = (t, max) => String(t ?? '').replace(/[|~,]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+const btusValidos = (n) => (Number.isInteger(n) && n >= BTUS_MINIMO && n <= BTUS_MAXIMO ? n : null);
 
 /**
- * Lista de aparelhos do pedido limpa: { local, servicos (só os da lista fixa, na ordem fixa), outros (texto de "Outros") }.
- * Tira blocos sem lugar ou sem serviço; no máximo MAXIMO_APARELHOS_DO_PEDIDO.
+ * Lista de aparelhos do pedido limpa: { equipamento, btus (número ou null), dificuldade ('' | 'facil' | 'medio' | 'dificil'),
+ * servicos (nomes), outros (texto de "Outros") }. Tira blocos sem equipamento ou sem serviço; no máximo MAXIMO_APARELHOS_DO_PEDIDO.
  */
 export function limparAparelhosDoPedido(lista) {
   const aparelhos = [];
   for (const a of Array.isArray(lista) ? lista : []) {
-    const local = textoLimpo(a?.local, 40);
-    const marcados = Array.isArray(a?.servicos) ? a.servicos : [];
-    const servicos = SERVICOS_DO_CLIENTE.filter((n) => marcados.includes(n));
-    if (!local || servicos.length === 0) continue;
-    aparelhos.push({ local, servicos, outros: servicos.includes('Outros') ? textoLimpo(a?.outros, 100) : '' });
+    const equipamento = textoLimpo(a?.equipamento, 40);
+    const servicos = limparServicos(a?.servicos).filter((n) => !n.includes(',')).slice(0, MAXIMO_SERVICOS_POR_APARELHO);
+    if (!equipamento || servicos.length === 0) continue;
+    aparelhos.push({
+      equipamento,
+      btus: btusValidos(Number(a?.btus)),
+      dificuldade: ACESSOS[a?.dificuldade] ? a.dificuldade : '',
+      servicos,
+      outros: servicos.includes(SERVICO_OUTROS) ? textoLimpo(a?.outros, 100) : '',
+    });
   }
   return aparelhos.slice(0, MAXIMO_APARELHOS_DO_PEDIDO);
 }
 
 /** "Limpeza, Outros (barulho)" — os serviços de um aparelho do pedido, em texto. */
 export function textoDosServicosDoAparelho(a) {
-  return a.servicos.map((n) => (n === 'Outros' && a.outros ? `Outros (${a.outros})` : n)).join(', ');
+  return a.servicos.map((n) => (n === SERVICO_OUTROS && a.outros ? `Outros (${a.outros})` : n)).join(', ');
 }
 
-/** "Quarto: Limpeza, Outros (barulho)" — o texto de um aparelho para a mensagem, o resumo e o aviso. */
-export function textoDoAparelhoDoPedido(a) {
-  return `${a.local}: ${textoDosServicosDoAparelho(a)}`;
+/** "Ar condicionado 12.000 BTUs" — o equipamento (e a capacidade, se o cliente soube) de um aparelho do pedido. */
+export function titulosDoAparelhoDoPedido(a) {
+  return [a.equipamento, a.btus ? `${new Intl.NumberFormat('pt-BR').format(a.btus)} BTUs` : ''].filter(Boolean).join(' ');
 }
+
+/** "Ar condicionado 12.000 BTUs: Limpeza, Outros (barulho) · Dificuldade: Médio" — o texto de um aparelho para a mensagem, o resumo e o aviso. */
+export function textoDoAparelhoDoPedido(a) {
+  return `${titulosDoAparelhoDoPedido(a)}: ${textoDosServicosDoAparelho(a)}${a.dificuldade ? ` · Dificuldade: ${ACESSOS[a.dificuldade]}` : ''}`;
+}
+
+/** Nome sugerido para o aparelho no cadastro: "Aparelho 1", "Aparelho 2"... (o administrador pode trocar ao agendar). */
+export const nomeSugeridoDoAparelho = (indice) => `Aparelho ${indice + 1}`;
 
 /** Nomes de serviço de todos os aparelhos, sem repetir (vai no campo "serv" do pedido, como nos pedidos antigos). */
 export function servicosDosAparelhos(aparelhos) {
-  return SERVICOS_DO_CLIENTE.filter((n) => aparelhos.some((a) => a.servicos.includes(n)));
+  return limparServicos(aparelhos.flatMap((a) => a.servicos));
 }
 
 /**
- * Confere os blocos que o cliente preencheu. blocos: [{ local ('' | 'Quarto' | ... | 'Outro'), localOutro, servicos: [], outros }].
- * Devolve { valido, erro, dados: [{ local, servicos, outros }] } (a primeira pendência vira o erro).
+ * Confere os blocos que o cliente preencheu. bloco: { equipamento ('' | nome | 'Outro'), equipamentoOutro, btus ('' | '12000' | 'naosei' | 'outra'),
+ * btusOutra, servicos: [], outros, dificuldade }. `catalogo` = equipamentos e serviços que o link oferece: só valem os serviços
+ * dele (para "Outro" equipamento, só "Outros"). Devolve { valido, erro, dados, bloco } (a primeira pendência vira o erro).
  */
-export function validarAparelhosDoPedido(blocos) {
+export function validarAparelhosDoPedido(blocos, catalogo = CATALOGO_PADRAO) {
   const lista = Array.isArray(blocos) ? blocos : [];
   const dados = [];
   for (let i = 0; i < lista.length; i += 1) {
     const b = lista[i];
     const n = i + 1;
-    const local = b.local === 'Outro' ? textoLimpo(b.localOutro, 40) : textoLimpo(b.local, 40);
-    if (!b.local) return { valido: false, erro: `Diga onde fica o ${n}º aparelho.`, dados: [], bloco: i };
-    if (!local) return { valido: false, erro: `Escreva onde fica o ${n}º aparelho.`, dados: [], bloco: i };
-    const marcados = SERVICOS_DO_CLIENTE.filter((s) => (b.servicos || []).includes(s));
-    if (marcados.length === 0) return { valido: false, erro: `Marque o que precisa fazer no ${n}º aparelho.`, dados: [], bloco: i };
+    const falha = (erro) => ({ valido: false, erro, dados: [], bloco: i });
+    if (!b.equipamento) return falha(`Escolha o equipamento do Aparelho ${n}.`);
+    const equipamento = b.equipamento === EQUIPAMENTO_OUTRO ? textoLimpo(b.equipamentoOutro, 40) : textoLimpo(b.equipamento, 40);
+    if (!equipamento) return falha(`Escreva qual é o equipamento do Aparelho ${n}.`);
+    let btus = null;
+    if (ehAr(equipamento)) {
+      if (b.btus === 'outra') {
+        btus = btusValidos(Number(String(b.btusOutra ?? '').replace(/\./g, '')));
+        if (!btus) return falha(`Escreva a capacidade em BTUs do Aparelho ${n} (de 1.000 a 200.000) ou escolha "Não sei".`);
+      } else if (b.btus && b.btus !== 'naosei') btus = btusValidos(Number(b.btus));
+    }
+    const permitidos = b.equipamento === EQUIPAMENTO_OUTRO ? [SERVICO_OUTROS] : servicosDoEquipamento(catalogo, equipamento);
+    const marcados = permitidos.filter((s) => (b.servicos || []).includes(s));
+    if (marcados.length === 0) return falha(`Marque o que precisa fazer no Aparelho ${n}.`);
     const outros = textoLimpo(b.outros, 100);
-    if (marcados.includes('Outros') && !outros) return { valido: false, erro: `Conte o que precisa em "Outros" (${n}º aparelho).`, dados: [], bloco: i };
-    dados.push({ local, servicos: marcados, outros: marcados.includes('Outros') ? outros : '' });
+    if (marcados.includes(SERVICO_OUTROS) && !outros) return falha(`Conte o que precisa em "Outros" (Aparelho ${n}).`);
+    dados.push({ equipamento, btus, dificuldade: b.dificuldade, servicos: marcados, outros });
   }
-  if (dados.length === 0) return { valido: false, erro: 'Diga onde fica o aparelho e o que precisa fazer nele.', dados: [], bloco: 0 };
+  if (dados.length === 0) return { valido: false, erro: 'Escolha o equipamento e o que precisa fazer nele.', dados: [], bloco: 0 };
   return { valido: true, erro: '', dados: limparAparelhosDoPedido(dados), bloco: -1 };
 }
 
@@ -245,17 +269,19 @@ export function validarAparelhosDoPedido(blocos) {
  * @param {Array<{iso:string,horas:string[]}>} p.dias
  * @param {string} p.geradoEm     "AAAA-MM-DD"
  */
-export function montarLinkDeHorarios({ base, empresa, whatsapp, servico = '', servicos = [], dias, geradoEm }) {
-  return `${base}#/horarios?${consultaDoLinkDeHorarios({ empresa, whatsapp, servico, servicos, dias, geradoEm })}`;
+export function montarLinkDeHorarios({ base, empresa, whatsapp, servico = '', servicos = [], dias = [], geradoEm, modo = 'agenda' }) {
+  return `${base}#/horarios?${consultaDoLinkDeHorarios({ empresa, whatsapp, servico, servicos, dias, geradoEm, modo })}`;
 }
 
 /** Só a parte "e=...&w=...&g=...&p=..." do link de horários (é o que o link curto guarda no banco, pacote 25). */
-export function consultaDoLinkDeHorarios({ empresa, whatsapp, servico = '', servicos = [], dias, geradoEm }) {
+export function consultaDoLinkDeHorarios({ empresa, whatsapp, servico = '', servicos = [], dias = [], geradoEm, modo = 'agenda' }) {
   const consulta = new URLSearchParams();
   consulta.set('e', empresa);
   consulta.set('w', whatsapp);
   consulta.set('g', geradoEm);
-  consulta.set('p', compactarDias(dias, geradoEm));
+  // Link do dono (Pacote 75): só o formulário, sem escolher dia e horário
+  if (modo === 'dono') consulta.set('m', 'd');
+  else consulta.set('p', compactarDias(dias, geradoEm));
   if (servico) consulta.set('s', servico);
   for (const nome of limparServicos(servicos)) consulta.append('ts', nome); // os serviços que o cliente poderá marcar
   return consulta.toString();
@@ -286,8 +312,10 @@ export function linkCurtoDoMapa(base, codigo) {
 }
 
 /** Só a parte do pedido que vai depois de "#/agendar?" (é o que o link curto do pedido guarda no banco). */
-export function consultaDoPedido({ data, hora, nome, whatsapp, endereco = null, referencia = '', servicos = [], aparelhos = [] }) {
-  return pedidoNaConsulta(new URLSearchParams({ data, hora, pedido: '1' }), { nome, whatsapp, endereco, referencia, servicos, aparelhos }).toString();
+export function consultaDoPedido({ data = '', hora = '', nome, whatsapp, endereco = null, referencia = '', servicos = [], aparelhos = [], autorizou = false, dono = false }) {
+  // Pedido do formulário do dono (Pacote 75): não tem dia nem horário; abre a nova oportunidade em vez do Agendar.
+  const base = dono ? new URLSearchParams({ pedido: '1', dono: '1' }) : new URLSearchParams({ data, hora, pedido: '1' });
+  return pedidoNaConsulta(base, { nome, whatsapp, endereco, referencia, servicos, aparelhos, autorizou }).toString();
 }
 
 /**
@@ -302,8 +330,13 @@ export function lerLinkDeHorarios(consulta, agora = new Date()) {
   const geradoEm = consulta.get('g') ?? '';
   const servico = String(consulta.get('s') ?? '').trim().slice(0, 60);
   const servicos = limparServicos(consulta.getAll('ts'));
-  const base = { valido: false, motivo: 'incompleto', empresa, whatsapp: normalizarWhatsappBR(whatsapp) || '', servico, servicos, geradoEm, dias: [] };
+  const modo = consulta.get('m') === 'd' ? 'dono' : 'agenda';
+  const base = { valido: false, motivo: 'incompleto', empresa, whatsapp: normalizarWhatsappBR(whatsapp) || '', servico, servicos, geradoEm, modo, dias: [] };
   if (!empresa || !ehISOValido(geradoEm)) return base;
+  if (modo === 'dono') { // Pacote 75: formulário do dono, sem horários; vale pelo mesmo prazo
+    if (diasEntre(geradoEm, hojeISO(agora)) > VALIDADE_DIAS) return { ...base, motivo: 'vencido' };
+    return { ...base, valido: true, motivo: null };
+  }
   const compactados = consulta.get('p');
   if (!compactados) return base; // sem horários no endereço: link cortado
   const dias = abrirDias(compactados, geradoEm);
@@ -349,6 +382,9 @@ export function validarPedidoDoCliente(entrada) {
     cidade: entrada.cidade, uf: entrada.uf, lat: entrada.lat, lng: entrada.lng,
   });
   Object.assign(erros, e.erros);
+  // Pacote 75: no formulário do cliente bairro e estado também são obrigatórios
+  if (!erros.bairro && !String(entrada.bairro ?? '').trim()) erros.bairro = 'Digite o bairro.';
+  if (!erros.uf && !String(entrada.uf ?? '').trim()) erros.uf = 'Digite o estado (sigla), por exemplo SP.';
   const referencia = String(entrada.referencia ?? '').trim().replace(/\s+/g, ' ');
   if (referencia.length > 120) erros.referencia = 'O ponto de referência está muito longo (máximo 120 letras).';
   const { rua, numero: num, complemento, bairro, cidade, uf, lat, lng } = e.dados || {};
@@ -368,6 +404,11 @@ export function mensagemDoLinkDeHorarios({ empresa, link }) {
   return `Olá! Aqui é da ${empresa}. Para escolher o melhor dia e horário do seu atendimento, toque no link:\n${link}\n\nÉ rápido: você escolhe o dia e o horário e informa o seu nome.`;
 }
 
+/** Mensagem do formulário do dono (Pacote 75): o cliente (ou o prestador, que repassa ao cliente) preenche e o pedido volta para o dono. */
+export function mensagemDoFormularioDoDono({ link }) {
+  return `Olá! Aqui é do Meu Técnico. Para pedir o seu atendimento, toque no link e preencha o formulário:\n${link}\n\nÉ rápido: você escolhe o equipamento e o que precisa fazer, e informa o seu nome e endereço.`;
+}
+
 /** Coloca no endereço (URL) o que o cliente informou: nome, WhatsApp, endereço e referência. Campos vazios ficam de fora. */
 export function pedidoNaConsulta(consulta, pedido) {
   const { nome, whatsapp, endereco: e, referencia, servicos, aparelhos } = pedido;
@@ -380,14 +421,15 @@ export function pedidoNaConsulta(consulta, pedido) {
   }
   if (referencia) consulta.set('ref', referencia);
   for (const n of limparServicos(servicos)) consulta.append('serv', n);
-  // Pacote 74: um "ap" por aparelho: "lugar|Serviço,Serviço|texto de Outros"
-  for (const a of limparAparelhosDoPedido(aparelhos)) consulta.append('ap', `${a.local}|${a.servicos.join(',')}|${a.outros}`);
+  // Um "ap" por aparelho: "equipamento|BTUs|dificuldade|Serviço,Serviço|texto de Outros" (Pacote 75)
+  for (const a of limparAparelhosDoPedido(aparelhos)) consulta.append('ap', `${a.equipamento}|${a.btus || ''}|${a.dificuldade}|${a.servicos.join(',')}|${a.outros}`);
+  if (pedido.autorizou) consulta.set('aut', '1'); // o cliente marcou "Autorizo o uso dos meus dados" (a data é a do link curto)
   return consulta;
 }
 
 /** Endereço que abre o Agendar já preenchido com o pedido do cliente (só o administrador consegue usar). */
 export function linkDoPedidoNoApp(base, dados) {
-  return `${base}#/agendar?${consultaDoPedido(dados)}`;
+  return `${base}#/${dados.dono ? 'dono/oportunidades/nova' : 'agendar'}?${consultaDoPedido(dados)}`;
 }
 
 /** Link do mapa com o ponto exato (só quando o endereço veio da localização). */
@@ -397,13 +439,10 @@ export function linkDoMapaDoPonto(endereco) {
 }
 
 /** Mensagem que o cliente manda ao administrador. */
-export function mensagemDoPedido({ empresa, data, hora, nome, whatsapp = '', endereco = null, referencia = '', servico = '', servicos = [], aparelhos = [], linkApp }) {
-  const linhas = [
-    `Olá! Quero marcar um horário com a ${empresa}.`,
-    '',
-    `📅 ${formatarDiaExtenso(data)} às ${hora}`,
-    `👤 ${nome}`,
-  ];
+export function mensagemDoPedido({ empresa, data, hora, nome, whatsapp = '', endereco = null, referencia = '', servico = '', servicos = [], aparelhos = [], autorizou = false, dono = false, linkApp }) {
+  const linhas = dono
+    ? ['Olá! Quero pedir um atendimento pelo Meu Técnico.', '', `👤 ${nome}`]
+    : [`Olá! Quero marcar um horário com a ${empresa}.`, '', `📅 ${formatarDiaExtenso(data)} às ${hora}`, `👤 ${nome}`];
   if (whatsapp) linhas.push(`📱 ${formatarTelefone(whatsapp)}`);
   const pedidos = limparServicos(servicos);
   const porAparelho = limparAparelhosDoPedido(aparelhos);
@@ -413,7 +452,8 @@ export function mensagemDoPedido({ empresa, data, hora, nome, whatsapp = '', end
   if (referencia) linhas.push(`📌 Referência: ${referencia}`);
   if (linkDoMapaDoPonto(endereco)) linhas.push(`🗺️ ${linkDoMapaDoPonto(endereco)}`);
   if (servico && pedidos.length === 0 && porAparelho.length === 0) linhas.push(`🔧 ${servico}`);
-  linhas.push('', 'Aguardo a confirmação. Obrigado!', '', '— Técnico: abrir no app', '', linkApp);
+  if (autorizou) linhas.push('✅ Autorizou o uso dos dados para o atendimento');
+  linhas.push('', dono ? 'Obrigado!' : 'Aguardo a confirmação. Obrigado!', '', dono ? '— Dono: abrir no app' : '— Técnico: abrir no app', '', linkApp);
   return linhas.join('\n');
 }
 
@@ -423,9 +463,10 @@ export function mensagemDoPedido({ empresa, data, hora, nome, whatsapp = '', end
  */
 export function lerPedidoDaConsulta(consulta) {
   if (!consulta || consulta.get('pedido') !== '1') return null;
-  const data = consulta.get('data') ?? '';
-  const hora = consulta.get('hora') ?? '';
-  if (!ehISOValido(data) || !ehHoraValida(hora)) return null;
+  const dono = consulta.get('dono') === '1'; // pedido do formulário do dono: sem dia nem horário
+  const data = dono ? '' : consulta.get('data') ?? '';
+  const hora = dono ? '' : consulta.get('hora') ?? '';
+  if (!dono && (!ehISOValido(data) || !ehHoraValida(hora))) return null;
   const nome = String(consulta.get('nome') ?? '').trim().replace(/\s+/g, ' ').slice(0, 100);
   const whatsapp = normalizarWhatsappBR(consulta.get('whatsapp') ?? '') || '';
   const q = (chave, max) => String(consulta.get(chave) ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
@@ -437,12 +478,13 @@ export function lerPedidoDaConsulta(consulta) {
     uf: q('uf', 2).toUpperCase(), lat: temPonto ? lat : null, lng: temPonto ? lng : null,
   };
   const temEndereco = Boolean(endereco.rua || endereco.numero || endereco.cidade);
-  const aparelhos = limparAparelhosDoPedido(consulta.getAll('ap').map((t) => {
-    const [local = '', servicos = '', outros = ''] = String(t).split('|');
-    return { local, servicos: servicos.split(','), outros };
-  }));
+  const aparelhos = limparAparelhosDoPedido(consulta.getAll('ap').map((t) => String(t).split('|')).filter((p) => p.length === 5).map(([equipamento, btus, dificuldade, servicos, outros]) => ({
+    equipamento, btus: Number(btus), dificuldade, servicos: servicos.split(','), outros,
+  })));
   return {
     data, hora, nome, whatsapp, endereco: temEndereco ? endereco : null, referencia: q('ref', 120), servicos: limparServicos(consulta.getAll('serv')),
     ...(aparelhos.length > 0 ? { aparelhos } : {}),
+    ...(consulta.get('aut') === '1' ? { autorizou: true } : {}),
+    ...(dono ? { dono: true } : {}),
   };
 }

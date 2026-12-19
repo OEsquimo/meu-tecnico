@@ -107,13 +107,30 @@ def opcoes_menu_servico(pag, indice=0):
     return opcoes_do_menu(pag, pag.locator("[data-acao=menu-servico]").nth(indice))
 
 
-def cliente_marcar(pag, local="Quarto", servicos=("Limpeza",), indice=0, outros="", local_outro=""):
-    """Página do cliente (Pacote 74): preenche o bloco do aparelho `indice` (onde fica + o que fazer nele)."""
-    bloco = f'#area-aparelhos [data-bloco="{indice}"]'
-    pag.locator(f'{bloco} input[name="local-{indice}"][value="{local}"]').check(); pag.wait_for_timeout(120)
-    if local == "Outro":
-        pag.fill(f'input[name="localOutro-{indice}"]', local_outro)
+def cliente_marcar(pag, equipamento="Ar condicionado", servicos=("Limpeza",), indice=0, btus="", outros="", equip_outro="", dificuldade=""):
+    """Página do cliente (Pacote 75): preenche o bloco do aparelho `indice` (equipamento, capacidade, serviços, dificuldade).
+    No ar condicionado, serviço que não é botão fixo fica em "Outros serviços" (abre ao tocar)."""
+    bloco = f'#area-aparelhos .bloco-aparelho[data-bloco="{indice}"]'
+    pag.locator(f'{bloco} input[name="equipamento-{indice}"][value="{equipamento}"]').check(); pag.wait_for_timeout(150)
+    if equipamento == "Outro":
+        pag.fill(f'input[name="equipamentoOutro-{indice}"]', equip_outro)
+    if btus:
+        pag.locator(f'{bloco} input[name="btus-{indice}"][value="{btus}"]').check(); pag.wait_for_timeout(150)
     for nome in servicos:
-        pag.locator(f'{bloco} input[name="servico-{indice}"][value="{nome}"]').check(); pag.wait_for_timeout(120)
+        campo = pag.locator(f'{bloco} input[name="servico-{indice}"][value="{nome}"]')
+        if campo.count() == 0:
+            pag.locator(f'{bloco} [data-acao=alternar-outros]').click(); pag.wait_for_timeout(150)
+        pag.locator(f'{bloco} input[name="servico-{indice}"][value="{nome}"]').check(); pag.wait_for_timeout(150)
     if "Outros" in servicos:
         pag.fill(f'input[name="outros-{indice}"]', outros)
+    if dificuldade:
+        pag.locator(f'{bloco} input[name="dificuldade-{indice}"][value="{dificuldade}"]').check(); pag.wait_for_timeout(150)
+
+
+def cliente_enviar(pag, autorizar=True):
+    """Página do cliente (Pacote 75): "Conferir o pedido" → "Confirme seu pedido" → marca a autorização → "Enviar pedido"
+    → "Quase lá!" (onde está o botão #enviar-pedido do WhatsApp)."""
+    pag.click("#form-pedido [type=submit]"); pag.wait_for_selector("#autorizo", timeout=8000)
+    if autorizar:
+        pag.check("#autorizo"); pag.click("#botao-enviar-pedido"); pag.wait_for_selector("#enviar-pedido", timeout=8000)
+    pag.wait_for_timeout(300)

@@ -1,13 +1,20 @@
 // =============================================================================
 // TELA: Painel do dono — Oportunidades (lista) — Pacote 54
 // =============================================================================
-import { html, mostrar, aoClicar, confirmar, escolher, comCarregando, toast, mostrarErro } from '../nucleo/ui.js';
+import { html, mostrar, aoClicar, confirmar, escolher, comCarregando, toast, mostrarErro, criarJanela } from '../nucleo/ui.js';
 import { cabecalho, botao, esqueletos, estadoVazio, selo, itemLista } from '../nucleo/componentes.js';
 import { mostrarFalha } from './_auxiliar-admin.js';
 import { listarOportunidades, excluirOportunidades, arquivarOportunidades, listarHistorico } from '../servicos/oportunidades.js';
 import { ROTULOS_STATUS, TONS_STATUS, localDaOportunidade, situacaoDaOportunidade, acoesDaOportunidade, resumoDaExclusao, linhasDoHistorico } from '../dominio/oportunidades.js';
 import { formatarReais } from '../dominio/dinheiro.js';
 import { listarReservasInformadas } from '../servicos/reservas.js';
+import { sessao, empresaId } from '../nucleo/sessao.js';
+import { catalogoPadraoDoApp, textoDoCatalogo } from '../servicos/catalogo.js';
+import { linkDeHorariosParaEnviar } from '../servicos/links-curtos.js';
+import { enderecoBaseDoApp, mensagemDoFormularioDoDono } from '../dominio/link-horarios.js';
+import { normalizarWhatsappBR } from '../dominio/telefone.js';
+import { linkWhatsapp } from '../dominio/whatsapp.js';
+import { hojeISO } from '../dominio/datas.js';
 
 // Pacote 67: cartões limpos com menu ⋮ (Arquivar/Desarquivar, Excluir, Selecionar); modo de seleção com barra fixa
 // (Arquivar e Excluir em lote); aba Histórico (só leitura) com o registro em texto das pagas que foram excluídas.
@@ -48,6 +55,8 @@ export default async function montar(ctx) {
       ${cabecalho({ titulo: 'Oportunidades', voltarPara: '#/dono/prestadores' })}
       <div class="pilha">
         ${!selecionando && botao({ texto: 'Nova oportunidade', href: '#/dono/oportunidades/nova', bloco: true })}
+        ${!selecionando && botao({ texto: 'Enviar formulário ao cliente', variante: 'secundario', bloco: true, acao: 'formulario' })}
+        ${!selecionando && botao({ texto: 'Serviços por equipamento', variante: 'fantasma', bloco: true, href: '#/dono/servicos-equipamento' })}
         ${chips.length > 1 && !selecionando && html`<div class="chips chips--linha" role="tablist">${chips.map(([id, texto]) => chip(id, texto))}</div>`}
         ${aba === 'historico'
           ? html`<p class="texto-suave">Registro em texto, sem dados do cliente.</p><div class="pilha">${historico.map((h) => { const l = linhasDoHistorico(h); return itemLista({ titulo: l.titulo, sub: l.sub }); })}</div>`
@@ -94,7 +103,36 @@ export default async function montar(ctx) {
     });
   }
 
+  /** Formulário do dono (Pacote 75): gera o link, que o dono manda ao cliente ou a um prestador sem login (que repassa ao cliente). */
+  async function enviarFormulario(el) {
+    const whatsapp = normalizarWhatsappBR(sessao.vinculo?.telefone || '');
+    if (!whatsapp) { toast('Cadastre o seu WhatsApp em Ferramentas > Enviar horários ao cliente. É nele que o pedido chega.', 'erro'); return; }
+    await comCarregando(el, async () => {
+      try {
+        const link = await linkDeHorariosParaEnviar({
+          base: enderecoBaseDoApp(window.location.href), empresaId: empresaId(), empresa: 'Meu Técnico', whatsapp, dias: [], geradoEm: hojeISO(new Date()),
+          modo: 'dono', catalogo: textoDoCatalogo(await catalogoPadraoDoApp()),
+        });
+        const mensagem = mensagemDoFormularioDoDono({ link });
+        const janela = criarJanela();
+        janela.setAttribute('aria-labelledby', 'janela-titulo');
+        janela.innerHTML = String(html`
+          <h2 id="janela-titulo">Formulário pronto</h2>
+          <p class="texto-suave">Mande ao cliente, ou a um prestador (mesmo sem login) para ele repassar ao cliente. O pedido preenchido chega no seu WhatsApp e abre a nova oportunidade já preenchida.</p>
+          <div class="mensagem-previa">${mensagem}</div>
+          <div class="janela__acoes">
+            ${botao({ texto: 'Enviar no WhatsApp', variante: 'whatsapp', iconeNome: 'whatsapp', bloco: true, externo: true, href: linkWhatsapp('', mensagem) })}
+            <button type="button" class="botao botao--bloco botao--secundario" data-fechar>Fechar</button>
+          </div>`);
+        janela.addEventListener('click', (e) => { if (e.target.closest('[data-fechar]')) janela.close(); });
+        janela.addEventListener('close', () => janela.remove());
+        janela.showModal();
+      } catch (erro) { mostrarErro(erro); }
+    });
+  }
+
   aoClicar(raiz, {
+    formulario: (el) => enviarFormulario(el),
     abrir: (el) => { location.hash = `#/dono/oportunidades/${el.dataset.id}`; },
     aba: (el) => { aba = el.dataset.aba; marcadas = new Set(); desenhar(); },
     menu: async (el) => {

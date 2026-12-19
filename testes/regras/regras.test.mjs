@@ -1591,3 +1591,42 @@ test('pacote 67: o dono exclui só o prestador SEM LOGIN; quem tem login não é
   await assertFails(deleteDoc(doc(como(DONO), `prestadores/${E}`)), 'o dono não exclui prestador com login');
   await assertFails(deleteDoc(doc(como(ADMIN), `prestadores/${E}`)), 'nem o próprio prestador (ele só sai da rede ou pausa)');
 });
+
+// PACOTE 75: catálogo de serviços por equipamento + link de horários com catálogo
+// ---------------------------------------------------------------------------------------------------------------
+test('pacote 75: o link de horários pode levar o catálogo (texto até 6000), e só ele', async () => {
+  await semear();
+  await assertSucceeds(setDoc(doc(como(ADMIN), 'linksCurtos/c1c1c1c1c1'), linkHorarios({ catalogo: 'Ar condicionado~Carga de gás\nGeladeira~Degelo' })));
+  await assertFails(setDoc(doc(como(ADMIN), 'linksCurtos/c2c2c2c2c2'), linkHorarios({ catalogo: 'x'.repeat(6001) })), 'catálogo grande demais');
+  await assertFails(setDoc(doc(como(ADMIN), 'linksCurtos/c3c3c3c3c3'), linkHorarios({ catalogo: 5 })), 'catálogo tem que ser texto');
+  await assertFails(setDoc(doc(como(TEC), 'linksCurtos/c4c4c4c4c4'), linkHorarios({ catalogo: 'a~b' })), 'técnico não cria link');
+  await assertFails(setDoc(doc(como(ADMIN), 'linksCurtos/c5c5c5c5c5'), { ...linkPedido(), catalogo: 'a~b' }), 'pedido não leva catálogo');
+});
+
+test('pacote 75: catálogo da empresa — administrador grava, membros leem, mais ninguém', async () => {
+  const caminho = `empresas/${E}/catalogo/servicos`;
+  const dados = (extra = {}) => ({ texto: 'Ar condicionado~Carga de gás|Degelo', atualizadoEm: serverTimestamp(), ...extra });
+  await semear();
+  await assertSucceeds(setDoc(doc(como(ADMIN), caminho), dados()));
+  await assertSucceeds(getDoc(doc(como(TEC), caminho)), 'técnico da empresa lê');
+  await assertFails(setDoc(doc(como(TEC), caminho), dados()), 'técnico não grava');
+  await assertFails(getDoc(doc(como(OUTRO), caminho)), 'outra empresa não lê');
+  await assertFails(setDoc(doc(como(OUTRO), caminho), dados()), 'outra empresa não grava');
+  await assertFails(setDoc(doc(como(ADMIN), caminho), dados({ texto: '' })), 'texto vazio');
+  await assertFails(setDoc(doc(como(ADMIN), caminho), dados({ texto: 'x'.repeat(6001) })), 'texto grande demais');
+  await assertFails(setDoc(doc(como(ADMIN), caminho), dados({ extra: 1 })), 'campo a mais');
+  await assertFails(setDoc(doc(como(ADMIN), `empresas/${E}/catalogo/outro`), dados()), 'só o documento "servicos"');
+  await assertSucceeds(deleteDoc(doc(como(ADMIN), caminho)), 'voltar à lista padrão');
+});
+
+test('pacote 75: lista padrão do app — todo logado lê, só o dono grava', async () => {
+  const dados = (extra = {}) => ({ texto: 'Ar condicionado~Carga de gás', atualizadoEm: serverTimestamp(), ...extra });
+  await semear();
+  await assertSucceeds(setDoc(doc(como(DONO), 'config/catalogoServicos'), dados()));
+  await assertSucceeds(getDoc(doc(como(ADMIN), 'config/catalogoServicos')));
+  await assertSucceeds(getDoc(doc(como(TEC), 'config/catalogoServicos')));
+  await assertFails(getDoc(doc(anonimo(), 'config/catalogoServicos')), 'sem login não lê');
+  await assertFails(setDoc(doc(como(ADMIN), 'config/catalogoServicos'), dados()), 'administrador comum não grava a lista padrão');
+  await assertFails(setDoc(doc(como(DONO), 'config/catalogoServicos'), dados({ texto: 'x'.repeat(6001) })), 'texto grande demais');
+  await assertFails(setDoc(doc(como(DONO), 'config/catalogoServicos'), dados({ extra: 1 })), 'campo a mais');
+});

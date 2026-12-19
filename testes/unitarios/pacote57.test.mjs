@@ -24,9 +24,10 @@ const lista = [
 // Pacote 65: ar condicionado tem lista completa, como os outros equipamentos, com "Outros" por último.
 test('serviços disponíveis: lista completa de ar condicionado, "Outros" no fim (Pacote 65)', () => {
   const l = servicosDisponiveis();
-  assert.equal(l.length, 17);
-  assert.deepEqual(l.slice(0, 2), ['Instalação', 'Limpeza (higienização)']);
-  assert.ok(l.includes('Carga de gás (recarga)') && l.includes('Troca do compressor'));
+  // Pacote 75: a lista vem do catálogo de serviços por equipamento (destaques primeiro).
+  assert.equal(l.length, 11);
+  assert.deepEqual(l.slice(0, 3), ['Limpeza', 'Instalação', 'Manutenção preventiva']);
+  assert.ok(l.includes('Carga de gás') && l.includes('Reinstalação'));
   assert.equal(l.at(-1), 'Outros');
   assert.equal(new Set(l).size, l.length, 'sem repetidos');
 });

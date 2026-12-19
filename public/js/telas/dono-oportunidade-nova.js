@@ -17,7 +17,7 @@ import { recebeIndicacoes } from '../dominio/prestadores.js';
 import { lerRegras } from '../servicos/planos.js';
 import { criarOportunidade } from '../servicos/oportunidades.js';
 import {
-  servicosDisponiveis, prestadoresDosServicos, EQUIPAMENTOS, EQUIPAMENTO_AR, EQUIPAMENTO_OUTRO, ACESSOS, ROTULO_ACESSO, validarPassoServicos, validarPassoCliente, validarPassoEnvio, montarOportunidade, mensagemParcial,
+  servicosDisponiveis, prestadoresDosServicos, EQUIPAMENTO_AR, EQUIPAMENTO_OUTRO, ACESSOS, ROTULO_ACESSO, validarPassoServicos, validarPassoCliente, validarPassoEnvio, montarOportunidade, mensagemParcial,
   dadosPix, localDaOportunidade, TIPOS_ATENDIMENTO, PRAZOS_EXPIRACAO, EXPIRACAO_PADRAO_HORAS, MAXIMO_SERVICO, MAXIMO_BAIRRO, MAXIMO_RESUMO,
   MAXIMO_RUA, MAXIMO_NUMERO, MAXIMO_COMPLEMENTO, MAXIMO_REFERENCIA, MAXIMO_OBSERVACOES, MAXIMO_NOME_CLIENTE, MAXIMO_VAGAS, MAXIMO_APARELHOS,
 } from '../dominio/oportunidades.js';
@@ -26,6 +26,11 @@ import { mascararTelefoneDigitando } from '../dominio/telefone.js';
 import { camposDeLocal, ligarLocal, lerLocalDoFormulario } from './_local-mapa.js';
 import { textoDoLocal, arredondarKm } from '../dominio/local.js';
 import { traduzirErro } from '../nucleo/erros.js';
+import { catalogoPadraoDoApp } from '../servicos/catalogo.js';
+import { nomesDosEquipamentos } from '../dominio/catalogo-servicos.js';
+import { lerPedidoDaConsulta } from '../dominio/link-horarios.js';
+import { gruposPorEquipamento, fichaDoPedido } from '../dominio/pedido-aparelhos.js';
+import { MUNICIPIOS } from '../dados/municipios.js';
 
 const FICHA_VAZIA = {
   equipamento: EQUIPAMENTO_AR, equipamentoOutro: '', acesso: '', servicos: [], tipoAtendimento: 'residencial', aparelhos: '1', descricao: '',
@@ -36,14 +41,34 @@ const FICHA_VAZIA = {
 export default async function montar(ctx) {
   const { raiz, ir } = ctx;
   mostrar(raiz, html`${cabecalho({ titulo: 'Nova oportunidade', voltarPara: '#/dono/oportunidades' })}${esqueletos(3)}`);
-  let prestadores; let regras;
-  try { [prestadores, regras] = await Promise.all([listarPrestadores(), lerRegras().catch(() => null)]); } catch (erro) { if (ctx.ativo()) mostrarFalha(raiz, erro, ctx.recarregar); return; }
+  let prestadores; let regras; let catalogo;
+  try { [prestadores, regras, catalogo] = await Promise.all([listarPrestadores(), lerRegras().catch(() => null), catalogoPadraoDoApp()]); } catch (erro) { if (ctx.ativo()) mostrarFalha(raiz, erro, ctx.recarregar); return; }
   if (!ctx.ativo()) return;
-  const opcoesDeServico = () => servicosDisponiveis(ficha.equipamento);
+  const opcoesDeServico = () => servicosDisponiveis(ficha.equipamento, catalogo);
   const haPrestadorLigado = prestadores.some((p) => recebeIndicacoes(p));
   const pix = dadosPix(regras);
   let ficha = { ...FICHA_VAZIA, valor: regras?.taxaPadraoCentavos ? centavosParaCampo(regras.taxaPadraoCentavos) : '' };
   let destinatarios = [];
+
+  // Pacote 75: pedido que o cliente mandou pelo formulário do dono. A oportunidade é de UM equipamento: se o pedido tem
+  // mais de um, abre o primeiro e mostra o link do próximo (?eq=1). Tudo vem preenchido para o dono conferir.
+  const pedido = lerPedidoDaConsulta(ctx.consulta);
+  const gruposDoPedido = pedido?.dono && pedido.aparelhos ? gruposPorEquipamento(pedido.aparelhos) : [];
+  const grupoAtual = Math.min(Math.max(Number(ctx.consulta.get('eq')) || 0, 0), Math.max(gruposDoPedido.length - 1, 0));
+  const semAcentoMin = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  if (gruposDoPedido.length > 0) {
+    const acharMunicipio = (uf, cidade) => {
+      const m = MUNICIPIOS[uf]?.find((x) => semAcentoMin(x[0]) === semAcentoMin(cidade));
+      return m ? { nome: m[0], lat: m[1], lng: m[2] } : null;
+    };
+    ficha = { ...ficha, ...fichaDoPedido(pedido, gruposDoPedido[grupoAtual], catalogo, acharMunicipio) };
+  }
+  /** Endereço da mesma tela para o outro equipamento do pedido. */
+  const enderecoDoGrupo = (i) => {
+    const q = new URLSearchParams([...ctx.consulta.entries()].filter(([k]) => k !== 'eq'));
+    q.set('eq', String(i));
+    return `#/dono/oportunidades/nova?${q.toString()}`;
+  };
 
   // ---------------------------------------------------------------- passo 1: equipamento e serviços
   const ehAr = () => ficha.equipamento === EQUIPAMENTO_AR;
@@ -62,8 +87,9 @@ export default async function montar(ctx) {
       ${cabecalho({ titulo: 'Nova oportunidade', voltarPara: '#/dono/oportunidades' })}
       <form id="form-op" class="formulario" novalidate>
         <p class="texto-suave">Passo 1 de 3 · Serviços</p>
+        ${gruposDoPedido.length > 0 && aviso({ tom: 'verde', titulo: 'Pedido do cliente', texto: html`${pedido.nome || 'Cliente'} pediu ${gruposDoPedido.length === 1 ? 'um equipamento' : `${gruposDoPedido.length} equipamentos`}. Confira os campos, que já vieram preenchidos.${gruposDoPedido.length > 1 ? html` Esta oportunidade é de ${gruposDoPedido[grupoAtual].equipamento}. Para os outros equipamentos: ${gruposDoPedido.map((g, i) => (i === grupoAtual ? '' : html`<a href="${enderecoDoGrupo(i)}">${g.equipamento}</a> `))}` : ''}` })}
         <div data-erros-gerais></div>
-        ${campoPilulas({ nome: 'equipamento', rotulo: 'Equipamento', opcoes: EQUIPAMENTOS.map((e) => ({ valor: e, rotulo: e })), valor: ficha.equipamento })}
+        ${campoPilulas({ nome: 'equipamento', rotulo: 'Equipamento', opcoes: [...nomesDosEquipamentos(catalogo), EQUIPAMENTO_OUTRO].map((e) => ({ valor: e, rotulo: e })), valor: ficha.equipamento })}
         ${ficha.equipamento === EQUIPAMENTO_OUTRO && campoTexto({ nome: 'equipamentoOutro', rotulo: 'Qual equipamento?', valor: ficha.equipamentoOutro, maximo: MAXIMO_SERVICO, autocompletar: 'off' })}
         <div class="campo" data-campo="servicos">
           ${ficha.servicos.length > 0 && html`<div class="chips" data-servicos-escolhidos>${ficha.servicos.map((s) => html`<button type="button" class="chip chip--marcado" data-acao="tirar-servico" data-servico="${s}" aria-label="Tirar ${s}">${s} ✕</button>`)}</div>`}
@@ -100,7 +126,7 @@ export default async function montar(ctx) {
     aoClicar(form, { 'tirar-servico': (el) => { guardar(); ficha = { ...ficha, servicos: ficha.servicos.filter((s) => s !== el.dataset.servico) }; passo1(); } });
     aoEnviar(form, async () => {
       limparErrosGerais(form); guardar();
-      const r = validarPassoServicos(ficha);
+      const r = validarPassoServicos(ficha, catalogo);
       if (!r.valido) { mostrarErrosNosCampos(form, r.erros); return; }
       if (prestadoresDosServicos(prestadores, { servicos: pedidos(), equipamento: ehAr() ? EQUIPAMENTO_AR : 'outro', tipoAtendimento: ficha.tipoAtendimento }).length === 0) { mostrarErrosNosCampos(form, { equipamento: 'Nenhum prestador Ligado faz este equipamento neste tipo de atendimento.' }); return; }
       ficha = { ...ficha, servicos: r.dados.servicos };
@@ -149,7 +175,7 @@ export default async function montar(ctx) {
     const cli = validarPassoCliente(ficha);
     const base = location.origin + location.pathname;
     const previa = (valor) => {
-      const p1 = validarPassoServicos(ficha); const p3 = validarPassoEnvio({ valor, vagas: ficha.vagas, expiraHoras: ficha.expiraHoras, destinatarios: ['x'] });
+      const p1 = validarPassoServicos(ficha, catalogo); const p3 = validarPassoEnvio({ valor, vagas: ficha.vagas, expiraHoras: ficha.expiraHoras, destinatarios: ['x'] });
       const o = { servico: p1.dados.servicos.join(' + '), servicos: p1.dados.servicos, equipamento: p1.dados.equipamento, acesso: p1.dados.acesso, tipoAtendimento: p1.dados.tipoAtendimento, aparelhos: p1.dados.aparelhos, resumo: p1.dados.resumo, estado: cli.dados.estado, cidade: cli.dados.cidade, bairro: cli.dados.bairro, valorCentavos: p3.dados.valorCentavos };
       return mensagemParcial({ prestadorNome: 'NOME DO PRESTADOR', oportunidade: o, clienteNome: cli.contato.nome, clienteWhatsapp: cli.contato.whatsapp, pix, minutos: minutosDaReserva(regras), link: `${base}#/o/CÓDIGO` });
     };
@@ -211,7 +237,7 @@ export default async function montar(ctx) {
       limparErrosGerais(form); guardar();
       const r = validarPassoEnvio({ valor: ficha.valor, vagas: ficha.vagas, expiraHoras: ficha.expiraHoras, destinatarios });
       if (!r.valido) { mostrarErrosNosCampos(form, r.erros); return; }
-      const pronta = montarOportunidade({ servicos: validarPassoServicos(ficha), cliente: cli, envio: r });
+      const pronta = montarOportunidade({ servicos: validarPassoServicos(ficha, catalogo), cliente: cli, envio: r });
       await comCarregando(form.querySelector('[type="submit"]'), async () => {
         try {
           const id = await criarOportunidade(pronta.dados, pronta.contato, pronta.destinatarios);

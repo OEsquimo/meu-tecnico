@@ -222,7 +222,7 @@ Gravações recusadas offline e com limite de 15 s (nada fica "fantasma" na fila
 ## Pacote 24 — o cliente escolhe o serviço; Agenda mostra concluídos/cancelados de hoje
 
 - **Enviar horários (administrador):** não escolhe mais o serviço. O link leva os nomes dos tipos de serviço cadastrados (`ts`), e o cliente escolhe na página.
-- **Página do cliente (substituída pelo Pacote 74, veja o fim):** antes era "Qual serviço você precisa?" com "Não sei ainda".
+- **Página do cliente (substituída pelos Pacotes 74 e 75, veja o fim):** antes era "Qual serviço você precisa?" com "Não sei ainda".
 - **Mensagem do pedido:** linha 🔧 com os serviços (pedido antigo, sem aparelhos) logo após o WhatsApp; o link "Técnico: abrir no app" fica no fim, separado por uma linha em branco. O Agendar mostra "Serviços pedidos: …" no aviso "Pedido do cliente".
 - **Agenda:** concluídos e cancelados aparecem também no dia de hoje, no dia em que estavam agendados.
 - Regras do Firestore não mudam.
@@ -622,3 +622,15 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **O que entra no agendamento:** um cartão por aparelho (itens do mesmo aparelho se juntam). Limpeza, Instalação e Manutenção viram o serviço da empresa de nome igual ou parecido; o que não tem serviço parecido ("Outros", ou Manutenção sem serviço parecido) fica escrito na observação do aparelho ("Pedido do cliente: …"), e o administrador troca depois pelo "Trocar serviço" se quiser. O agendamento só é gravado no Salvar de sempre (técnico e horário seguem como já estavam).
 - **Pedido antigo** (sem aparelhos no link) continua como antes: serviços pedidos sem aparelho, e "Informar o aparelho" na visita.
 - Não há mudança nas regras do Firestore (o pedido continua cabendo no texto do link curto).
+
+## Pacote 75 — catálogo de serviços por equipamento e formulário do cliente
+
+- **Catálogo único** (`dominio/catalogo-servicos.js`): lista de equipamentos e, em cada um, seus serviços. Serve ao formulário do cliente **e** à "Nova oportunidade" do dono (a antiga lista fixa de serviços foi removida).
+- Três níveis: lista da empresa (`empresas/{id}/catalogo/servicos`) → padrão do dono (`config/catalogoServicos`) → padrão do código. "Voltar à lista padrão" apaga a da empresa.
+- Administrador edita o da empresa ("Serviços por equipamento", em Administrativa); dono edita o padrão (botão em Oportunidades). Pode adicionar/renomear/excluir equipamento e serviço. **Ar condicionado** não se renomeia nem exclui; **"Outros"** é fixo no fim de todas as listas.
+- Ar condicionado: 3 serviços em destaque (Limpeza, Instalação, Manutenção preventiva) + os demais em "Outros serviços", que abre ao tocar.
+- **Formulário do cliente**: por aparelho (Aparelho 1, 2… até 5): equipamento, capacidade em BTUs (só ar), serviços do equipamento, "Outros" (texto), dificuldade (Fácil/Médio/Difícil, opcional). Bairro e estado agora são obrigatórios.
+- **Confirmação**: "Conferir o pedido" → "Confirme seu pedido" (resumo, botões Editar) → o cliente marca "Autorizo o uso dos meus dados" → "Enviar pedido" → "Quase lá" (WhatsApp). A autorização vai na mensagem e no pedido.
+- **Administrador**: "Confirmar pedido" cria cliente e aparelhos chamados "Aparelho N" (nome editável; aparelho do cliente sugerido pela capacidade). Serviço sem tipo na empresa e a dificuldade vão escritos na observação.
+- **Dono**: "Enviar formulário ao cliente" gera um link sem dia/hora (pode ser repassado por prestador sem login); o pedido chega no WhatsApp do dono e o link abre a "Nova oportunidade" já preenchida (`?eq=N` troca de equipamento quando o pedido tem mais de um).
+- Link do Pacote 74 com `ap` de 3 campos não é mais lido (o formulário mudou).

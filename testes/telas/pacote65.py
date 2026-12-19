@@ -79,10 +79,10 @@ with sync_playwright() as p:
     ok("prestador faz este equipamento" in a.inner_text("#form-op"), "contagem aparece logo ao escolher o equipamento (como nos outros)")
     a.click("#campo-servico"); a.wait_for_selector("dialog[open] .lista-opcoes__item")
     itens = [x.strip() for x in a.locator("dialog[open] .lista-opcoes__item:not(.lista-opcoes__item--extra)").all_inner_texts()]
-    ok(len(itens) == 17 and itens[0] == "Instalação" and itens[-1] == "Outros" and "Carga de gás (recarga)" in itens, f"lista completa de ar condicionado, 'Outros' no fim ({len(itens)} itens)")
+    ok(len(itens) == 11 and itens[0] == "Limpeza" and itens[-1] == "Outros" and "Carga de gás" in itens, f"lista completa de ar condicionado, 'Outros' no fim ({len(itens)} itens)")
     ok(a.locator("dialog[open] .lista-opcoes__item--extra").count() == 0 and "Outro serviço (digitar)" not in a.inner_text("dialog[open]"), "sem 'digitar' (igual à geladeira)")
     a.keyboard.press("Escape"); a.wait_for_timeout(300)
-    escolher(a, "Carga de gás (recarga)"); escolher(a, "Troca de capacitor")
+    escolher(a, "Carga de gás"); escolher(a, "Reinstalação")
     ok(a.locator("[data-servicos-escolhidos] button").count() == 2, "dois serviços escolhidos")
     ok("prestador faz este equipamento" in a.inner_text("#form-op"), "o prestador que só marcou Limpeza recebe também Carga de gás")
     ok("Dificuldade de acesso ao equipamento (opcional)" in a.inner_text("#form-op") and a.locator("[data-ajuda-acesso]").count() == 0, "título novo e sem explicações")
@@ -97,7 +97,7 @@ with sync_playwright() as p:
     a.click("#form-op [type=submit]"); a.wait_for_selector("#form-dest"); a.wait_for_timeout(300)
     a.fill("input[name=valor]", "40"); a.locator("input[name=dest]").first.check()
     destino = a.inner_text("#form-dest")
-    ok("Ar condicionado · Carga de gás (recarga) + Troca de capacitor" in destino, "título: equipamento · serviços")
+    ok("Ar condicionado · Carga de gás + Reinstalação" in destino, "título: equipamento · serviços")
     ok("Dificuldade de acesso: Médio" in destino and destino.index("🧊 Ar condicionado · ") < destino.index("Dificuldade de acesso"), "1ª mensagem: equipamento antes do serviço e dificuldade de acesso")
     a.click("#form-dest [type=submit]"); a.wait_for_timeout(1500)
     cod = a.url.split("/dono/oportunidades/")[1].split("?")[0]
@@ -105,7 +105,7 @@ with sync_playwright() as p:
     trocar(a, "demo@meutecnico.app")
     ir(a, "/o/" + cod); a.wait_for_timeout(1200)
     t = texto(a)
-    ok("Ar condicionado · Carga de gás (recarga)" in t and "Dificuldade de acesso" in t and "Rua das Flores" not in t, "prestador vê equipamento, serviços e dificuldade antes de pagar")
+    ok("Ar condicionado · Carga de gás" in t and "Dificuldade de acesso" in t and "Rua das Flores" not in t, "prestador vê equipamento, serviços e dificuldade antes de pagar")
     ok(not erros, f"sem erros no console: {erros[:3]}")
     nav.close()
 
