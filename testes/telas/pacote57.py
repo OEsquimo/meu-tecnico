@@ -128,7 +128,7 @@ with sync_playwright() as p:
     a.click("#form-dest [type=submit]"); a.wait_for_timeout(1500)
     t = texto(a)
     codigo = a.url.split("/dono/oportunidades/")[1]
-    ok("Ar condicionado · Limpeza (higienização) + Instalação" in t and "Comercial · 3 aparelhos" in t and "0 de 2 preenchidas" in t and "Expira em" in t and "Av. Norte-Sul, 1520 — Sala 804" in t and "Em frente ao shopping" in t, "detalhe do dono mostra pedido, vagas, prazo e endereço completo")
+    ok("Ar condicionado · Limpeza + Instalação" in t and "Comercial · 3 aparelhos" in t and "0 de 2 preenchidas" in t and "Expira em" in t and "Av. Norte-Sul, 1520 — Sala 804" in t and "Em frente ao shopping" in t, "detalhe do dono mostra pedido, vagas, prazo e endereço completo")
 
     # --- 1ª mensagem: preparada x enviada ---
     a.evaluate("window.__abertos = []; window.open = (u) => { window.__abertos.push(u); return null; }")

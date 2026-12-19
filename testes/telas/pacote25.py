@@ -9,7 +9,7 @@ Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote25.py
 import re
 import urllib.parse
 from playwright.sync_api import sync_playwright
-from _local import cliente_marcar
+from _local import cliente_marcar, cliente_enviar
 
 BASE = "http://localhost:5173/?demo=1&curtos=1"
 falhas = []
@@ -48,14 +48,14 @@ with sync_playwright() as p:
     ir(f"/h/{codigo}")
     pag.wait_for_selector("#area-calendario"); pag.wait_for_timeout(400)
     ok("O que você precisa?" in pag.inner_text("body"), "o cliente abre pelo link curto e vê os aparelhos e serviços")
-    cliente_marcar(pag, "Quarto", ("Limpeza",))
+    cliente_marcar(pag, "Ar condicionado", ("Limpeza",), btus="12000")
     dia_btn = pag.locator("[data-acao=dia]:not([disabled])").first
     iso = dia_btn.get_attribute("data-iso"); dia_btn.click(); pag.wait_for_timeout(300)
     hora_btn = pag.locator("[data-acao=hora]").first
     hora = hora_btn.inner_text().strip(); hora_btn.click(); pag.wait_for_timeout(400)
     pag.fill("input[name=nome]", "Cláudia Nogueira"); pag.fill("input[name=whatsapp]", "81 99999-1234")
-    pag.fill("input[name=rua]", "Rua A"); pag.fill("input[name=numero]", "10"); pag.fill("input[name=cidade]", "Recife")
-    pag.click("#form-pedido [type=submit]"); pag.wait_for_timeout(900)
+    pag.fill("input[name=rua]", "Rua A"); pag.fill("input[name=numero]", "10"); pag.fill("input[name=bairro]", "Centro"); pag.fill("input[name=cidade]", "Recife"); pag.fill("input[name=uf]", "PE")
+    cliente_enviar(pag); pag.wait_for_timeout(600)
     zap = urllib.parse.unquote(pag.get_attribute("#enviar-pedido", "href"))
 
     # B) link curto do pedido
@@ -65,14 +65,14 @@ with sync_playwright() as p:
     ir(f"/p/{achado_p.group(1)}")
     pag.wait_for_selector("#area-pedido")
     ok("/agendar" in pag.url and "Pedido do cliente" in pag.inner_text("body"), "o link curto do pedido abre o Agendar com o aviso do pedido")
-    ok("Aparelhos: Quarto: Limpeza" in pag.inner_text("body"), "o aviso mostra os aparelhos e serviços pedidos")
+    ok("Aparelhos: Ar condicionado 12.000 BTUs: Limpeza" in pag.inner_text("body"), "o aviso mostra os aparelhos e serviços pedidos")
 
     # C) "Preencher o agendamento com o pedido" abre "Confirmar pedido" (Pacote 74)
     #    C1) sem cliente escolhido: mostra o cliente novo (dados do pedido) e os aparelhos novos; Cancelar não coloca nada
     pag.locator("#area-pedido [data-acao=usar-pedido]").first.click(); pag.wait_for_timeout(500)
     janela = pag.inner_text("dialog[open]")
     ok("Confirmar pedido" in janela and "Cliente novo (dados do pedido)" in janela and "Cláudia Nogueira" in janela and "Rua A, 10" in janela, "sem cliente: 'Confirmar pedido' mostra o cliente novo com os dados do pedido")
-    ok("Novo aparelho: Quarto" in janela and "Limpeza" in janela, "sem cliente: o aparelho do pedido vem como 'Novo aparelho: Quarto'")
+    ok("Aparelho 1 · Ar condicionado 12.000 BTUs" in janela and "Limpeza" in janela and pag.locator("dialog[open] input[name=nome-0]").input_value() == "Aparelho 1", "sem cliente: o aparelho do pedido vem como 'Aparelho 1' (o nome pode ser trocado)")
     pag.click("dialog[open] [data-acao=cancelar]"); pag.wait_for_timeout(400)
     ok(pag.locator("dialog[open]").count() == 0 and "Limpeza" not in pag.inner_text("#area-aparelhos"), "Cancelar não coloca nada no agendamento")
     #    C2) com cliente já cadastrado: sugere o aparelho; confirmar coloca aparelho e serviço no agendamento
@@ -85,7 +85,7 @@ with sync_playwright() as p:
     if pag.locator("dialog[open] select[name=ap-0]").count():
         pag.select_option("dialog[open] select[name=ap-0]", value="")  # força 'Novo aparelho' (um aparelho com outro agendamento aberto seria recusado)
     pag.click("dialog[open] [data-acao=confirmar]"); pag.wait_for_timeout(1500)
-    ok(pag.locator("dialog[open]").count() == 0 and "Quarto" in pag.inner_text("#area-aparelhos") and "Limpeza" in pag.inner_text("#area-aparelhos"), "Confirmar coloca o aparelho (Quarto) e o serviço (Limpeza) no agendamento")
+    ok(pag.locator("dialog[open]").count() == 0 and "Aparelho 1" in pag.inner_text("#area-aparelhos") and "Limpeza" in pag.inner_text("#area-aparelhos"), "Confirmar coloca o aparelho (Aparelho 1) e o serviço (Limpeza) no agendamento")
     ok("Sem aparelho cadastrado" not in pag.inner_text("#conteudo"), "todo serviço já está num aparelho")
     pag.click("#botao-salvar"); pag.wait_for_timeout(1800)
     ok("/servico/" in pag.url, "agendamento salvo")

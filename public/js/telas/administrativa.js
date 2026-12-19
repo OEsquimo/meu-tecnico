@@ -21,6 +21,7 @@ export default async function montar({ raiz, sessao }) {
     { titulo: 'Equipe', sub: 'Funcionários e convites', href: '#/equipe' },
     { titulo: 'Desempenho', sub: 'Tempo, atrasos e deslocamento da equipe', href: '#/desempenho' },
     { titulo: 'Tipos de serviço', sub: 'Limpeza, instalação, retorno...', href: '#/tipos-servico' },
+    { titulo: 'Serviços por equipamento', sub: 'O que o cliente escolhe no formulário', href: '#/servicos-equipamento' },
     { titulo: 'Horário de funcionamento', sub: 'Dias, horários, almoço e limite de horas', href: '#/expediente' },
     { titulo: 'Configurações', sub: 'Empresa, aviso de retorno e mensagem', href: '#/configuracoes' },
     { titulo: 'Meu plano', sub: textoPlano || 'Plano, limite e pagamento', href: '#/plano' },

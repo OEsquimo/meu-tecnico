@@ -106,7 +106,7 @@ test('período: manhã antes do meio-dia, tarde depois', () => {
   assert.equal(periodoDoHorario('17:30'), 'tarde');
 });
 
-const END = { rua: 'Rua das Flores', numero: '120', cidade: 'Recife' };
+const END = { rua: 'Rua das Flores', numero: '120', bairro: 'Boa Viagem', cidade: 'Recife', uf: 'PE' };
 
 test('pedido do cliente (pacote 23): nome, WhatsApp e endereço obrigatórios; referência opcional', () => {
   assert.equal(validarPedidoDoCliente({ nome: '', whatsapp: '(81) 98325-9341', ...END }).erros.nome, 'Digite o seu nome.');
@@ -115,7 +115,7 @@ test('pedido do cliente (pacote 23): nome, WhatsApp e endereço obrigatórios; r
   assert.ok(validarPedidoDoCliente({ nome: 'Maria', whatsapp: '123', ...END }).erros.whatsapp);
   const semEndereco = validarPedidoDoCliente({ nome: 'Maria', whatsapp: '(81) 98325-9341' });
   assert.equal(semEndereco.valido, false);
-  assert.ok(semEndereco.erros.rua && semEndereco.erros.numero && semEndereco.erros.cidade, 'rua, número e cidade são obrigatórios');
+  assert.ok(semEndereco.erros.rua && semEndereco.erros.numero && semEndereco.erros.bairro && semEndereco.erros.cidade && semEndereco.erros.uf, 'Pacote 75: rua, número, bairro, cidade e estado são obrigatórios');
   const ok = validarPedidoDoCliente({ nome: '  Maria   Souza ', whatsapp: '(81) 98325-9341', ...END, referencia: ' portão  azul ' });
   assert.equal(ok.valido, true);
   assert.equal(ok.dados.nome, 'Maria Souza');

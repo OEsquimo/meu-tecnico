@@ -111,7 +111,7 @@ with sync_playwright() as p:
     # --- nova oportunidade: um equipamento por botão ---
     ir(a, "/dono/oportunidades/nova"); a.wait_for_selector("#form-op")
     rot = [x.strip() for x in a.locator("input[name=equipamento] + .chip__texto").all_inner_texts()]
-    ok(rot == ["Ar condicionado", "Geladeira", "Freezer", "Chopeira", "Câmara fria", "Balcão", "Outro"], f"equipamentos {rot}")
+    ok(rot == ["Ar condicionado", "Geladeira", "Freezer", "Câmara fria", "Balcão", "Chopeira", "Outro"], f"equipamentos {rot}")
     ok(a.locator("input[name=equipamento]:checked").count() == 1 and a.locator("input[name=equipamento][value='Ar condicionado']").is_checked(), "ar condicionado vem marcado e só um pode ser marcado")
     ok(a.locator("#campo-servico").count() == 1, "ar condicionado mostra 'Serviços pedidos'")
     ok("Dificuldade de acesso ao equipamento" in a.inner_text("#form-op") and a.locator("input[name=acesso]").count() == 3 and a.locator("input[name=acesso]:checked").count() == 0, "acesso: 3 botões, nenhum marcado (opcional)")

@@ -11,6 +11,7 @@ import { reaisParaCentavos, formatarReais } from './dinheiro.js';
 import { normalizarWhatsappBR } from './telefone.js';
 import { MAXIMO_CENTAVOS } from './valores.js';
 import { validarLocalDaOportunidade, situacaoNoRaio } from './local.js';
+import { EQUIPAMENTO_AR, EQUIPAMENTO_OUTRO, SERVICO_OUTROS, ACESSOS, ROTULO_ACESSO, CATALOGO_PADRAO, servicosDoEquipamento, nomesDosEquipamentos } from './catalogo-servicos.js';
 import { recebeIndicacoes, atendeArea, SERVICOS_FIXOS, OUTROS_EQUIPAMENTOS, fazTodosOsServicos } from './prestadores.js';
 import { mascararTelefoneParcial, formatarTelefone } from './telefone.js';
 
@@ -50,39 +51,16 @@ export const PRAZOS_EXPIRACAO = [{ horas: 6, rotulo: '6 horas' }, { horas: 24, r
 export const EXPIRACAO_PADRAO_HORAS = 24;
 export const TIPOS_CHAVE_PIX = { cpf_cnpj: 'CPF/CNPJ', celular: 'Celular', email: 'E-mail', aleatoria: 'Aleatória' };
 
-/** Equipamento da oportunidade (Pacote 62): um só por oportunidade. "Outro" o dono digita. */
-export const EQUIPAMENTO_AR = 'Ar condicionado';
-export const EQUIPAMENTO_OUTRO = 'Outro';
+/** Equipamento da oportunidade (Pacote 62): um só por oportunidade. "Outro" o dono digita. As listas vêm do catálogo (Pacote 75). */
+export { EQUIPAMENTO_AR, EQUIPAMENTO_OUTRO, SERVICO_OUTROS, ACESSOS, ROTULO_ACESSO };
 export const EQUIPAMENTOS = [EQUIPAMENTO_AR, ...OUTROS_EQUIPAMENTOS, EQUIPAMENTO_OUTRO];
 
-/** Acesso ao equipamento (Pacote 62, opcional): quanto custa chegar nele. */
-export const ACESSOS = { facil: 'Fácil', medio: 'Médio', dificil: 'Difícil' };
-export const ROTULO_ACESSO = 'Dificuldade de acesso ao equipamento';
-
-/** Serviço para quando o cliente não sabe informar (Pacote 63). Fica sempre por último na lista dos outros equipamentos. */
-export const SERVICO_OUTROS = 'Outros';
-
-/** Serviços de ar condicionado pedidos na oportunidade (Pacote 65). "Outros" por último, como nos demais equipamentos. */
-export const SERVICOS_AR_CONDICIONADO = [
-  'Instalação', 'Limpeza (higienização)', 'Manutenção preventiva', 'Manutenção corretiva (reparo)', 'Carga de gás (recarga)',
-  'Troca de capacitor', 'Troca do compressor', 'Troca da placa eletrônica', 'Troca do motor do ventilador', 'Troca do sensor',
-  'Desentupimento do dreno', 'Reparo de vazamento / solda', 'Troca ou reforma da tubulação', 'Desinstalação',
-  'Mudança (retirar e instalar)', 'Visita técnica / diagnóstico', SERVICO_OUTROS,
-];
-
-/** Serviços pedidos por equipamento (Pacote 63). Só da oportunidade: o prestador marca apenas o equipamento no cadastro. */
-export const SERVICOS_POR_EQUIPAMENTO = {
-  Geladeira: ['Não gela / gela pouco', 'Congela demais', 'Carga de gás', 'Troca do compressor', 'Troca do termostato / placa eletrônica', 'Borracha de vedação', 'Gelo excessivo (degelo)', 'Vazamento de água', 'Barulho', 'Não liga', SERVICO_OUTROS],
-  Freezer: ['Não congela', 'Carga de gás', 'Troca do compressor', 'Troca do termostato / controlador', 'Borracha de vedação', 'Gelo excessivo (degelo)', 'Vazamento de água', 'Barulho', 'Não liga', SERVICO_OUTROS],
-  Chopeira: ['Chopp quente / não gela', 'Higienização das linhas', 'Troca de mangueira / torneira', 'Regulagem de pressão (CO₂)', 'Carga de gás', 'Troca do compressor', 'Vazamento', 'Instalação', SERVICO_OUTROS],
-  'Câmara fria': ['Instalação', 'Manutenção preventiva', 'Carga de gás', 'Troca do compressor', 'Limpeza do evaporador / condensador', 'Degelo', 'Gaxeta e porta', 'Controlador / termostato', 'Dreno', SERVICO_OUTROS],
-  Balcão: ['Não gela', 'Carga de gás', 'Troca do compressor', 'Ventilador do evaporador', 'Controlador / termostato', 'Borracha de vedação', 'Gelo excessivo (degelo)', 'Limpeza do condensador', 'Vazamento de água', SERVICO_OUTROS],
-};
-
-/** Serviços que o dono pode pedir: cada equipamento tem a sua lista (Pacote 65: ar condicionado também); "Outro" equipamento = só "Outros". */
-export function servicosDisponiveis(equipamento = EQUIPAMENTO_AR) {
-  if (equipamento === EQUIPAMENTO_AR) return [...SERVICOS_AR_CONDICIONADO];
-  return [...(SERVICOS_POR_EQUIPAMENTO[equipamento] || [SERVICO_OUTROS])];
+/**
+ * Serviços que o dono pode pedir. Pacote 75: a lista é a MESMA do formulário do cliente (dominio/catalogo-servicos.js),
+ * editável pelo dono; sem catálogo, vale a lista padrão do código. Equipamento fora do catálogo ("Outro") = só "Outros".
+ */
+export function servicosDisponiveis(equipamento = EQUIPAMENTO_AR, catalogo = CATALOGO_PADRAO) {
+  return servicosDoEquipamento(catalogo, equipamento);
 }
 
 /** Equipamento mostrado ao prestador. Oportunidade antiga (sem o campo) só com serviços de ar condicionado é ar condicionado. */
@@ -126,14 +104,14 @@ export function prestadoresDosServicos(prestadores, { servicos, equipamento = EQ
  * Passo 1: equipamento, serviços, tipo, aparelhos, descrição e acesso (opcional).
  * Todo equipamento tem lista de serviços (ar condicionado: os 3 fixos; os outros: a lista do equipamento, com "Outros"). A descrição é opcional.
  */
-export function validarPassoServicos({ servicos, tipoAtendimento, aparelhos, descricao, equipamento = EQUIPAMENTO_AR, equipamentoOutro = '', acesso = '' }) {
+export function validarPassoServicos({ servicos, tipoAtendimento, aparelhos, descricao, equipamento = EQUIPAMENTO_AR, equipamentoOutro = '', acesso = '' }, catalogo = CATALOGO_PADRAO) {
   const erros = {};
   let nomeEquip = equipamento;
   if (equipamento === EQUIPAMENTO_OUTRO) {
     nomeEquip = texto(equipamentoOutro);
     if (nomeEquip.length < 2) erros.equipamento = 'Digite o nome do equipamento.';
     else if (nomeEquip.length > MAXIMO_SERVICO) erros.equipamento = `Máximo ${MAXIMO_SERVICO} letras.`;
-  } else if (!EQUIPAMENTOS.includes(equipamento)) erros.equipamento = 'Escolha o equipamento.';
+  } else if (!EQUIPAMENTOS.includes(equipamento) && !nomesDosEquipamentos(catalogo).includes(equipamento)) erros.equipamento = 'Escolha o equipamento.';
   const lista = [...new Set((servicos || []).map(texto).filter(Boolean))];
   if (lista.length === 0) erros.servicos = 'Escolha pelo menos um serviço.';
   else if (lista.length > MAXIMO_SERVICOS_POR_PEDIDO) erros.servicos = `No máximo ${MAXIMO_SERVICOS_POR_PEDIDO} serviços.`;

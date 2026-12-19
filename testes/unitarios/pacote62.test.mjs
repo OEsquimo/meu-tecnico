@@ -49,7 +49,7 @@ test('lista de serviços por equipamento: cada um tem a sua e "Outros" por últi
     assert.equal(l.at(-1), 'Outros', e);
     assert.equal(new Set(l).size, l.length, `${e}: sem repetição`);
   }
-  assert.ok(servicosDisponiveis('Chopeira').includes('Higienização das linhas'));
+  assert.ok(servicosDisponiveis('Chopeira').includes('Limpeza do sistema'));
   assert.deepEqual(servicosDisponiveis('Outro'), ['Outros']);
 });
 

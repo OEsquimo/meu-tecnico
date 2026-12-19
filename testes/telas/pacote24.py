@@ -9,7 +9,7 @@ Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote24.py
 import re
 import urllib.parse
 from playwright.sync_api import sync_playwright
-from _local import clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu, cliente_marcar
+from _local import clicar_acao, contar_acao, contar_menus, abrir_menu_do_aparelho, opcoes_do_menu, cliente_marcar, cliente_enviar
 from _quando import _abrir_dia, _abrir_no_mes, CALENDARIO, SELETOR
 
 BASE = "http://localhost:5173/?demo=1"
@@ -47,23 +47,23 @@ with sync_playwright() as p:
     cli.on("pageerror", lambda e: erros.append(str(e)))
     cli.goto(link); cli.wait_for_selector("#area-calendario"); cli.wait_for_timeout(500)
     ok("O que você precisa?" in cli.inner_text("body"), "o cliente vê 'O que você precisa?'")
-    ok(cli.locator('#area-aparelhos input[name="servico-0"]').count() == 4, "serviços fixos: Limpeza, Instalação, Manutenção e Outros")
-    cliente_marcar(cli, "Quarto", ("Instalação", "Limpeza"))
+    cliente_marcar(cli, "Ar condicionado", ("Instalação", "Limpeza"), btus="12000")
+    ok(cli.locator('#area-aparelhos input[name="servico-0"]').count() == 3, "ar condicionado: 3 serviços em destaque (Limpeza, Instalação, Manutenção preventiva)")
     ok(cli.locator('#area-aparelhos input[name="servico-0"]:checked').count() == 2, "pode marcar vários serviços no mesmo aparelho")
     cli.locator("[data-acao=dia]:not([disabled])").first.click(); cli.wait_for_timeout(300)
     cli.locator("[data-acao=hora]").first.click(); cli.wait_for_timeout(400)
     cli.fill("input[name=nome]", "Cláudia"); cli.fill("input[name=whatsapp]", "81 99999-1234")
-    cli.fill("input[name=rua]", "Rua A"); cli.fill("input[name=numero]", "10"); cli.fill("input[name=cidade]", "Recife")
-    cli.click("#form-pedido [type=submit]"); cli.wait_for_timeout(600)
+    cli.fill("input[name=rua]", "Rua A"); cli.fill("input[name=numero]", "10"); cli.fill("input[name=bairro]", "Centro"); cli.fill("input[name=cidade]", "Recife"); cli.fill("input[name=uf]", "PE")
+    cliente_enviar(cli)
     zap = urllib.parse.unquote(cli.get_attribute("#enviar-pedido", "href"))
-    ok("❄️ Quarto: Limpeza, Instalação" in zap, "a mensagem leva o aparelho e os serviços dele (❄️)")
+    ok("❄️ Ar condicionado 12.000 BTUs: Limpeza, Instalação" in zap, "a mensagem leva o aparelho e os serviços dele (❄️)")
     ok(zap.index("📱") < zap.index("❄️"), "❄️ vem depois do WhatsApp")
     ok("— Técnico: abrir no app\n\nhttp" in zap, "o link do app fica separado, no fim, por uma linha em branco")
     link_app = re.search(r"https?://\S+#/agendar\?\S+", zap).group(0)
 
     # C) Agendar
     pag.goto(link_app); pag.wait_for_timeout(2500)
-    ok("Aparelhos: Quarto: Limpeza, Instalação" in pag.inner_text("body"), "Agendar mostra os aparelhos do pedido no aviso")
+    ok("Aparelhos: Ar condicionado 12.000 BTUs: Limpeza, Instalação" in pag.inner_text("body"), "Agendar mostra os aparelhos do pedido no aviso")
 
     # D) cancelado de hoje aparece na Agenda de hoje
     pag.evaluate("location.hash='#/agendar'"); pag.wait_for_timeout(900)

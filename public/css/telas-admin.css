@@ -314,3 +314,40 @@
   gap: 10px;
   font-weight: 600;
 }
+
+/* Pacote 75: serviços marcáveis por linha, "Outros serviços" recolhível e a caixa "Autorizo" da página do cliente */
+.marcar-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-neutra-fundo);
+}
+.marcar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--toque-minimo);
+  padding: 6px 12px;
+  border: 1.5px solid var(--cor-borda-campo);
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-cartao);
+  font-weight: 700;
+  cursor: pointer;
+}
+.marcar input { width: 22px; height: 22px; flex: none; accent-color: var(--cor-primaria); }
+.marcar:has(input:checked) { border-color: var(--cor-primaria); background: var(--cor-primaria-clara); }
+.marcar--autorizo { align-items: flex-start; font-weight: 600; }
+.recolhivel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--toque-minimo);
+  padding: 0 14px;
+  border: 1.5px solid var(--cor-primaria);
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-primaria-clara);
+  color: var(--cor-primaria);
+  font-weight: 800;
+}

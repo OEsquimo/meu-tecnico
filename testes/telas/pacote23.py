@@ -10,7 +10,7 @@ import re
 import urllib.parse
 from playwright.sync_api import sync_playwright
 from _quando import escolher_quando
-from _local import cliente_marcar
+from _local import cliente_marcar, cliente_enviar
 
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
@@ -69,7 +69,7 @@ with sync_playwright() as p:
     cli.click("#form-pedido [type=submit]"); cli.wait_for_timeout(400)
     ok("Informe o número" in cli.inner_text("body"), "sem número não envia")
     cli.fill("input[name=numero]", "120"); cli.fill("input[name=referencia]", "portão azul")
-    cli.click("#form-pedido [type=submit]"); cli.wait_for_timeout(600)
+    cliente_enviar(cli)
     zap = urllib.parse.unquote(cli.get_attribute("#enviar-pedido", "href"))
     ok("📍 Rua das Flores, 120 · Boa Viagem · Recife/PE" in zap and "📌 Referência: portão azul" in zap, "a mensagem leva endereço e referência")
     ok("google.com/maps?q=-8.05,-34.9" in zap, "veio do GPS: a mensagem leva o link do mapa")
@@ -84,7 +84,7 @@ with sync_playwright() as p:
     cli.click("dialog[open] [data-escolha=sim]"); cli.wait_for_timeout(1500)
     cli.fill("input[name=nome]", "Cláudia"); cli.fill("input[name=whatsapp]", "81 99999-1234"); cli.fill("input[name=numero]", "5")
     cli.fill("input[name=rua]", "Avenida Outra")
-    cli.click("#form-pedido [type=submit]"); cli.wait_for_timeout(600)
+    cliente_enviar(cli)
     zap2 = urllib.parse.unquote(cli.get_attribute("#enviar-pedido", "href"))
     ok("Avenida Outra" in zap2 and "google.com/maps" not in zap2, "mudou a rua depois do GPS: o ponto do mapa sai da mensagem")
 

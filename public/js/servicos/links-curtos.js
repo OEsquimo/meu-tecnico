@@ -42,10 +42,11 @@ export function usaLinkCurto() {
 
 const emDias = (n) => new Date(Date.now() + n * 86400000);
 
-async function criar({ tipo, empresaId, consulta, origem = null, vidaDias }) {
+async function criar({ tipo, empresaId, consulta, origem = null, catalogo = '', vidaDias }) {
   const codigo = gerarCodigoCurto();
   const dados = { tipo, empresaId, consulta, criadoEm: AGORA, expiraEm: emDias(vidaDias) };
   if (origem) dados.origem = origem;
+  if (catalogo) dados.catalogo = catalogo; // Pacote 75: equipamentos e serviços que a página do cliente oferece
   await gravar([operacao.criar(`${COLECAO}/${codigo}`, dados)]);
   return codigo;
 }
@@ -55,10 +56,10 @@ async function criar({ tipo, empresaId, consulta, origem = null, vidaDias }) {
  * @param {object} p  { base, empresaId, empresa, whatsapp, servicos, dias, geradoEm }
  */
 export async function linkDeHorariosParaEnviar(p) {
-  const { empresaId, ...resto } = p;
+  const { empresaId, catalogo = '', ...resto } = p;
   if (usaLinkCurto() && empresaId) {
     try {
-      const codigo = await criar({ tipo: 'horarios', empresaId, consulta: consultaDoLinkDeHorarios(resto), vidaDias: VIDA_LINK_HORARIOS_DIAS });
+      const codigo = await criar({ tipo: 'horarios', empresaId, consulta: consultaDoLinkDeHorarios(resto), catalogo, vidaDias: VIDA_LINK_HORARIOS_DIAS });
       return linkCurtoDeHorarios(p.base, codigo);
     } catch { /* usa o link comprido */ }
   }
@@ -129,5 +130,5 @@ export async function lerLinkCurto(codigo) {
   }
   if (!doc || typeof doc.consulta !== 'string') return null;
   const vencido = doc.expiraEm instanceof Date && doc.expiraEm.getTime() < Date.now();
-  return { tipo: doc.tipo, empresaId: doc.empresaId || '', consulta: doc.consulta, origem: doc.origem || '', vencido };
+  return { tipo: doc.tipo, empresaId: doc.empresaId || '', consulta: doc.consulta, origem: doc.origem || '', catalogo: typeof doc.catalogo === 'string' ? doc.catalogo : '', vencido };
 }
