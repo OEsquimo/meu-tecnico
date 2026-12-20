@@ -135,7 +135,7 @@ with sync_playwright() as p:
     ok("Autorizo Frio Certo Refrigeração a usar meus dados" in t, "o texto de autorização cita a empresa")
     ok(cli.locator("#botao-enviar-pedido").is_disabled() and cli.locator("[data-acao=editar]").count() == 4, "'Enviar pedido' começa desligado; Editar em cada aparelho, no dia e nos dados")
     cli.locator("[data-acao=editar][data-para=passo-servico][data-aparelho='1']").click(); cli.wait_for_timeout(400)
-    ok("Aparelho 2 · 1 de 2" in cli.inner_text("body"), "Editar um aparelho abre o primeiro passo dele")
+    ok("3 de 7" in cli.inner_text("body") and "Aparelho 2" in cli.inner_text("body"), "Editar um aparelho abre o primeiro passo dele")
     cli.click("[data-acao=passo-avancar]"); cli.wait_for_timeout(300)
     cli.click("[data-acao=passo-avancar]"); cli.wait_for_selector("#autorizo")
     ok("Confirme seu pedido" in cli.inner_text("body"), "terminou de editar o aparelho: volta direto para a conferência")

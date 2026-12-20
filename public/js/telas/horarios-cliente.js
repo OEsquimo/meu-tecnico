@@ -18,7 +18,7 @@
 
 import { html, mostrar, aoClicar, levarAte, comCarregando } from '../nucleo/ui.js';
 import { botao, aviso, estadoVazio } from '../nucleo/componentes.js';
-import { criarPassos } from './_pedido-passos.js';
+import { criarPassos, resumoBloco } from './_pedido-passos.js';
 import { icone } from '../nucleo/icones.js';
 import { mesVizinho } from '../dominio/agenda.js';
 import { calendarioDoMes } from './calendario-comum.js';
@@ -172,22 +172,22 @@ export default async function montar(ctx) {
     mostrar(raiz, passos.molduraDaConferencia({
       titulo: 'Confirme seu pedido',
       corpo: html`
-        <section class="cartao pilha" aria-label="Seu pedido">
-          ${aparelhos.length > 0 && html`
-            <h2 class="resumo-pedido__titulo">Aparelhos e serviços</h2>
-            ${aparelhos.map((a, i) => html`<div class="resumo-pedido__linha">${icone('aparelho', 20)}<span><strong>${nomeSugeridoDoAparelho(i)} · ${titulosDoAparelhoDoPedido(a)}</strong><br>${textoDosServicosDoAparelho(a)}${a.dificuldade ? ` · Dificuldade: ${ACESSOS[a.dificuldade]}` : ''}</span>${botao({ texto: 'Editar', variante: 'fantasma', pequeno: true, acao: 'editar', dados: { para: 'passo-servico', aparelho: i } })}</div>`)}`}
-          ${!modoDono && html`
-            <div class="linha linha--entre"><h2 class="resumo-pedido__titulo">Quando</h2>${botao({ texto: 'Editar', variante: 'fantasma', pequeno: true, acao: 'editar', dados: { para: 'passo-dia' } })}</div>
-            <div class="resumo-pedido__linha">${icone('agenda', 20)}<span>${formatarDiaExtenso(dia)} às ${hora}</span></div>`}
-          <div class="linha linha--entre"><h2 class="resumo-pedido__titulo">Seus dados</h2>${botao({ texto: 'Editar', variante: 'fantasma', pequeno: true, acao: 'editar', dados: { para: 'passo-dados' } })}</div>
-          <div class="resumo-pedido__linha">${icone('clientes', 20)}<span>${nomeCliente}</span></div>
-          <div class="resumo-pedido__linha">${icone('whatsapp', 20)}<span>${formatarTelefone(whatsappCliente)}</span></div>
-          <div class="resumo-pedido__linha">${icone('local', 20)}<span>${linhaDoEndereco(endereco)}${referencia ? ` · Ref.: ${referencia}` : ''}</span></div>
-          <label class="marcar marcar--autorizo"><input type="checkbox" id="autorizo" /><span class="marcar__texto">${autorizo}</span></label>
-        </section>`,
-      rodape: html`
-        ${botao({ texto: 'Enviar pedido', bloco: true, acao: 'enviar-pedido', id: 'botao-enviar-pedido', desabilitado: true })}
+        ${aparelhos.map((a, i) => resumoBloco({
+    titulo: `${nomeSugeridoDoAparelho(i)} · ${titulosDoAparelhoDoPedido(a)}`,
+    texto: textoDosServicosDoAparelho(a),
+    sub: a.dificuldade ? `Dificuldade: ${ACESSOS[a.dificuldade]}` : '',
+    editar: { para: 'passo-servico', aparelho: i, rotulo: nomeSugeridoDoAparelho(i) },
+  }))}
+        ${!modoDono && resumoBloco({ titulo: 'Quando', texto: `${formatarDiaExtenso(dia)} às ${hora}`, editar: { para: 'passo-dia' } })}
+        ${resumoBloco({
+    titulo: 'Seus dados',
+    texto: `${nomeCliente} · ${formatarTelefone(whatsappCliente)}`,
+    sub: `${linhaDoEndereco(endereco)}${referencia ? ` · Ref.: ${referencia}` : ''}`,
+    editar: { para: 'passo-dados' },
+  })}
+        <label class="marcar marcar--autorizo"><input type="checkbox" id="autorizo" /><span class="marcar__texto">${autorizo}</span></label>
         <p class="campo__ajuda">Depois de enviar, você toca no botão do WhatsApp para mandar o resumo ${modoDono ? 'ao Meu Técnico' : 'à empresa'}.</p>`,
+      rodape: botao({ texto: 'Enviar pedido', bloco: true, acao: 'enviar-pedido', id: 'botao-enviar-pedido', desabilitado: true }),
     }));
     window.scrollTo(0, 0);
     const caixa = raiz.querySelector('#autorizo');
