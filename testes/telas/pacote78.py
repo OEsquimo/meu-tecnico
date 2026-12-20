@@ -54,7 +54,7 @@ with sync_playwright() as p:
     ok("12.000 BTUs: Limpeza" in pag.inner_text("#area-pedido"), "o aviso mostra o pedido original (12.000 BTUs, Limpeza)")
     pag.click("[data-acao=editar-pedido]"); pag.wait_for_selector(".folha"); pag.wait_for_timeout(400)
     t = pag.inner_text("body")
-    ok("Editar pedido do cliente" in t and "Aparelho 1 · 1 de 2" in t and pag.locator("[data-acao=passo-voltar]").count() == 0, "abre os passos, no primeiro (sem 'Voltar')")
+    ok("Editar pedido do cliente" in t and "1 de 3" in t and "Aparelho 1" in t and pag.locator("[data-acao=passo-voltar]").count() == 0, "abre os passos, no primeiro (sem 'Voltar')")
     ok(pag.locator('input[name="equipamento-0"][value="Ar condicionado"]').is_checked() and pag.locator('input[name="btus-0"][value="12000"]').is_checked(), "equipamento e capacidade já vêm marcados")
     # ✕ mantém o original
     pag.click("[data-acao=passo-fechar]"); pag.wait_for_selector("dialog[open]")

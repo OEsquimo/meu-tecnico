@@ -50,6 +50,7 @@
 .folha__barra { height: 6px; margin: 10px 0 4px; border-radius: 3px; background: var(--cor-borda); overflow: hidden; }
 .folha__barra i { display: block; height: 100%; border-radius: 3px; background: var(--cor-primaria); }
 .folha__marca { margin: 6px 0 0; font-size: 13px; color: var(--cor-texto-suave); }
+.folha__aparelho { margin: 2px 0 0; font-size: 13px; font-weight: 700; color: var(--cor-texto-suave); }
 .folha__titulo { margin: 8px 0 14px; font-size: 22px; line-height: 1.25; }
 .folha__form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .folha__corpo { flex: 1; padding-bottom: 16px; }
@@ -65,3 +66,12 @@
 }
 .folha__dica { margin: 0; min-height: 0; font-size: 13px; text-align: center; color: var(--cor-erro); }
 .folha__dica:empty { display: none; }
+
+/* ---- Pacote 79: conferência do pedido em blocos de largura inteira ---- */
+.resumo-bloco { padding: 12px 14px; border: 1px solid var(--cor-borda); border-radius: 14px; background: var(--cor-cartao); }
+.resumo-bloco__topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.resumo-bloco__titulo { margin: 0; font-size: 15px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.resumo-bloco__editar { flex: none; font-size: 14px; font-weight: 700; color: var(--cor-primaria); background: none; border: 0; padding: 2px 0; cursor: pointer; }
+.resumo-bloco__texto { margin: 4px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.resumo-bloco__sub { margin: 3px 0 0; font-size: 13px; color: var(--cor-texto-suave); overflow-wrap: anywhere; }
+

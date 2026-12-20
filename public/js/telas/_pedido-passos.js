@@ -1,7 +1,8 @@
 // =============================================================================
 // COMPONENTE: formulário do pedido em passos (Pacote 78)
 // =============================================================================
-// Um passo por tela, em "folha" que ocupa a página inteira: Voltar, contador ("Aparelho 1 · 1 de 2"), ✕ e barra de progresso.
+// Um passo por tela, em "folha" que ocupa a página inteira: Voltar, contador corrido ("3 de 5"), ✕ e barra de progresso;
+// nos passos de aparelho aparece também "Aparelho 2" em letra pequena.
 // O "Próximo" só acende com o passo completo; a linha vermelha embaixo diz o que falta.
 //   Por aparelho (2 passos): 1) equipamento (+ capacidade em BTUs, só ar condicionado)  2) serviços (lista única) + dificuldade
 //                            de acesso (opcional) + "+ Outro aparelho" e "Continuar".
@@ -20,10 +21,23 @@ import {
 import { BTUS_COMUNS } from '../nucleo/constantes.js';
 import { obterLocalizacao, buscarPorCoordenadas } from '../servicos/cep.js';
 
+/** Bloco da conferência (Pacote 79): título em negrito com "Editar" à direita, texto e linha pequena, em largura inteira. */
+export function resumoBloco({ titulo, texto = '', sub = '', editar = null }) {
+  return html`
+    <section class="resumo-bloco">
+      <div class="resumo-bloco__topo">
+        <h2 class="resumo-bloco__titulo">${titulo}</h2>
+        ${editar && html`<button type="button" class="resumo-bloco__editar" data-acao="editar" data-para="${editar.para}" data-aparelho="${editar.aparelho ?? ''}" aria-label="Editar: ${editar.rotulo || titulo}">Editar</button>`}
+      </div>
+      ${texto && html`<p class="resumo-bloco__texto">${texto}</p>`}
+      ${sub && html`<p class="resumo-bloco__sub">${sub}</p>`}
+    </section>`;
+}
+
 export const novoBloco = () => ({ equipamento: '', equipamentoOutro: '', btus: '', btusOutra: '', servicos: [], outros: '', dificuldade: '' });
 
 /** Cabeçalho comum de todas as telas em passos (também usado pela conferência). */
-export function moldura({ topo, progresso, titulo, corpo, rodape, formulario = false, voltar = true, marca = '' }) {
+export function moldura({ topo, progresso, titulo, corpo, rodape, formulario = false, voltar = true, marca = '', aparelho = '' }) {
   const miolo = html`<div class="folha__corpo pilha">${corpo}</div><div class="folha__rodape">${rodape}</div>`;
   return html`
     <div class="folha">
@@ -34,6 +48,7 @@ export function moldura({ topo, progresso, titulo, corpo, rodape, formulario = f
       </div>
       <div class="folha__barra" role="progressbar" aria-valuenow="${Math.round(progresso)}" aria-valuemin="0" aria-valuemax="100"><i data-progresso="${Math.round(progresso)}"></i></div>
       ${marca && html`<p class="folha__marca">${marca}</p>`}
+      ${aparelho && html`<p class="folha__aparelho">${aparelho}</p>`}
       <h1 class="folha__titulo" id="titulo-da-tela" tabindex="-1">${titulo}</h1>
       ${formulario
     ? html`<form id="form-pedido" class="folha__form" novalidate><div data-erros-gerais></div>${miolo}</form>`
@@ -76,13 +91,14 @@ export function criarPassos(cfg) {
     return lista;
   }
   const mesmo = (a, b) => a.t === b.t && (a.i || 0) === (b.i || 0);
+  /** Contador corrido: "3 de 5". O total cresce quando o cliente adiciona outro aparelho (+2 passos). */
   function rotuloDoPasso(p) {
-    if (p.t === 'eq') return `Aparelho ${p.i + 1} · 1 de 2`;
-    if (p.t === 'sv') return `Aparelho ${p.i + 1} · 2 de 2`;
-    const g = geral();
-    const k = g.findIndex((x) => x.t === p.t);
-    return g.length > 1 ? `${g[k].rotulo} · ${k + 1} de ${g.length}` : g[k].rotulo;
+    const lista = sequencia();
+    const k = lista.findIndex((x) => mesmo(x, p));
+    return `${Math.max(k, 0) + 1} de ${lista.length}`;
   }
+  /** Linha pequena sob a barra nos passos de aparelho: "Aparelho 2". */
+  const aparelhoDoPasso = (p) => (p.t === 'eq' || p.t === 'sv' ? `Aparelho ${p.i + 1}` : '');
   function progresso(p) {
     const lista = sequencia();
     const k = lista.findIndex((x) => mesmo(x, p));
@@ -223,7 +239,7 @@ export function criarPassos(cfg) {
     : html`<button class="botao botao--bloco" type="button" data-acao="passo-avancar" data-avancar disabled>${tela.proximoTexto}</button>`}`;
     mostrar(raiz, moldura({
       topo: rotuloDoPasso(passo), progresso: progresso(passo), titulo: tela.titulo, corpo: tela.corpo, rodape, formulario: Boolean(tela.enviar),
-      voltar: anterior() !== null, marca,
+      voltar: anterior() !== null, marca, aparelho: aparelhoDoPasso(passo),
     }));
     raiz.querySelector('.folha__barra i')?.style.setProperty('width', `${Math.round(progresso(passo))}%`);
     if (passo.t === 'qd') quando.aoMontar?.();
