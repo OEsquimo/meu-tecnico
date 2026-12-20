@@ -17,7 +17,7 @@ export const FORMATO_BACKUP = 'meu-tecnico-backup';
 
 /** Campos que cada coleção aceita (iguais aos permitidos em firestore.rules). */
 export const CAMPOS_PERMITIDOS = {
-  tiposServico: ['nome', 'geraRetorno', 'retornoPadraoMeses', 'duracaoMin', 'ativo', 'ordem'],
+  tiposServico: ['nome', 'geraRetorno', 'retornoPadraoMeses', 'duracaoMin', 'ativo', 'ordem', 'equipamento'],
   clientes: ['nome', 'whatsapp', 'observacoes', 'enderecos', 'criadoEm', 'atualizadoEm', 'criadoPor', 'arquivado'],
   aparelhos: ['clienteId', 'enderecoId', 'tipo', 'btus', 'nome', 'descricao', 'ativo', 'criadoEm', 'atualizadoEm'],
   servicos: [

@@ -26,6 +26,7 @@
 //     tira só deste agendamento; excluir o cadastro é na ficha do cliente.
 // =============================================================================
 
+import { rotuloDoTipo } from '../dominio/catalogo-servicos.js';
 import { html, mostrar, aoClicar, aoEnviar, lerCampos, mostrarErrosNosCampos, limparErrosGerais, comCarregando, esperarDigitar, toast, escolher, confirmar, levarAte, mostrarErro } from '../nucleo/ui.js';
 import { cabecalho, botao, aviso, avatar, estadoVazio, esqueletos, campoTextoLongo, campoPilulas, selo } from '../nucleo/componentes.js';
 import { criarTipo } from '../servicos/tiposServico.js';
@@ -537,8 +538,8 @@ export default async function montar(ctx) {
     try { await carregarAparelhos(); } catch (erro) { toast(traduzirErro(erro), 'erro'); }
     if (r.usarCliente) { desenharCliente(); redesenharTudo(); confirmarPedidoPorAparelho(); return; }
     // Pacote 77: serviço do pedido sem tipo na empresa vira tipo (sem retorno), para entrar já no aparelho.
-    for (const nome of servicosSemTipo(p.aparelhos, tiposAtivos())) {
-      try { await criarTipo(usuario.empresaId, { nome, geraRetorno: false, retornoPadraoMeses: 0 }); } catch { /* sem permissão: fica na observação */ }
+    for (const { nome, equipamento } of servicosSemTipo(p.aparelhos, tiposAtivos())) {
+      try { await criarTipo(usuario.empresaId, { nome, geraRetorno: false, retornoPadraoMeses: 0, equipamento }); } catch { /* sem permissão: fica na observação */ }
     }
     for (const gp of gruposDoPedido(p.aparelhos, r.aparelhoIds, tiposAtivos())) {
       let g = estado.grupos.find((x) => x.aparelhoId === gp.aparelhoId);
@@ -1002,7 +1003,7 @@ export default async function montar(ctx) {
     }
     const tipoId = await escolher({
       titulo: 'Qual serviço?',
-      opcoes: tipos.map((t) => ({ id: t.id, rotulo: `${t.nome} · ${textoDoRetorno(t)}` })),
+      opcoes: tipos.map((t) => ({ id: t.id, rotulo: `${rotuloDoTipo(t)} · ${textoDoRetorno(t)}` })),
     });
     if (!tipoId) return;
     const s = novoServico({ tipoId });
@@ -1046,7 +1047,7 @@ export default async function montar(ctx) {
     const tipoId = await escolher({
       titulo: 'Qual serviço?',
       mensagem: 'Toque no serviço. Técnico e observações continuam.',
-      opcoes: tipos.map((t) => ({ id: t.id, rotulo: `${t.id === s.tipoId ? '✓ ' : ''}${t.nome} · ${textoDoRetorno(t)}` })),
+      opcoes: tipos.map((t) => ({ id: t.id, rotulo: `${t.id === s.tipoId ? '✓ ' : ''}${rotuloDoTipo(t)} · ${textoDoRetorno(t)}` })),
     });
     if (!tipoId) return;
     // Pacote 45: sem a pergunta "Quanto tempo vai levar?": vale o tempo padrão do serviço escolhido.

@@ -30,7 +30,8 @@ import {
   lerLinkDeHorarios, periodoDoHorario, mensagemDoPedido, enderecoBaseDoApp,
   servicosDosAparelhos, textoDoAparelhoDoPedido, textoDosServicosDoAparelho, titulosDoAparelhoDoPedido, nomeSugeridoDoAparelho,
 } from '../dominio/link-horarios.js';
-import { CATALOGO_PADRAO, decodificarCatalogo, ACESSOS } from '../dominio/catalogo-servicos.js';
+import { CATALOGO_PADRAO, decodificarCatalogo, ACESSOS, orcamentoDoPedido } from '../dominio/catalogo-servicos.js';
+import { formatarReais } from '../dominio/dinheiro.js';
 import { carregarEstilos, mostrarErroComTentar } from './servicos-comum.js';
 import { lerLinkCurto, linkDoPedidoParaEnviar } from '../servicos/links-curtos.js';
 
@@ -185,6 +186,7 @@ export default async function montar(ctx) {
     sub: `${linhaDoEndereco(endereco)}${referencia ? ` · Ref.: ${referencia}` : ''}`,
     editar: { para: 'passo-dados' },
   })}
+        ${!modoDono && orcamentoHtml(aparelhos)}
         <label class="marcar marcar--autorizo"><input type="checkbox" id="autorizo" /><span class="marcar__texto">${autorizo}</span></label>
         <p class="campo__ajuda">Depois de enviar, você toca no botão do WhatsApp para mandar o resumo ${modoDono ? 'ao Meu Técnico' : 'à empresa'}.</p>`,
       rodape: botao({ texto: 'Enviar pedido', bloco: true, acao: 'enviar-pedido', id: 'botao-enviar-pedido', desabilitado: true }),
@@ -194,6 +196,20 @@ export default async function montar(ctx) {
     const enviarBtn = raiz.querySelector('#botao-enviar-pedido');
     caixa.addEventListener('change', () => { enviarBtn.disabled = !caixa.checked; });
     pedidoConfirmando = { aparelhos, r };
+  }
+
+  /** Orçamento estimado (Pacote 80): só o cliente vê; o preço de cada serviço em cada aparelho; sem preço = "a combinar". */
+  function orcamentoHtml(aparelhos) {
+    const o = orcamentoDoPedido(aparelhos, catalogo);
+    const valor = (centavos) => (centavos === null ? 'a combinar' : formatarReais(centavos));
+    const total = !o.temPreco ? 'a combinar' : `${formatarReais(o.totalCentavos)}${o.temACombinar ? ' + a combinar' : ''}`;
+    return html`
+      <section class="orcamento" aria-label="Orçamento estimado">
+        <h2 class="orcamento__titulo">Orçamento estimado</h2>
+        ${o.linhas.map((l) => html`<div class="orcamento__linha"><span>${nomeSugeridoDoAparelho(l.aparelho)} · ${l.servico === 'Outros' ? 'Outros' : l.servico}</span><span class="orcamento__valor">${valor(l.centavos)}</span></div>`)}
+        <div class="orcamento__linha orcamento__linha--total"><span>Total</span><span class="orcamento__valor">${total}</span></div>
+        <p class="orcamento__aviso">Valor estimado. O técnico confirma depois de avaliar o aparelho.</p>
+      </section>`;
   }
 
   /** Grava o pedido (link curto) e mostra o botão do WhatsApp. */

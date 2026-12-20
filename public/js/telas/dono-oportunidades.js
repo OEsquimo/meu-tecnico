@@ -56,7 +56,7 @@ export default async function montar(ctx) {
       <div class="pilha">
         ${!selecionando && botao({ texto: 'Nova oportunidade', href: '#/dono/oportunidades/nova', bloco: true })}
         ${!selecionando && botao({ texto: 'Enviar formulário ao cliente', variante: 'secundario', bloco: true, acao: 'formulario' })}
-        ${!selecionando && botao({ texto: 'Serviços por equipamento', variante: 'secundario', bloco: true, href: '#/dono/servicos-equipamento' })}
+        ${!selecionando && botao({ texto: 'Tipos de serviço', variante: 'secundario', bloco: true, href: '#/dono/tipos-servico' })}
         ${chips.length > 1 && !selecionando && html`<div class="chips chips--linha" role="tablist">${chips.map(([id, texto]) => chip(id, texto))}</div>`}
         ${aba === 'historico'
           ? html`<p class="texto-suave">Registro em texto, sem dados do cliente.</p><div class="pilha">${historico.map((h) => { const l = linhasDoHistorico(h); return itemLista({ titulo: l.titulo, sub: l.sub }); })}</div>`

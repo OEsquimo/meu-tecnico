@@ -1,9 +1,9 @@
 """
-PACOTE 78 — formulário do pedido em passos: "Editar pedido" do administrador e do dono + botão "Serviços por equipamento" do dono.
+PACOTE 78 — formulário do pedido em passos: "Editar pedido" do administrador e do dono + botão "Tipos de serviço" do dono.
  A) Administrador: aviso "Pedido do cliente" → "Editar pedido" abre os passos já preenchidos; muda capacidade, serviço, 2º aparelho e
     WhatsApp; "Salvar pedido" volta ao Agendar com o pedido corrigido no lugar do original. ✕ → "Sair do pedido?" mantém o original.
  B) Dono: nova oportunidade vinda do pedido → "Editar pedido" → muda a dificuldade → volta com o pedido corrigido.
- C) Dono: "Serviços por equipamento" é botão com borda na tela de Oportunidades.
+ C) Dono: "Tipos de serviço" é botão com borda na tela de Oportunidades.
 Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote78.py
 """
 import urllib.parse
@@ -48,6 +48,9 @@ with sync_playwright() as p:
     # ---------------- A) administrador ----------------
     pag = entrar(nav, "demo@meutecnico.app")
     ir = lambda h: (pag.evaluate(f"location.hash='#{h}'"), pag.wait_for_timeout(1500))
+    # Pacote 80: o formulário do administrador só tem os equipamentos que ele cadastrou em "Tipos de serviço"; este teste usa a Geladeira.
+    ir("/tipos-servico"); pag.click("text=+ Adicionar equipamento"); pag.wait_for_selector("dialog[open] .janela__opcao")
+    pag.locator("dialog[open] .janela__opcao", has_text="Geladeira").first.click(); pag.wait_for_timeout(4500)
     ir("/agendar?" + consulta())
     pag.wait_for_selector("#area-pedido")
     ok("Editar pedido" in pag.inner_text("#area-pedido") or pag.locator("[data-acao=editar-pedido]").count() == 1, "o aviso do pedido tem o botão 'Editar pedido'")
@@ -95,10 +98,10 @@ with sync_playwright() as p:
     dono.click("#form-pedido [type=submit]"); dono.wait_for_selector("#form-op"); dono.wait_for_timeout(800)
     ok("dono/oportunidades/nova" in dono.url and dono.locator('input[name=acesso][value=dificil]').is_checked(), "dono: volta à nova oportunidade com a dificuldade corrigida")
 
-    # ---------------- C) botão "Serviços por equipamento" ----------------
+    # ---------------- C) botão "Tipos de serviço" ----------------
     dono.evaluate("location.hash='#/dono/oportunidades'"); dono.wait_for_timeout(1500)
-    b = dono.locator("a:has-text('Serviços por equipamento'), button:has-text('Serviços por equipamento')").first
-    ok("botao--secundario" in (b.get_attribute("class") or "") and "botao--fantasma" not in (b.get_attribute("class") or ""), "dono: 'Serviços por equipamento' é um botão com borda (não texto solto)")
+    b = dono.locator("a:has-text('Tipos de serviço'), button:has-text('Tipos de serviço')").first
+    ok("botao--secundario" in (b.get_attribute("class") or "") and "botao--fantasma" not in (b.get_attribute("class") or ""), "dono: 'Tipos de serviço' é um botão com borda (não texto solto)")
 
     ok(not erros, f"sem erros de JavaScript ({erros})")
     nav.close()

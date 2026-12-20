@@ -10,6 +10,7 @@
 //     ou excluir o agendamento.
 // =============================================================================
 
+import { rotuloDoTipo } from '../dominio/catalogo-servicos.js';
 import { html, bruto, mostrar, aoClicar, confirmar, comCarregando, toast, mostrarErro, escolher, pedirTexto } from '../nucleo/ui.js';
 import { cabecalho, botao, selo, listaDeDados, esqueletos, aviso } from '../nucleo/componentes.js';
 import { podeVerValores, podeGerirClientes } from '../nucleo/permissoes.js';
@@ -447,7 +448,7 @@ export default async function montar(ctx) {
           const jaTem = linhas.filter((l) => l.id !== linha.id && l.aparelhoId === linha.aparelhoId && l.status === STATUS.AGENDADO).map((l) => l.tipoServicoId);
           const tipos = tiposAtivos().filter((t) => !jaTem.includes(t.id));
           if (tipos.length === 0) { toast('Não há outro tipo de serviço disponível.', 'erro'); return; }
-          const tipoId = await escolher({ titulo: 'Trocar para qual serviço?', opcoes: tipos.map((t) => ({ id: t.id, rotulo: `${t.nome} · ${textoDoRetorno(t)}` })) });
+          const tipoId = await escolher({ titulo: 'Trocar para qual serviço?', opcoes: tipos.map((t) => ({ id: t.id, rotulo: `${rotuloDoTipo(t)} · ${textoDoRetorno(t)}` })) });
           if (!tipoId || tipoId === linha.tipoServicoId) return;
           await corrigirServicoAdicionado({ empresaId: usuario.empresaId, servico: linha, tipo: sessao.tipos.find((t) => t.id === tipoId) });
           toast('Serviço corrigido.', 'sucesso');
@@ -507,7 +508,7 @@ export default async function montar(ctx) {
         if (escolha === 'pagamento') acoes['registrar-pagamento'](el);
         if (escolha === 'tipo') {
           const tipos = tiposAtivos();
-          const tipoId = await escolher({ titulo: 'Tipo de serviço', opcoes: tipos.map((t) => ({ id: t.id, rotulo: t.nome })) });
+          const tipoId = await escolher({ titulo: 'Tipo de serviço', opcoes: tipos.map((t) => ({ id: t.id, rotulo: rotuloDoTipo(t) })) });
           const tipo = tipos.find((t) => t.id === tipoId);
           if (!tipo || tipo.id === linha.tipoServicoId) return;
           if (!await confirmar({ titulo: `Trocar para "${tipo.nome}"?`, mensagem: 'O valor e os pagamentos não mudam. A média de tempo desse serviço no Desempenho passa a contar no novo tipo.', confirmar: 'Trocar', cancelar: 'Voltar' })) return;
@@ -794,7 +795,7 @@ export default async function montar(ctx) {
         if (tipos.length === 0) { toast('Este aparelho já tem todos os serviços disponíveis neste agendamento.', 'erro'); return; }
         const tipoId = await escolher({
           titulo: 'Qual serviço?',
-          opcoes: tipos.map((t) => ({ id: t.id, rotulo: `${t.nome} · ${textoDoRetorno(t)}` })),
+          opcoes: tipos.map((t) => ({ id: t.id, rotulo: `${rotuloDoTipo(t)} · ${textoDoRetorno(t)}` })),
         });
         if (!tipoId) return;
         await informarServicoNaVisita({
@@ -833,7 +834,7 @@ export default async function montar(ctx) {
         if (tipos.length === 0) { toast(tiposAtivos().length === 0 ? 'Não há tipo de serviço ativo.' : 'Este aparelho já tem todos os serviços disponíveis neste agendamento.', 'erro'); return; }
         const tipoId = await escolher({
           titulo: 'Qual serviço?',
-          opcoes: tipos.map((t) => ({ id: t.id, rotulo: `${t.nome} · ${textoDoRetorno(t)}` })),
+          opcoes: tipos.map((t) => ({ id: t.id, rotulo: `${rotuloDoTipo(t)} · ${textoDoRetorno(t)}` })),
         });
         if (!tipoId) return;
         await informarServicoNaVisita({

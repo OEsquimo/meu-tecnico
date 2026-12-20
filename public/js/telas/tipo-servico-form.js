@@ -1,9 +1,10 @@
 // =============================================================================
-// TELA: Tipo de serviço (novo e editar) — rotas /tipos-servico/novo e /tipos-servico/:id
+// TELA: Tipo de serviço (novo e editar) — rotas /tipos-servico/novo e /tipos-servico/:id (administrador)
+//                                         e /dono/tipos-servico/novo e /dono/tipos-servico/:id (dono)
 // =============================================================================
-// Campos: nome, valor padrão (opcional), duração padrão (minutos), "gera retorno" (interruptor), prazo padrão (3/4/6/12 meses),
-// ativo (só ao editar). O prazo só aparece quando "gera retorno" está ligado.
-// Excluir um tipo não altera o histórico: o nome fica copiado em cada serviço.
+// Administrador: nome, equipamento, preço (opcional), duração, "gera retorno" (+ prazo) e ativado.
+// Dono (lista padrão do app): só nome, equipamento e ativado (sem preço, retorno nem duração).
+// Excluir um tipo não altera o histórico: o nome fica copiado em cada serviço. Desativado = some para o cliente, continua na lista.
 // =============================================================================
 
 import { html, mostrar, aoEnviar, aoClicar, lerCampos, mostrarErrosNosCampos, limparErrosGerais, comCarregando, confirmar, toast, avancarEntreCampos } from '../nucleo/ui.js';
@@ -11,116 +12,145 @@ import { cabecalho, campoTexto, campoPilulas, interruptor, botao, estadoVazio } 
 import { traduzirErro } from '../nucleo/erros.js';
 import { empresaId } from '../nucleo/sessao.js';
 import { criarTipo, atualizarTipo, excluirTipo } from '../servicos/tiposServico.js';
+import { catalogoPadraoDoApp, gravarCatalogoPadrao } from '../servicos/catalogo.js';
 import { validarTipoServico } from '../dominio/validacoes.js';
 import { listarPrecos, definirPreco } from '../servicos/precos.js';
 import { reaisParaCentavos, centavosParaCampo } from '../dominio/dinheiro.js';
 import { MAXIMO_CENTAVOS } from '../dominio/valores.js';
+import {
+  EQUIPAMENTO_AR, equipamentoDoTipo, mesmoNome, normalizarCatalogo, nomesDosEquipamentos, validarNomeDoServico, todosOsServicos,
+  adicionarEquipamento, adicionarServico, excluirServico, editarServicoDoCatalogo, MAXIMO_NOME_EQUIPAMENTO, MAXIMO_NOME_SERVICO,
+} from '../dominio/catalogo-servicos.js';
 import { PRAZOS_RETORNO_MESES, DURACAO_PADRAO_MIN } from '../nucleo/constantes.js';
 
-export default async function montar({ raiz, params, sessao, ir }) {
+export default async function montar(ctx) {
+  const { raiz, params, sessao, ir, consulta } = ctx;
+  const doDono = ctx.extras?.escopo === 'dono';
+  const lista = doDono ? '/dono/tipos-servico' : '/tipos-servico';
   const novo = !params.id;
-  const tipo = novo ? null : sessao.tipos.find((t) => t.id === params.id);
 
-  // Endereço de um tipo que não existe (apagado em outro aparelho, por exemplo).
-  if (!novo && !tipo) {
+  // ---- O que está sendo editado -------------------------------------------------
+  let catalogo = [];
+  let tipo = null; // administrador: o tipo
+  let servicoDono = null; // dono: { equipamento, nome, ativo }
+  if (doDono) {
+    catalogo = await catalogoPadraoDoApp();
+    if (!novo) {
+      const [equipamento, ...resto] = decodeURIComponent(params.id).split('~');
+      const nome = resto.join('~');
+      const item = catalogo.find((i) => mesmoNome(i.nome, equipamento));
+      const ativo = item?.servicos.find((s) => mesmoNome(s, nome));
+      const off = item?.inativos.find((s) => mesmoNome(s, nome));
+      if (item && (ativo !== undefined || off !== undefined)) servicoDono = { equipamento: item.nome, nome: ativo ?? off, ativo: ativo !== undefined };
+    }
+  } else if (!novo) tipo = sessao.tipos.find((t) => t.id === params.id) || null;
+
+  // Endereço de um serviço que não existe (apagado em outro aparelho, por exemplo).
+  if (!novo && !tipo && !servicoDono) {
     mostrar(raiz, html`
-      ${cabecalho({ titulo: 'Tipo de serviço', voltarPara: '#/tipos-servico' })}
-      ${estadoVazio({ icone: 'info', titulo: 'Tipo não encontrado', texto: 'Ele pode ter sido excluído.', acao: botao({ texto: 'Ver todos os tipos', href: '#/tipos-servico' }) })}`);
-    return;
+      ${cabecalho({ titulo: 'Tipo de serviço', voltarPara: `#${lista}` })}
+      ${estadoVazio({ icone: 'info', titulo: 'Serviço não encontrado', texto: 'Ele pode ter sido excluído.', acao: botao({ texto: 'Ver todos os serviços', href: `#${lista}` }) })}`);
+    return undefined;
   }
 
-  // Preço padrão (opcional). Se não der para ler, o campo abre vazio e o resto continua funcionando.
-  const precoAtual = novo ? null : ((await listarPrecos(empresaId()).catch(() => ({})))[tipo.id] ?? null);
-  const geraRetorno = novo ? true : tipo.geraRetorno === true;
-  // Prazo marcado ao abrir: o do tipo, ou 6 meses se ainda não tinha.
+  // Preço (opcional; só administrador). Se não der para ler, o campo abre vazio e o resto continua funcionando.
+  const precoAtual = doDono || novo ? null : ((await listarPrecos(empresaId()).catch(() => ({})))[tipo.id] ?? null);
+  const geraRetorno = novo ? true : doDono ? false : tipo.geraRetorno === true;
   const prazo = tipo && PRAZOS_RETORNO_MESES.includes(tipo.retornoPadraoMeses) ? tipo.retornoPadraoMeses : 6;
+  const equipamentos = doDono ? nomesDosEquipamentos(catalogo) : [...new Set(sessao.tipos.map(equipamentoDoTipo))];
+  const equipamentoInicial = doDono ? (servicoDono?.equipamento ?? (consulta?.get?.('equipamento') || EQUIPAMENTO_AR)) : (tipo ? equipamentoDoTipo(tipo) : (consulta?.get?.('equipamento') || EQUIPAMENTO_AR));
+  const ativoInicial = doDono ? (servicoDono ? servicoDono.ativo : true) : (tipo ? tipo.ativo !== false : true);
 
   mostrar(raiz, html`
-    ${cabecalho({ titulo: novo ? 'Novo tipo de serviço' : 'Editar tipo', voltarPara: '#/tipos-servico' })}
+    ${cabecalho({ titulo: novo ? 'Novo serviço' : 'Editar serviço', voltarPara: `#${lista}` })}
     <form id="form-tipo" class="formulario" novalidate>
       <div data-erros-gerais></div>
-      ${campoTexto({ nome: 'nome', rotulo: 'Nome do serviço', valor: tipo?.nome ?? '', maximo: 60 })}
-      ${campoTexto({
-        nome: 'preco', rotulo: 'Valor padrão (R$)', valor: precoAtual === null ? '' : centavosParaCampo(precoAtual), modo: 'decimal', opcional: true, maximo: 12, placeholder: '150,00',
-        ajuda: 'Já vem preenchido ao concluir o serviço (dá para mudar em cada serviço). Deixe vazio se o preço varia.',
-      })}
-      ${campoTexto({
-        nome: 'duracaoMin', rotulo: 'Duração padrão (minutos)', valor: tipo?.duracaoMin ?? DURACAO_PADRAO_MIN, modo: 'numeric', maximo: 3,
-        ajuda: 'Usada no agendamento para saber quando o técnico fica livre. Dá para mudar sempre que quiser.',
-      })}
-      ${interruptor({
-        nome: 'geraRetorno',
-        titulo: 'Gera retorno',
-        descricao: 'O app avisa quando o cliente precisar repetir o serviço (ex.: limpeza).',
-        marcado: geraRetorno,
-      })}
-      <div id="bloco-prazo" ${geraRetorno ? '' : html`hidden`}>
-        ${campoPilulas({
-          nome: 'retornoPadraoMeses',
-          rotulo: 'Prazo padrão do retorno',
-          opcoes: PRAZOS_RETORNO_MESES.map((m) => ({ valor: m, rotulo: `${m} meses` })),
-          valor: prazo,
-        })}
-      </div>
-      ${!novo && interruptor({
-        nome: 'ativo',
-        titulo: 'Ativo',
-        descricao: 'Desligue para esconder este tipo na hora de agendar, sem apagar o histórico.',
-        marcado: tipo.ativo !== false,
-      })}
+      ${campoTexto({ nome: 'nome', rotulo: 'Nome', valor: servicoDono?.nome ?? tipo?.nome ?? '', maximo: doDono ? MAXIMO_NOME_SERVICO : 60 })}
+      ${campoTexto({ nome: 'equipamento', rotulo: 'Equipamento', valor: equipamentoInicial, maximo: MAXIMO_NOME_EQUIPAMENTO, placeholder: 'Ex.: Geladeira' })}
+      <datalist id="lista-equipamentos">${equipamentos.map((e) => html`<option value="${e}"></option>`)}</datalist>
+      ${!doDono && html`
+        ${campoTexto({
+    nome: 'preco', rotulo: 'Preço (R$)', valor: precoAtual === null ? '' : centavosParaCampo(precoAtual), modo: 'decimal', opcional: true, maximo: 12, placeholder: '150,00',
+    ajuda: 'O cliente vê no orçamento do formulário e ele já vem preenchido ao concluir o serviço. Deixe vazio para "a combinar".',
+  })}
+        ${campoTexto({
+    nome: 'duracaoMin', rotulo: 'Duração padrão (minutos)', valor: tipo?.duracaoMin ?? DURACAO_PADRAO_MIN, modo: 'numeric', maximo: 3,
+    ajuda: 'Usada no agendamento para saber quando o técnico fica livre. Dá para mudar sempre que quiser.',
+  })}
+        ${interruptor({ nome: 'geraRetorno', titulo: 'Gera retorno', descricao: 'O app avisa quando o cliente precisar repetir o serviço (ex.: limpeza).', marcado: geraRetorno })}
+        <div id="bloco-prazo" ${geraRetorno ? '' : html`hidden`}>
+          ${campoPilulas({ nome: 'retornoPadraoMeses', rotulo: 'Prazo padrão do retorno', opcoes: PRAZOS_RETORNO_MESES.map((m) => ({ valor: m, rotulo: `${m} meses` })), valor: prazo })}
+        </div>`}
+      ${interruptor({ nome: 'ativo', titulo: 'Ativado', descricao: 'Desativado: some para o cliente e na hora de agendar, mas continua na lista para você ativar quando quiser.', marcado: ativoInicial })}
       ${botao({ texto: 'Salvar', tipo: 'submit', bloco: true })}
-      ${!novo && botao({ texto: 'Excluir tipo', variante: 'perigo', acao: 'excluir', bloco: true, iconeNome: 'lixeira' })}
+      ${!novo && botao({ texto: 'Excluir serviço', variante: 'perigo', acao: 'excluir', bloco: true, iconeNome: 'lixeira' })}
     </form>`);
 
   const form = raiz.querySelector('#form-tipo');
-  if (form) avancarEntreCampos(form); // Enter vai ao próximo campo
+  form.elements.equipamento.setAttribute('list', 'lista-equipamentos');
+  avancarEntreCampos(form); // Enter vai ao próximo campo
   const blocoPrazo = raiz.querySelector('#bloco-prazo');
-
-  // Mostra/esconde o prazo conforme o interruptor.
-  form.elements.geraRetorno.addEventListener('change', (e) => {
-    blocoPrazo.hidden = !e.target.checked;
-  });
+  form.elements.geraRetorno?.addEventListener('change', (e) => { blocoPrazo.hidden = !e.target.checked; });
 
   aoEnviar(form, async () => {
     limparErrosGerais(form);
     const campos = lerCampos(form);
-    const r = validarTipoServico(campos);
-    if (!r.valido) {
-      mostrarErrosNosCampos(form, r.erros);
-      return;
-    }
+    const r = validarTipoServico({ ...campos, geraRetorno: doDono ? false : campos.geraRetorno });
+    const erros = { ...r.erros };
+    const equipamento = r.dados.equipamento;
+    // Mesmo nome no mesmo equipamento não pode repetir.
+    const outros = doDono
+      ? todosOsServicos(catalogo, equipamento).filter((s) => !(servicoDono && mesmoNome(servicoDono.equipamento, equipamento) && mesmoNome(s, servicoDono.nome)))
+      : sessao.tipos.filter((t) => t.id !== tipo?.id && mesmoNome(equipamentoDoTipo(t), equipamento)).map((t) => t.nome);
+    if (!erros.nome) { const v = validarNomeDoServico(r.dados.nome, outros); if (!v.valido) erros.nome = v.erro; }
+    if (Object.keys(erros).length > 0) { mostrarErrosNosCampos(form, erros); return; }
     let preco = null;
-    if (campos.preco !== '') {
+    if (!doDono && campos.preco !== '') {
       preco = reaisParaCentavos(campos.preco);
       if (preco === null || preco > MAXIMO_CENTAVOS) { mostrarErrosNosCampos(form, { preco: 'Valor inválido. Exemplo: 150 ou 150,50' }); return; }
     }
+    const ativo = campos.ativo === true || campos.ativo === 'on';
     await comCarregando(form.querySelector('[type="submit"]'), async () => {
       try {
-        let id = tipo?.id;
-        if (novo) id = await criarTipo(empresaId(), r.dados);
-        else await atualizarTipo(empresaId(), tipo, { ...r.dados, ativo: campos.ativo });
-        if (preco !== precoAtual) await definirPreco(empresaId(), id, preco);
-        toast('Tipo salvo.', 'sucesso');
-        ir('/tipos-servico');
+        if (doDono) {
+          let novos;
+          if (servicoDono) novos = editarServicoDoCatalogo(catalogo, { equipamento: servicoDono.equipamento, nome: servicoDono.nome, novoEquipamento: equipamento, novoNome: r.dados.nome, ativo });
+          else {
+            novos = normalizarCatalogo(catalogo).some((i) => mesmoNome(i.nome, equipamento)) ? catalogo : adicionarEquipamento(catalogo, equipamento);
+            novos = adicionarServico(novos, equipamento, r.dados.nome, ativo);
+          }
+          await gravarCatalogoPadrao(novos);
+        } else {
+          let id = tipo?.id;
+          if (novo) id = await criarTipo(empresaId(), { ...r.dados, ativo });
+          else await atualizarTipo(empresaId(), tipo, { ...r.dados, ativo });
+          if (preco !== precoAtual) await definirPreco(empresaId(), id, preco);
+        }
+        toast('Serviço salvo.', 'sucesso');
+        ir(lista);
       } catch (erro) {
         mostrarErrosNosCampos(form, { geral: traduzirErro(erro) });
       }
     });
   });
 
-  aoClicar(raiz, {
+  return aoClicar(raiz, {
     excluir: async (botaoEl) => {
+      const nome = servicoDono?.nome ?? tipo.nome;
       const sim = await confirmar({
-        titulo: `Excluir "${tipo.nome}"?`,
-        mensagem: 'Os serviços já feitos continuam no histórico com este nome. Não dá para desfazer.',
+        titulo: `Excluir "${nome}"?`,
+        mensagem: 'Os serviços já feitos continuam no histórico com este nome. Se só quer esconder do cliente, desative em vez de excluir. Não dá para desfazer.',
         confirmar: 'Excluir',
         perigo: true,
       });
       if (!sim) return;
       await comCarregando(botaoEl, async () => {
-        await excluirTipo(empresaId(), tipo.id);
-        toast('Tipo excluído.', 'sucesso');
-        ir('/tipos-servico');
+        try {
+          if (doDono) await gravarCatalogoPadrao(excluirServico(catalogo, servicoDono.equipamento, servicoDono.nome));
+          else await excluirTipo(empresaId(), tipo.id);
+          toast('Serviço excluído.', 'sucesso');
+          ir(lista);
+        } catch (erro) { toast(traduzirErro(erro), 'erro'); }
       });
     },
   });

@@ -75,3 +75,11 @@
 .resumo-bloco__texto { margin: 4px 0 0; font-size: 14px; overflow-wrap: anywhere; }
 .resumo-bloco__sub { margin: 3px 0 0; font-size: 13px; color: var(--cor-texto-suave); overflow-wrap: anywhere; }
 
+/* ---- Pacote 80: orçamento estimado na conferência (só o cliente vê) ---- */
+.orcamento { padding: 12px 14px; border-radius: 14px; background: var(--cor-primaria-clara); }
+.orcamento__titulo { margin: 0 0 6px; font-size: 15px; font-weight: 800; }
+.orcamento__linha { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 2px 0; font-size: 14px; }
+.orcamento__linha > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.orcamento__valor { flex: none; text-align: right; white-space: nowrap; }
+.orcamento__linha--total { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--cor-borda); font-weight: 800; }
+.orcamento__aviso { margin: 8px 0 0; font-size: 12px; color: var(--cor-texto-suave); }

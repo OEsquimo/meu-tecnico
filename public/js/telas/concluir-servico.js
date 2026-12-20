@@ -15,6 +15,7 @@
 // padrão do tipo (configurado em Tipos de serviço); a tela não pergunta mais (Pacote 28).
 // =============================================================================
 
+import { rotuloDoTipo } from '../dominio/catalogo-servicos.js';
 import { html, bruto, mostrar, aoEnviar, aoClicar, lerCampos, mostrarErrosNosCampos, limparErrosGerais, comCarregando, toast, escolher, pedirTexto, confirmar, avancarEntreCampos } from '../nucleo/ui.js';
 import { cabecalho, campoTexto, campoTextoLongo, campoPilulas, campoSelecao, interruptor, botao, esqueletos, estadoVazio } from '../nucleo/componentes.js';
 import { traduzirErro } from '../nucleo/erros.js';
@@ -173,7 +174,7 @@ export default async function montar(ctx) {
         <div data-erros-gerais></div>
         ${semServico ? campoPilulas({
           nome: 'tipoServicoId', rotulo: 'Qual serviço foi feito?',
-          opcoes: tiposEscolha.map((t) => ({ valor: t.id, rotulo: t.nome })), valor: tipoSalvo,
+          opcoes: tiposEscolha.map((t) => ({ valor: t.id, rotulo: rotuloDoTipo(t) })), valor: tipoSalvo,
         }) : ''}
         ${semAparelho ? html`
           ${aparelhos.length > 0 ? campoSelecao({

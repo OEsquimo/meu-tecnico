@@ -8,7 +8,7 @@
 // =============================================================================
 
 import { BTUS_COMUNS } from '../nucleo/constantes.js';
-import { ACESSOS, ehAr, EQUIPAMENTO_OUTRO, SERVICO_OUTROS, nomesDosEquipamentos, servicosDoEquipamento, validarNomeDoServico, adicionarServico } from './catalogo-servicos.js';
+import { ACESSOS, ehAr, EQUIPAMENTO_OUTRO, SERVICO_OUTROS, nomesDosEquipamentos, servicosDoEquipamento, validarNomeDoServico, adicionarServico, todosOsServicos, equipamentoDoTipo, mesmoNome } from './catalogo-servicos.js';
 
 const semAcento = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
@@ -48,8 +48,9 @@ const RAIZES = [['limpeza', 'limpeza'], ['instalacao', 'instala'], ['manutencao 
  * Limpeza / Instalação / Manutenção preventiva ligam ao tipo de nome parecido (a corretiva NÃO liga: Pacote 76). O resto (carga de gás,
  * troca de peça, "Outros"...) nunca liga a nada.
  */
-export function tipoDoServicoDoCliente(nome, tipos) {
-  const ativos = (tipos || []).filter((t) => t && t.ativo !== false);
+export function tipoDoServicoDoCliente(nome, tipos, equipamento = 'Ar condicionado') {
+  // Pacote 80: cada tipo é de um equipamento; "Limpeza" da geladeira não é a "Limpeza" do ar condicionado.
+  const ativos = (tipos || []).filter((t) => t && t.ativo !== false && mesmoNome(equipamentoDoTipo(t), equipamento));
   const n = semAcento(nome);
   const igual = ativos.find((t) => semAcento(t.nome) === n);
   if (igual) return igual;
@@ -75,7 +76,7 @@ export function gruposDoPedido(itens, aparelhoIds, tipos) {
     if (!g) { g = { aparelhoId, tipoIds: [], obs: '' }; grupos.push(g); }
     const escritos = [];
     for (const nome of item.servicos) {
-      const tipo = tipoDoServicoDoCliente(nome, tipos);
+      const tipo = tipoDoServicoDoCliente(nome, tipos, item.equipamento);
       const texto = nome === 'Outros' && item.outros ? `Outros: ${item.outros}` : nome;
       if (tipo) {
         if (!g.tipoIds.includes(tipo.id)) g.tipoIds.push(tipo.id);
@@ -91,21 +92,24 @@ export function gruposDoPedido(itens, aparelhoIds, tipos) {
 }
 
 /**
- * Pacote 77: nomes dos serviços do pedido que ainda não têm tipo de serviço na empresa (sem repetir; "Outros" é texto livre
- * e não vira serviço). O administrador cria esses tipos (sem retorno) ao confirmar o pedido.
+ * Pacote 77 (por equipamento no Pacote 80): serviços do pedido que ainda não têm tipo de serviço na empresa, no equipamento do
+ * aparelho (sem repetir; "Outros" é texto livre e não vira serviço; equipamento digitado em "Outro" também não).
+ * O administrador cria esses tipos (sem retorno) ao confirmar o pedido.
+ * @returns {{nome: string, equipamento: string}[]}
  */
 export function servicosSemTipo(itens, tipos) {
   const vistos = new Set();
-  const nomes = [];
+  const lista = [];
   for (const item of itens || []) {
     for (const nome of item.servicos || []) {
       const n = semAcento(nome);
-      if (!n || n === semAcento(SERVICO_OUTROS) || vistos.has(n)) continue;
-      vistos.add(n);
-      if (!tipoDoServicoDoCliente(nome, tipos)) nomes.push(String(nome).trim().slice(0, 60));
+      const chave = `${semAcento(item.equipamento)}|${n}`;
+      if (!n || n === semAcento(SERVICO_OUTROS) || vistos.has(chave)) continue;
+      vistos.add(chave);
+      if (!tipoDoServicoDoCliente(nome, tipos, item.equipamento)) lista.push({ nome: String(nome).trim().slice(0, 60), equipamento: item.equipamento });
     }
   }
-  return nomes;
+  return lista;
 }
 
 /**
@@ -120,7 +124,7 @@ export function catalogoComServicosDoPedido(catalogo, grupo) {
   let atual = catalogo;
   const adicionados = [];
   for (const bruto of grupo.servicos) {
-    const v = validarNomeDoServico(bruto, servicosDoEquipamento(atual, equipamento), '', equipamento);
+    const v = validarNomeDoServico(bruto, todosOsServicos(atual, equipamento));
     if (!v.valido) continue;
     atual = adicionarServico(atual, equipamento, v.dados);
     adicionados.push(v.dados);

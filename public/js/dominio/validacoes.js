@@ -8,6 +8,7 @@
 // As regras do Firestore repetem os limites de tamanho (defesa em profundidade).
 // =============================================================================
 
+import { limparNome, EQUIPAMENTO_AR, MAXIMO_NOME_EQUIPAMENTO } from './catalogo-servicos.js';
 import { normalizarWhatsappBR } from './telefone.js';
 import { reaisParaCentavos } from './dinheiro.js';
 import { ehISOValido, ehHoraValida } from './datas.js';
@@ -276,7 +277,7 @@ export function validarAdministrador({ nome, telefone, nomeEmpresa }) {
 // ADMINISTRATIVA / CONFIGURAÇÕES
 // -----------------------------------------------------------------------------
 
-export function validarTipoServico({ nome, geraRetorno, retornoPadraoMeses, duracaoMin }) {
+export function validarTipoServico({ nome, geraRetorno, retornoPadraoMeses, duracaoMin, equipamento }) {
   const erros = {};
   const n = texto(nome);
   if (n.length < 2) erros.nome = 'Digite o nome do serviço.';
@@ -294,7 +295,9 @@ export function validarTipoServico({ nome, geraRetorno, retornoPadraoMeses, dura
       erros.duracaoMin = `Use entre ${DURACAO_MIN_LIMITE} e ${DURACAO_MAX_LIMITE} minutos.`;
     }
   }
-  return resultado(erros, { nome: n, geraRetorno: gera, retornoPadraoMeses: gera ? meses : 0, duracaoMin: duracao });
+  const equip = limparNome(equipamento, MAXIMO_NOME_EQUIPAMENTO) || EQUIPAMENTO_AR;
+  if (equip.length < 2) erros.equipamento = 'Escreva o equipamento (ex.: Geladeira).';
+  return resultado(erros, { nome: n, geraRetorno: gera, retornoPadraoMeses: gera ? meses : 0, duracaoMin: duracao, equipamento: equip });
 }
 
 export function validarConfiguracoes({ nome, diasAvisoRetorno, mensagemWhatsapp, permiteTecnicoCliente, chavePix, mensagemCobranca, tomCobranca, avisoAgendado, avisoCancelado, avisoReagendado }) {
