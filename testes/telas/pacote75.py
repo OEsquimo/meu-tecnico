@@ -1,6 +1,6 @@
 """
 PACOTE 75 — catálogo de serviços por equipamento + formulário do cliente por aparelho (substitui o teste do Pacote 74).
- A) Administrador: "Serviços por equipamento" (adicionar/editar/excluir equipamento e serviço; ar condicionado fixo; voltar ao padrão).
+ A) Administrador: "Tipos de serviço" por equipamento (Pacote 80: adicionar/renomear/excluir equipamento, serviço com preço, ativar/desativar).
  B) Página do cliente: equipamento → capacidade → serviços do equipamento (ar: 3 destaques + "Outros serviços" que abre ao tocar);
     dificuldade; "Conferir o pedido" → "Confirme seu pedido" (autorização) → "Quase lá!" com a mensagem do WhatsApp.
  C) Administrador, cliente NOVO: "Confirmar pedido" cria cliente e aparelhos "Aparelho 1", "Aparelho 2".
@@ -47,44 +47,43 @@ with sync_playwright() as p:
     def ir(h):
         pag.evaluate(f"location.hash='#{h}'"); pag.wait_for_timeout(1200)
 
-    # ---------------- A) administrador: Serviços por equipamento ----------------
+    # ---------------- A) administrador: Tipos de serviço (Pacote 80: a tela "Serviços por equipamento" foi unificada aqui) ----------------
     ir("/administrativa")
-    ok("Serviços por equipamento" in pag.inner_text("#conteudo"), "Administrativa tem a entrada 'Serviços por equipamento'")
-    ir("/servicos-equipamento")
+    ok("Tipos de serviço" in pag.inner_text("#conteudo") and "Serviços por equipamento" not in pag.inner_text("#conteudo"), "Administrativa tem só 'Tipos de serviço' (sem 'Serviços por equipamento')")
+    ir("/tipos-servico")
     t = pag.inner_text("#conteudo")
-    ok("Ar condicionado" in t and "Geladeira" in t and "Chopeira" in t and "lista padrão do Meu Técnico" in t, "a lista mostra os equipamentos e avisa que usa a lista padrão")
-    ok(pag.locator('[data-equipamento="Ar condicionado"] [data-acao=menu-equipamento]').count() == 0, "ar condicionado não tem menu ⋮ (não se renomeia nem exclui)")
-    pag.click("text=+ Adicionar equipamento"); pag.wait_for_selector("dialog[open] [data-texto]")
+    ok("ar condicionado" in t.lower() and "Limpeza" in t and pag.locator("text=+ Adicionar equipamento").count() == 1, "a lista mostra o ar condicionado com os tipos antigos e o botão de adicionar equipamento")
+
+    def adicionar_padrao(nome):
+        pag.click("text=+ Adicionar equipamento"); pag.wait_for_selector("dialog[open] .janela__opcao")
+        pag.locator("dialog[open] .janela__opcao", has_text=nome).first.click(); pag.wait_for_timeout(4500)
+
+    for nome in ("Geladeira", "Chopeira", "Freezer", "Balcão"):
+        adicionar_padrao(nome)
+    t = pag.inner_text("#conteudo")
+    ok(all(pag.locator(f'.grupo-equipamento[data-equipamento="{n}"]').count() == 1 for n in ("Geladeira", "Chopeira", "Freezer", "Balcão")) and "Troca de compressor" in t, "adicionar equipamento da lista padrão traz os serviços dele")
+    pag.click("text=+ Adicionar equipamento"); pag.wait_for_selector("dialog[open] .janela__opcao")
+    pag.locator("dialog[open] .janela__opcao", has_text="Outro equipamento").first.click(); pag.wait_for_selector("dialog[open] [data-texto]")
     responder(pag, "A")
     ok("Escreva o nome do equipamento" in pag.inner_text("dialog[open]"), "nome curto demais: a janela explica e continua aberta")
     responder(pag, "geladeira")
     ok("Já existe um equipamento com esse nome" in pag.inner_text("dialog[open]"), "nome repetido (sem ligar para maiúscula): recusado")
     responder(pag, "Bebedouro")
-    ok("/servicos-equipamento/Bebedouro" in pag.url and "Outros" in pag.inner_text("#conteudo"), "equipamento novo abre na própria página, só com o 'Outros' fixo")
-    pag.click("text=+ Adicionar serviço"); pag.wait_for_selector("dialog[open] [data-texto]")
-    responder(pag, "Outros")
-    ok('"Outros" já existe' in pag.inner_text("dialog[open]"), "'Outros' não pode ser criado: já é fixo no fim")
-    responder(pag, "Troca de filtro")
-    pag.click("text=+ Adicionar serviço"); pag.wait_for_selector("dialog[open] [data-texto]")
-    responder(pag, "Limpeza do reservatório")
-    t = pag.inner_text("#conteudo")
-    ok("Troca de filtro" in t and "Limpeza do reservatório" in t and t.rindex("Outros") > t.index("Limpeza do reservatório"), "serviços adicionados, com 'Outros' sempre por último")
-    menu(pag, pag.locator('[data-servico="Troca de filtro"] [data-acao=menu-servico]'), "Editar")
-    pag.wait_for_selector("dialog[open] [data-texto]"); responder(pag, "Troca do filtro")
-    ok("Troca do filtro" in pag.inner_text("#conteudo") and "Troca de filtro" not in pag.inner_text("#conteudo"), "Editar renomeia o serviço")
-    menu(pag, pag.locator('[data-servico="Limpeza do reservatório"] [data-acao=menu-servico]'), "Excluir")
-    pag.wait_for_selector("dialog[open] [data-resposta=sim]"); pag.click("dialog[open] [data-resposta=sim]"); pag.wait_for_timeout(700)
-    ok("Limpeza do reservatório" not in pag.inner_text("#conteudo"), "Excluir tira o serviço da lista")
-    ir("/servicos-equipamento/Ar%20condicionado")
-    ok("Botões fixos do formulário: Limpeza, Instalação, Manutenção preventiva" in pag.inner_text("#conteudo") and "Carga de gás" in pag.inner_text("#conteudo"), "ar condicionado: avisa dos 3 botões fixos e lista os outros serviços")
-    ir("/servicos-equipamento")
-    ok("Bebedouro" in pag.inner_text("#conteudo") and "lista da sua empresa" in pag.inner_text("#conteudo") and pag.locator("text=Voltar à lista padrão").count() == 1, "depois de mudar, a lista passa a ser da empresa (com 'Voltar à lista padrão')")
+    pag.wait_for_selector("#form-tipo")
+    ok("equipamento=Bebedouro" in pag.url and pag.input_value("input[name=equipamento]") == "Bebedouro", "equipamento novo abre o formulário do primeiro serviço, já com o equipamento")
+    pag.fill("input[name=nome]", "Troca do filtro"); pag.fill("input[name=preco]", "90,00"); pag.click("#form-tipo [type=submit]"); pag.wait_for_timeout(1200)
+    ok(pag.locator('.grupo-equipamento[data-equipamento="Bebedouro"]').count() == 1 and "Troca do filtro" in pag.inner_text("#conteudo") and "R$ 90,00" in pag.inner_text("#conteudo").replace("\xa0", " "), "serviço criado aparece no grupo do equipamento com o preço")
+    q = pag.locator('[data-grupo="Ar condicionado"][data-servico="Carga de gás"] [data-acao=alternar]')
+    ok(q.get_attribute("aria-checked") == "true", "o quadrado do serviço começa marcado (ativado)")
+    q.click(); pag.wait_for_timeout(800)
+    ok(pag.locator('[data-grupo="Ar condicionado"][data-servico="Carga de gás"] [data-acao=alternar]').get_attribute("aria-checked") == "false" and "Desativado" in pag.locator('[data-grupo="Ar condicionado"][data-servico="Carga de gás"]').inner_text(), "tocar no quadrado desativa; continua na lista, marcado como Desativado")
+    pag.locator('[data-grupo="Ar condicionado"][data-servico="Carga de gás"] [data-acao=alternar]').click(); pag.wait_for_timeout(800)
     menu(pag, pag.locator('[data-equipamento="Balcão"] [data-acao=menu-equipamento]'), "Excluir")
-    pag.wait_for_selector("dialog[open] [data-resposta=sim]"); pag.click("dialog[open] [data-resposta=sim]"); pag.wait_for_timeout(700)
-    ok("Balcão" not in pag.inner_text("#conteudo"), "Excluir equipamento: sai da lista")
+    pag.wait_for_selector("dialog[open] [data-resposta=sim]"); pag.click("dialog[open] [data-resposta=sim]"); pag.wait_for_timeout(2500)
+    ok(pag.locator('.grupo-equipamento[data-equipamento="Balcão"]').count() == 0, "Excluir equipamento: sai da lista")
     menu(pag, pag.locator('[data-equipamento="Freezer"] [data-acao=menu-equipamento]'), "Editar nome")
-    pag.wait_for_selector("dialog[open] [data-texto]"); responder(pag, "Freezer horizontal")
-    ok("Freezer horizontal" in pag.inner_text("#conteudo"), "Editar nome: renomeia o equipamento")
+    pag.wait_for_selector("dialog[open] [data-texto]"); responder(pag, "Freezer horizontal"); pag.wait_for_timeout(5000)
+    ok(pag.locator('.grupo-equipamento[data-equipamento="Freezer horizontal"]').count() == 1, "Editar nome: renomeia o equipamento e os serviços vão junto")
 
     # ---------------- B) página do cliente ----------------
     ir("/ferramentas/horarios")
@@ -107,7 +106,7 @@ with sync_playwright() as p:
     cli.locator('#area-aparelhos input[name="btus-0"][value="12000"]').check(); cli.wait_for_timeout(250)
     cli.click("[data-acao=passo-avancar]"); cli.wait_for_timeout(300)
     sv = [cli.locator('input[name="servico-0"]').nth(i).get_attribute("value") for i in range(cli.locator('input[name="servico-0"]').count())]
-    ok(sv[:3] == ["Limpeza", "Instalação", "Manutenção preventiva"] and "Carga de gás" in sv and "Reinstalação" in sv and sv[-1] == "Outros", f"ar condicionado: uma lista só, com os 3 principais no começo e 'Outros' no fim ({sv})")
+    ok(sv[:3] == ["Limpeza", "Instalação", "Manutenção preventiva"] and "Carga de gás" in sv and "Retirada de ar-condicionado" in sv and sv[-1] == "Outros", f"ar condicionado: uma lista só, com os 3 principais no começo e 'Outros' no fim ({sv})")
     ok("Outros serviços" not in cli.inner_text("#area-aparelhos"), "não existe mais o grupo recolhido 'Outros serviços'")
     cli.locator('#area-aparelhos input[name="servico-0"][value="Carga de gás"]').check(); cli.wait_for_timeout(250)
     ok("Dificuldade de acesso ao equipamento" in cli.inner_text("#area-aparelhos") and cli.locator('input[name="dificuldade-0"]').count() == 3, "dificuldade: Fácil, Médio, Difícil (opcional)")
@@ -225,7 +224,7 @@ with sync_playwright() as p:
     pag.fill("input[name=email]", "dono@meutecnico.app"); pag.fill("input[name=senha]", "demo123")
     pag.click("#form-entrar [type=submit]"); pag.wait_for_selector(".menu-topo__item"); pag.wait_for_timeout(1000)
     ir("/dono/oportunidades")
-    ok(pag.locator("text=Enviar formulário ao cliente").count() == 1 and pag.locator("text=Serviços por equipamento").count() == 1, "dono: botões 'Enviar formulário ao cliente' e 'Serviços por equipamento'")
+    ok(pag.locator("text=Enviar formulário ao cliente").count() == 1 and pag.locator("text=Tipos de serviço").count() == 1, "dono: botões 'Enviar formulário ao cliente' e 'Tipos de serviço'")
     pag.click("text=Enviar formulário ao cliente"); pag.wait_for_timeout(1200)
     ok("WhatsApp" in pag.inner_text("body") and pag.locator("dialog[open]").count() == 0, "dono sem WhatsApp cadastrado: avisa onde cadastrar (nada é gerado)")
     pag.evaluate("import('/js/nucleo/sessao.js').then((m) => { m.sessao.vinculo = { ...(m.sessao.vinculo || {}), telefone: '81983259341' }; })"); pag.wait_for_timeout(300)
@@ -247,6 +246,7 @@ with sync_playwright() as p:
     pag.click("#form-pedido [type=submit]"); pag.wait_for_selector("#autorizo")
     t = pag.inner_text("body")
     ok("Autorizo o Meu Técnico a compartilhar meus dados de contato" in t and "Quando" not in t, "dono: o texto de autorização é o do Meu Técnico e não há 'Quando'")
+    ok(pag.locator(".orcamento").count() == 0, "Pacote 80: o formulário do dono NÃO mostra orçamento")
     pag.check("#autorizo"); pag.click("#botao-enviar-pedido"); pag.wait_for_selector("#enviar-pedido"); pag.wait_for_timeout(300)
     zap = urllib.parse.unquote(pag.get_attribute("#enviar-pedido", "href"))
     ok(zap.startswith("https://wa.me/5581983259341?text=") and "Dono: abrir no app" in zap and "Autorizou o uso dos dados" in zap, "o pedido vai para o WhatsApp do dono, com 'Dono: abrir no app'")

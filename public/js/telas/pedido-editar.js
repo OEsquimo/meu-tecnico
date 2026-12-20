@@ -12,7 +12,7 @@ import { contextoDoUsuario } from './servicos-comum.js';
 import { catalogoDaEmpresa, catalogoPadraoDoApp } from '../servicos/catalogo.js';
 import { lerPedidoDaConsulta, consultaDoPedido, servicosDosAparelhos } from '../dominio/link-horarios.js';
 import { blocoDoAparelho } from '../dominio/pedido-aparelhos.js';
-import { nomesDosEquipamentos } from '../dominio/catalogo-servicos.js';
+import { nomesDosEquipamentos, paraOCliente } from '../dominio/catalogo-servicos.js';
 import { formatarTelefone } from '../dominio/telefone.js';
 import { html, mostrar, aoClicar } from '../nucleo/ui.js';
 import { estadoVazio } from '../nucleo/componentes.js';
@@ -30,7 +30,7 @@ export default async function montar(ctx) {
   mostrar(raiz, html`<p class="texto-suave" role="status">Abrindo o pedido…</p>`);
   let catalogo;
   try {
-    catalogo = dono ? await catalogoPadraoDoApp() : (await catalogoDaEmpresa(contextoDoUsuario().empresaId)).efetivo;
+    catalogo = dono ? paraOCliente(await catalogoPadraoDoApp()) : (await catalogoDaEmpresa(contextoDoUsuario().empresaId)).efetivo;
   } catch (erro) {
     mostrar(raiz, estadoVazio({ icone: 'alerta', titulo: 'Não consegui abrir o pedido', texto: 'Tente de novo em instantes.' }));
     return undefined;

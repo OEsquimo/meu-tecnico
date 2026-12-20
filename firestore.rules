@@ -23,7 +23,7 @@ rules_version = '2';
 //   empresas/{empresaId}                -> uma empresa/técnico autônomo (o "inquilino")
 //     equipe/{id}                       -> funcionários (técnicos) e convites
 //     tiposServico/{id}                 -> tipos de serviço (limpeza, instalação...)
-//     catalogo/servicos                 -> equipamentos e serviços que o cliente escolhe no formulário (Pacote 75)
+//     catalogo/servicos                 -> lista antiga de equipamentos e serviços (Pacote 75); no Pacote 80 vira tipos de serviço e é apagada
 //     folgas/{id}                       -> folgas, férias e licenças dos técnicos (Pacote 47)
 //     clientes/{id}                     -> clientes (nome, WhatsApp, endereços)
 //     aparelhos/{id}                    -> aparelhos de ar-condicionado
@@ -823,14 +823,16 @@ service cloud.firestore {
       match /tiposServico/{tid} {
         allow read: if ehMembro(emp);
         allow create, update: if ehAdmin(emp)
-          && request.resource.data.keys().hasOnly(['nome', 'geraRetorno', 'retornoPadraoMeses', 'duracaoMin', 'ativo', 'ordem'])
+          && request.resource.data.keys().hasOnly(['nome', 'geraRetorno', 'retornoPadraoMeses', 'duracaoMin', 'ativo', 'ordem', 'equipamento'])
           && request.resource.data.nome is string
           && request.resource.data.nome.size() > 0 && request.resource.data.nome.size() <= 60
           && request.resource.data.geraRetorno is bool
           && request.resource.data.retornoPadraoMeses in [0, 3, 4, 6, 12]
           && (!('duracaoMin' in request.resource.data) || (request.resource.data.duracaoMin is int && request.resource.data.duracaoMin >= 15 && request.resource.data.duracaoMin <= 720))
           && request.resource.data.ativo is bool
-          && request.resource.data.ordem is int;
+          && request.resource.data.ordem is int
+          // Pacote 80: equipamento do serviço (Ar condicionado, Geladeira...); tipo antigo sem o campo vale como ar condicionado.
+          && (!('equipamento' in request.resource.data) || (request.resource.data.equipamento is string && request.resource.data.equipamento.size() > 0 && request.resource.data.equipamento.size() <= 40));
         allow delete: if ehAdmin(emp);
       }
 

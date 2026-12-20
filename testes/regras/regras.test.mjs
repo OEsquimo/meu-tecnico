@@ -304,6 +304,16 @@ test('agendamento: administrador grava os campos novos e a linha "Serviço a def
   await assertFails(setDoc(doc(db, `empresas/${E}/servicos/n5`), linhaNova({ campoInventado: 1 })));
 });
 
+test('tipos de serviço (Pacote 80): equipamento é texto de 1 a 40 letras; tipo antigo sem o campo continua válido', async () => {
+  const db = como(ADMIN);
+  const tipo = { nome: 'Teste', geraRetorno: false, retornoPadraoMeses: 0, ativo: true, ordem: 1, duracaoMin: 60 };
+  await assertSucceeds(setDoc(doc(db, `empresas/${E}/tiposServico/e1`), { ...tipo, equipamento: 'Geladeira' }));
+  await assertSucceeds(setDoc(doc(db, `empresas/${E}/tiposServico/e2`), tipo));
+  await assertFails(setDoc(doc(db, `empresas/${E}/tiposServico/e3`), { ...tipo, equipamento: '' }));
+  await assertFails(setDoc(doc(db, `empresas/${E}/tiposServico/e4`), { ...tipo, equipamento: 'x'.repeat(41) }));
+  await assertFails(setDoc(doc(db, `empresas/${E}/tiposServico/e5`), { ...tipo, equipamento: 123 }));
+});
+
 test('tipos de serviço: duração entre 15 e 720 minutos', async () => {
   const db = como(ADMIN);
   const tipo = { nome: 'Teste', geraRetorno: false, retornoPadraoMeses: 0, ativo: true, ordem: 1 };

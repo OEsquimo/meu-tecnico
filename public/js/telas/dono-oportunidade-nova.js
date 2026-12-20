@@ -27,7 +27,7 @@ import { camposDeLocal, ligarLocal, lerLocalDoFormulario } from './_local-mapa.j
 import { textoDoLocal, arredondarKm } from '../dominio/local.js';
 import { traduzirErro } from '../nucleo/erros.js';
 import { catalogoPadraoDoApp, gravarCatalogoPadrao } from '../servicos/catalogo.js';
-import { nomesDosEquipamentos, AJUDA_ACESSO } from '../dominio/catalogo-servicos.js';
+import { nomesDosEquipamentos, paraOCliente, AJUDA_ACESSO } from '../dominio/catalogo-servicos.js';
 import { lerPedidoDaConsulta } from '../dominio/link-horarios.js';
 import { gruposPorEquipamento, fichaDoPedido, catalogoComServicosDoPedido } from '../dominio/pedido-aparelhos.js';
 import { MUNICIPIOS } from '../dados/municipios.js';
@@ -96,7 +96,7 @@ export default async function montar(ctx) {
         ${gruposDoPedido.length > 0 && aviso({ tom: 'verde', titulo: 'Pedido do cliente', texto: html`${pedido.nome || 'Cliente'} pediu ${gruposDoPedido.length === 1 ? 'um equipamento' : `${gruposDoPedido.length} equipamentos`}. Confira os campos, que já vieram preenchidos.${gruposDoPedido.length > 1 ? html` Esta oportunidade é de ${gruposDoPedido[grupoAtual].equipamento}. Para os outros equipamentos: ${gruposDoPedido.map((g, i) => (i === grupoAtual ? '' : html`<a href="${enderecoDoGrupo(i)}">${g.equipamento}</a> `))}` : ''}` })}
         ${gruposDoPedido.length > 0 && botao({ texto: 'Editar pedido', variante: 'secundario', bloco: true, acao: 'editar-pedido' })}
         <div data-erros-gerais></div>
-        ${campoPilulas({ nome: 'equipamento', rotulo: 'Equipamento', opcoes: [...nomesDosEquipamentos(catalogo), EQUIPAMENTO_OUTRO].map((e) => ({ valor: e, rotulo: e })), valor: ficha.equipamento })}
+        ${campoPilulas({ nome: 'equipamento', rotulo: 'Equipamento', opcoes: [...nomesDosEquipamentos(paraOCliente(catalogo)), EQUIPAMENTO_OUTRO].map((e) => ({ valor: e, rotulo: e })), valor: ficha.equipamento })}
         ${ficha.equipamento === EQUIPAMENTO_OUTRO && campoTexto({ nome: 'equipamentoOutro', rotulo: 'Qual equipamento?', valor: ficha.equipamentoOutro, maximo: MAXIMO_SERVICO, autocompletar: 'off' })}
         <div class="campo" data-campo="servicos">
           ${ficha.servicos.length > 0 && html`<div class="chips" data-servicos-escolhidos>${ficha.servicos.map((s) => html`<button type="button" class="chip chip--marcado" data-acao="tirar-servico" data-servico="${s}" aria-label="Tirar ${s}">${s} ✕</button>`)}</div>`}

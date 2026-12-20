@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CATALOGO_PADRAO, DESTAQUES_AR, normalizarCatalogo, codificarCatalogo, decodificarCatalogo, catalogoEfetivo, servicosDoEquipamento,
+  CATALOGO_PADRAO, DESTAQUES_AR, normalizarCatalogo, codificarCatalogo, decodificarCatalogo, catalogoPadraoEfetivo, servicosDoEquipamento,
   validarNomeDoEquipamento, validarNomeDoServico, adicionarEquipamento, renomearEquipamento, excluirEquipamento,
   adicionarServico, renomearServico, excluirServico, servicosExtrasDoAr,
 } from '../../public/js/dominio/catalogo-servicos.js';
@@ -12,12 +12,13 @@ import {
 import { equipamentoDoAparelho, resumoDoAparelho, descricaoTecnica, tituloDoAparelho } from '../../public/js/dominio/aparelhos.js';
 import { sugerirAparelhos, itensParaEscolher, tipoDoServicoDoCliente, gruposDoPedido, gruposPorEquipamento, fichaDoPedido } from '../../public/js/dominio/pedido-aparelhos.js';
 
-const copia = () => CATALOGO_PADRAO.map((i) => ({ nome: i.nome, servicos: [...i.servicos] }));
+const copia = () => CATALOGO_PADRAO.map((i) => ({ nome: i.nome, servicos: [...i.servicos], inativos: [], precos: {} }));
 
 test('catálogo: ar condicionado primeiro, serviços sem repetir e sem "Outros"; "Outros"/"Outro" não viram equipamento', () => {
   assert.equal(CATALOGO_PADRAO[0].nome, 'Ar condicionado');
   const n = normalizarCatalogo([{ nome: 'Ar condicionado', servicos: ['Limpeza', 'Carga de gás', 'carga de gas', 'Outros'] }, { nome: 'Outros', servicos: [] }, { nome: 'Outro', servicos: [] }, { nome: 'Geladeira', servicos: ['A', 'a'] }]);
-  assert.deepEqual(n, [{ nome: 'Ar condicionado', servicos: ['Carga de gás'] }, { nome: 'Geladeira', servicos: ['A'] }]);
+  // Pacote 80: Limpeza/Instalação/Manutenção preventiva do ar condicionado são serviços comuns (antes eram botões fixos e eram recusados).
+  assert.deepEqual(n, [{ nome: 'Ar condicionado', servicos: ['Limpeza', 'Carga de gás'], inativos: [], precos: {} }, { nome: 'Geladeira', servicos: ['A'], inativos: [], precos: {} }]);
 });
 
 test('catálogo: codificar e decodificar voltam iguais; texto vazio/quebrado = null; ar condicionado nunca some', () => {
@@ -25,19 +26,18 @@ test('catálogo: codificar e decodificar voltam iguais; texto vazio/quebrado = n
   assert.deepEqual(decodificarCatalogo(codificarCatalogo(c)), normalizarCatalogo(c));
   assert.equal(decodificarCatalogo(''), null);
   assert.equal(decodificarCatalogo('x'.repeat(6001)), null);
-  assert.equal(decodificarCatalogo('Geladeira~A|B')[0].nome, 'Ar condicionado');
-  assert.equal(decodificarCatalogo('Geladeira~A|B')[1].nome, 'Geladeira');
+  // Pacote 80: só a lista PADRÃO do dono garante o ar condicionado; a da empresa vem dos tipos e pode não ter.
+  assert.equal(decodificarCatalogo('Geladeira~A|B')[0].nome, 'Geladeira');
+  assert.equal(decodificarCatalogo('Geladeira~A|B', { padrao: true })[0].nome, 'Ar condicionado');
+  assert.equal(decodificarCatalogo('Geladeira~A|B', { padrao: true })[1].nome, 'Geladeira');
 });
 
-test('catalogoEfetivo: empresa, senão padrão do dono, senão o do código', () => {
-  const emp = { texto: 'Ar condicionado~X\nFreezer~Y' };
-  const pad = { texto: 'Ar condicionado~Z' };
-  assert.deepEqual(servicosExtrasDoAr(catalogoEfetivo({ empresa: emp, padrao: pad })), ['X']);
-  assert.deepEqual(servicosExtrasDoAr(catalogoEfetivo({ empresa: null, padrao: pad })), ['Z']);
-  assert.deepEqual(catalogoEfetivo(), copia());
+test('lista padrão: a que o dono editou, senão a do código', () => {
+  assert.deepEqual(servicosExtrasDoAr(catalogoPadraoEfetivo({ texto: 'Ar condicionado~Z' })), ['Limpeza', 'Instalação', 'Manutenção preventiva', 'Z'], 'lista antiga (sem os 3 em destaque) ganha os 3 de volta');
+  assert.deepEqual(catalogoPadraoEfetivo(), copia());
 });
 
-test('servicosDoEquipamento: ar tem 3 destaques + extras + "Outros"; desconhecido só "Outros"', () => {
+test('servicosDoEquipamento: ar começa pelos 3 serviços principais, depois os outros e "Outros"; desconhecido só "Outros"', () => {
   const l = servicosDoEquipamento(CATALOGO_PADRAO, 'ar condicionado');
   assert.deepEqual(l.slice(0, 3), DESTAQUES_AR);
   assert.equal(l.at(-1), 'Outros');
@@ -45,7 +45,7 @@ test('servicosDoEquipamento: ar tem 3 destaques + extras + "Outros"; desconhecid
   assert.ok(servicosDoEquipamento(CATALOGO_PADRAO, 'Geladeira').includes('Troca de compressor'));
 });
 
-test('edição: adicionar, renomear e excluir equipamento e serviço; ar condicionado não se exclui', () => {
+test('edição: adicionar, renomear e excluir equipamento e serviço (Pacote 80: o ar condicionado também se exclui)', () => {
   let c = adicionarEquipamento(copia(), 'Bebedouro');
   c = adicionarServico(c, 'Bebedouro', 'Troca de filtro');
   c = renomearServico(c, 'Bebedouro', 'Troca de filtro', 'Troca do filtro');
@@ -56,18 +56,18 @@ test('edição: adicionar, renomear e excluir equipamento e serviço; ar condici
   assert.deepEqual(servicosDoEquipamento(c, 'Purificador'), ['Outros']);
   c = excluirEquipamento(c, 'Purificador');
   assert.equal(c.some((i) => i.nome === 'Purificador'), false);
-  assert.equal(excluirEquipamento(c, 'Ar condicionado').some((i) => i.nome === 'Ar condicionado'), true);
+  assert.equal(excluirEquipamento(c, 'Ar condicionado').some((i) => i.nome === 'Ar condicionado'), false);
 });
 
-test('validar nomes: curto, repetido, "Outros", botão fixo do ar', () => {
+test('validar nomes: curto, repetido, "Outros" (Pacote 80: Limpeza no ar condicionado é um serviço comum)', () => {
   const c = copia();
   assert.equal(validarNomeDoEquipamento('A', c).valido, false);
   assert.equal(validarNomeDoEquipamento('geladeira', c).erro, 'Já existe um equipamento com esse nome.');
   assert.equal(validarNomeDoEquipamento('Geladeira', c, 'Geladeira').valido, true);
   assert.equal(validarNomeDoEquipamento('Outro', c).valido, false);
   assert.equal(validarNomeDoServico('Outros', []).valido, false);
-  assert.equal(validarNomeDoServico('limpeza', [], '', 'Ar condicionado').valido, false);
-  assert.equal(validarNomeDoServico('Limpeza', [], '', 'Geladeira').valido, true);
+  assert.equal(validarNomeDoServico('limpeza', ['Limpeza']).valido, false);
+  assert.equal(validarNomeDoServico('Limpeza', []).valido, true);
   assert.equal(validarNomeDoServico('Carga', ['carga']).erro, 'Esse serviço já está na lista.');
 });
 
@@ -241,11 +241,15 @@ test('gruposPorEquipamento e fichaDoPedido: nova oportunidade já preenchida; se
 
 import { servicosSemTipo, catalogoComServicosDoPedido } from '../../public/js/dominio/pedido-aparelhos.js';
 import { CATALOGO_PADRAO as CAT77, servicosDoEquipamento as sde77 } from '../../public/js/dominio/catalogo-servicos.js';
-test('Pacote 77: servicosSemTipo lista só o que não tem tipo, sem repetir nem "Outros"', () => {
+test('Pacote 77/80: servicosSemTipo lista só o que não tem tipo NO EQUIPAMENTO do aparelho, sem repetir nem "Outros"', () => {
   const tipos = [{ id: 'l', nome: 'Limpeza' }];
-  const itens = [{ servicos: ['Limpeza', 'Troca de compressor', 'Outros'] }, { servicos: ['troca de compressor', 'Manutenção corretiva (conserto)'] }];
-  assert.deepEqual(servicosSemTipo(itens, tipos), ['Troca de compressor', 'Manutenção corretiva (conserto)']);
+  const ar = 'Ar condicionado';
+  const itens = [{ equipamento: ar, servicos: ['Limpeza', 'Troca de compressor', 'Outros'] }, { equipamento: ar, servicos: ['troca de compressor', 'Manutenção corretiva (conserto)'] }];
+  assert.deepEqual(servicosSemTipo(itens, tipos), [{ nome: 'Troca de compressor', equipamento: ar }, { nome: 'Manutenção corretiva (conserto)', equipamento: ar }]);
   assert.deepEqual(servicosSemTipo(itens, [...tipos, { id: 'c', nome: 'Troca de compressor' }, { id: 'm', nome: 'Manutenção corretiva (conserto)' }]), []);
+  // Pacote 80: a "Limpeza" do ar condicionado não vale para a geladeira.
+  assert.deepEqual(servicosSemTipo([{ equipamento: 'Geladeira', servicos: ['Limpeza'] }], tipos), [{ nome: 'Limpeza', equipamento: 'Geladeira' }]);
+  assert.deepEqual(servicosSemTipo([{ equipamento: 'Geladeira', servicos: ['Limpeza'] }], [{ id: 'g', nome: 'Limpeza', equipamento: 'Geladeira' }]), []);
 });
 test('Pacote 77: dono — serviço novo entra no equipamento do catálogo; equipamento desconhecido não', () => {
   const eq = CAT77.find((i) => i.nome !== 'Ar condicionado').nome;

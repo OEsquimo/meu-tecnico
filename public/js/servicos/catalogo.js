@@ -1,55 +1,73 @@
 // =============================================================================
-// CATÁLOGO DE SERVIÇOS POR EQUIPAMENTO (Pacote 75)
+// CATÁLOGO DE SERVIÇOS POR EQUIPAMENTO (Pacotes 75 e 80)
 // =============================================================================
-//   config/catalogoServicos                    -> lista PADRÃO do app (só o dono do app grava; todo usuário logado lê)
-//   empresas/{id}/catalogo/servicos            -> cópia editada pela empresa (administrador grava; membros leem)
-// Cada documento guarda { texto, atualizadoEm }: o texto é o catálogo codificado (dominio/catalogo-servicos.js).
-// Empresa que nunca editou não tem documento e acompanha a lista padrão.
+//   config/catalogoServicos          -> lista PADRÃO do app (só o dono do app grava; todo usuário logado lê)
+//   empresas/{id}/tiposServico       -> (Pacote 80) os serviços da EMPRESA: cada tipo tem equipamento, status e preço
+//   empresas/{id}/catalogo/servicos  -> lista antiga da empresa (Pacote 75): vira tipos de serviço na primeira leitura e é apagada
+// O documento padrão guarda { texto, atualizadoEm } (catálogo codificado, dominio/catalogo-servicos.js).
 // =============================================================================
 
 import { ler, gravar, operacao as op, AGORA } from '../nucleo/banco.js';
 import { comCache, invalidarCache } from '../nucleo/cache.js';
-import { catalogoEfetivo, codificarCatalogo, decodificarCatalogo, CATALOGO_PADRAO } from '../dominio/catalogo-servicos.js';
+import { sessao } from '../nucleo/sessao.js';
+import {
+  catalogoPadraoEfetivo, catalogoDaEmpresaPorTipos, paraOCliente, catalogoDosTipos, codificarCatalogo, decodificarCatalogo, equipamentoDoTipo, mesmoNome, CATALOGO_PADRAO,
+} from '../dominio/catalogo-servicos.js';
+import { listarPrecos } from './precos.js';
+import { criarTipo } from './tiposServico.js';
 
 const DOC_PADRAO = 'config/catalogoServicos';
-const docDaEmpresa = (empresaId) => `empresas/${empresaId}/catalogo/servicos`;
-const chave = (empresaId) => `${empresaId || 'app'}:catalogo`;
+const docAntigoDaEmpresa = (empresaId) => `empresas/${empresaId}/catalogo/servicos`;
+const chave = () => 'app:catalogo';
 
 /** Documento da lista padrão do app (ou null). Erro de leitura não derruba quem só precisa da lista: vira null. */
-export const lerCatalogoPadrao = () => comCache(chave(''), () => ler(DOC_PADRAO).catch(() => null));
-export const lerCatalogoDaEmpresa = (empresaId) => comCache(chave(empresaId), () => ler(docDaEmpresa(empresaId)).catch(() => null));
+export const lerCatalogoPadrao = () => comCache(chave(), () => ler(DOC_PADRAO).catch(() => null));
 
-/** { efetivo, daEmpresa (itens ou null), padrao (itens) }: o que vale para a empresa e de onde veio. */
-export async function catalogoDaEmpresa(empresaId) {
-  const [empresa, padrao] = await Promise.all([lerCatalogoDaEmpresa(empresaId), lerCatalogoPadrao()]);
-  return {
-    efetivo: catalogoEfetivo({ empresa, padrao }),
-    daEmpresa: decodificarCatalogo(empresa?.texto),
-    padrao: catalogoEfetivo({ padrao }),
-  };
-}
-
-/** A lista padrão do app (para o dono editar e para a nova oportunidade). */
+/** A lista padrão do app, com os serviços desativados (para o dono editar). */
 export async function catalogoPadraoDoApp() {
-  return catalogoEfetivo({ padrao: await lerCatalogoPadrao() });
-}
-
-export async function gravarCatalogoDaEmpresa(empresaId, itens) {
-  await gravar([op.definir(docDaEmpresa(empresaId), { texto: codificarCatalogo(itens), atualizadoEm: AGORA })]);
-  invalidarCache(chave(empresaId));
-}
-
-/** A empresa volta a acompanhar a lista padrão do app. */
-export async function restaurarCatalogoDaEmpresa(empresaId) {
-  await gravar([op.apagar(docDaEmpresa(empresaId))]);
-  invalidarCache(chave(empresaId));
+  return catalogoPadraoEfetivo(await lerCatalogoPadrao());
 }
 
 export async function gravarCatalogoPadrao(itens) {
   await gravar([op.definir(DOC_PADRAO, { texto: codificarCatalogo(itens), atualizadoEm: AGORA })]);
-  invalidarCache(chave(''));
+  invalidarCache(chave());
 }
 
-/** O texto que o link curto de horários leva (a página do cliente não lê o banco da empresa). */
-export const textoDoCatalogo = (itens) => codificarCatalogo(itens);
+const jaMigrou = new Set();
+/**
+ * Pacote 80: a lista antiga da empresa (Pacote 75) vira tipos de serviço (sem retorno, no equipamento certo, os que ainda não
+ * existem) e o documento antigo é apagado. Roda uma vez por sessão; qualquer falha é ignorada (tenta de novo na próxima).
+ */
+export async function migrarCatalogoAntigo(empresaId) {
+  if (!empresaId || jaMigrou.has(empresaId)) return;
+  try {
+    const antigo = await ler(docAntigoDaEmpresa(empresaId));
+    jaMigrou.add(empresaId);
+    if (!antigo) return;
+    const lista = decodificarCatalogo(antigo.texto) || [];
+    for (const item of lista) {
+      for (const nome of item.servicos) {
+        const existe = sessao.tipos.some((t) => mesmoNome(equipamentoDoTipo(t), item.nome) && mesmoNome(t.nome, nome));
+        if (!existe) await criarTipo(empresaId, { nome, geraRetorno: false, retornoPadraoMeses: 0, equipamento: item.nome });
+      }
+    }
+    await gravar([op.apagar(docAntigoDaEmpresa(empresaId))]);
+  } catch { /* segue sem migrar: a lista antiga continua lá */ }
+}
+
+/** { efetivo }: o catálogo que o CLIENTE vê (só os serviços ativos, com preço), montado dos tipos de serviço da empresa. */
+export async function catalogoDaEmpresa(empresaId) {
+  await migrarCatalogoAntigo(empresaId);
+  const [precos, padrao] = await Promise.all([listarPrecos(empresaId).catch(() => ({})), lerCatalogoPadrao()]);
+  return { efetivo: catalogoDaEmpresaPorTipos(sessao.tipos, precos, padrao) };
+}
+
+/** Catálogo da empresa com os desativados (tela "Tipos de serviço"). */
+export async function catalogoCompletoDaEmpresa(empresaId) {
+  const precos = await listarPrecos(empresaId).catch(() => ({}));
+  return catalogoDosTipos(sessao.tipos, precos);
+}
+
+/** O texto que o link curto de horários leva (a página do cliente não lê o banco da empresa): só o que o cliente vê. */
+export const textoDoCatalogo = (itens) => codificarCatalogo(paraOCliente(itens), { paraCliente: true });
 export { CATALOGO_PADRAO };
