@@ -59,14 +59,16 @@ export default async function montar(ctx) {
   const prazo = tipo && PRAZOS_RETORNO_MESES.includes(tipo.retornoPadraoMeses) ? tipo.retornoPadraoMeses : 6;
   const equipamentos = doDono ? nomesDosEquipamentos(catalogo) : [...new Set(sessao.tipos.map(equipamentoDoTipo))];
   const equipamentoInicial = doDono ? (servicoDono?.equipamento ?? (consulta?.get?.('equipamento') || EQUIPAMENTO_AR)) : (tipo ? equipamentoDoTipo(tipo) : (consulta?.get?.('equipamento') || EQUIPAMENTO_AR));
+  const daArea = (n) => `${lista}/area/${encodeURIComponent(n)}`;
+  const voltar = equipamentos.some((e) => mesmoNome(e, equipamentoInicial)) ? daArea(equipamentoInicial) : lista;
   const ativoInicial = doDono ? (servicoDono ? servicoDono.ativo : true) : (tipo ? tipo.ativo !== false : true);
 
   mostrar(raiz, html`
-    ${cabecalho({ titulo: novo ? 'Novo serviço' : 'Editar serviço', voltarPara: `#${lista}` })}
+    ${cabecalho({ titulo: novo ? 'Novo serviço' : 'Editar serviço', voltarPara: `#${voltar}` })}
     <form id="form-tipo" class="formulario" novalidate>
       <div data-erros-gerais></div>
       ${campoTexto({ nome: 'nome', rotulo: 'Nome', valor: servicoDono?.nome ?? tipo?.nome ?? '', maximo: doDono ? MAXIMO_NOME_SERVICO : 60 })}
-      ${campoTexto({ nome: 'equipamento', rotulo: 'Equipamento', valor: equipamentoInicial, maximo: MAXIMO_NOME_EQUIPAMENTO, placeholder: 'Ex.: Geladeira' })}
+      ${campoTexto({ nome: 'equipamento', rotulo: 'Área e equipamento', valor: equipamentoInicial, maximo: MAXIMO_NOME_EQUIPAMENTO, placeholder: 'Ex.: Geladeira' })}
       <datalist id="lista-equipamentos">${equipamentos.map((e) => html`<option value="${e}"></option>`)}</datalist>
       ${!doDono && html`
         ${campoTexto({
@@ -127,7 +129,7 @@ export default async function montar(ctx) {
           if (preco !== precoAtual) await definirPreco(empresaId(), id, preco);
         }
         toast('Serviço salvo.', 'sucesso');
-        ir(lista);
+        ir(daArea(equipamento));
       } catch (erro) {
         mostrarErrosNosCampos(form, { geral: traduzirErro(erro) });
       }
@@ -149,7 +151,8 @@ export default async function montar(ctx) {
           if (doDono) await gravarCatalogoPadrao(excluirServico(catalogo, servicoDono.equipamento, servicoDono.nome));
           else await excluirTipo(empresaId(), tipo.id);
           toast('Serviço excluído.', 'sucesso');
-          ir(lista);
+          const restam = doDono || sessao.tipos.some((t) => t.id !== tipo.id && mesmoNome(equipamentoDoTipo(t), equipamentoInicial));
+          ir(restam ? daArea(equipamentoInicial) : lista);
         } catch (erro) { toast(traduzirErro(erro), 'erro'); }
       });
     },

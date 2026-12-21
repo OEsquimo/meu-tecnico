@@ -663,3 +663,11 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Dono:** mesma tela, só Nome, Equipamento e Ativado (sem preço, retorno ou duração); edita a lista padrão do app. Serviço desativado fica na lista e some do formulário do dono e da Nova oportunidade.
 - **Migração:** a lista antiga da empresa ("Serviços por equipamento" do Pacote 75) vira tipos (sem retorno, no equipamento certo) na primeira abertura e o documento antigo é apagado. A empresa que nunca editou aquela lista NÃO ganha mais, sozinha, Geladeira/Freezer etc.: adiciona pelo "+ Adicionar equipamento".
 - **Regras do Firestore:** `tiposServico` aceita `equipamento` (texto de 1 a 40; opcional). Precisa rodar `regras`.
+
+## Pacote 81 — Tipos de serviço em duas telas (área/equipamento → serviços)
+- A tela única do Pacote 80 ficava poluída com muitos equipamentos e serviços. Agora são duas telas no mesmo arquivo (`telas/tipos-servico.js`):
+  1. `#/tipos-servico` (dono: `#/dono/tipos-servico`): só as **áreas/equipamentos**, cada um com "N serviços · M desativados" e ›; botão "+ Adicionar área ou equipamento" fixo embaixo.
+  2. `#/tipos-servico/area/:nome` (dono: `#/dono/tipos-servico/area/:nome`): os serviços do equipamento, uma linha cada ("Nome · preço"; sem preço = "a combinar"), com ⋮ (Editar, Excluir) e o quadrado de ativar. Os **desativados** ficam no fim, sob o título "Desativados". Retorno e duração só aparecem em ⋮ → Editar (nota na própria tela, só para o administrador). O ⋮ do topo edita o nome ou exclui o equipamento; "+ Serviço" fica fixo embaixo.
+- Rótulo do nível de cima: **"Área e equipamento"** (formulário do serviço e janelas). É só texto: a estrutura é a mesma e qualquer área (ex.: Elétrica) funciona como um grupo; retorno continua opcional. Abrir o app para outras áreas de verdade (formulários próprios) fica para depois.
+- Navegação: adicionar, renomear, salvar e excluir levam ao equipamento certo; excluir o último serviço de um equipamento (administrador) volta à lista.
+- Nenhuma mudança de dados nem de regras do Firestore. Removido o grupo-com-cabeçalho da tela antiga (redundância).
