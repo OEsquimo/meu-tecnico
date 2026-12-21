@@ -49,7 +49,7 @@ with sync_playwright() as p:
     pag = entrar(nav, "demo@meutecnico.app")
     ir = lambda h: (pag.evaluate(f"location.hash='#{h}'"), pag.wait_for_timeout(1500))
     # Pacote 80: o formulário do administrador só tem os equipamentos que ele cadastrou em "Tipos de serviço"; este teste usa a Geladeira.
-    ir("/tipos-servico"); pag.click("text=+ Adicionar equipamento"); pag.wait_for_selector("dialog[open] .janela__opcao")
+    ir("/tipos-servico"); pag.click("text=+ Adicionar área ou equipamento"); pag.wait_for_selector("dialog[open] .janela__opcao")
     pag.locator("dialog[open] .janela__opcao", has_text="Geladeira").first.click(); pag.wait_for_timeout(4500)
     ir("/agendar?" + consulta())
     pag.wait_for_selector("#area-pedido")

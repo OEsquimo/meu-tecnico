@@ -166,7 +166,11 @@ with sync_playwright() as p:
     pag.fill("input[name=nome]", "Teste duração"); pag.fill("input[name=duracaoMin]", "5"); pag.click("#form-tipo [type=submit]"); pag.wait_for_timeout(500)
     ok("minutos" in pag.inner_text("#conteudo"), "duração inválida mostra erro")
     pag.fill("input[name=duracaoMin]", "45"); pag.click("#form-tipo [type=submit]"); pag.wait_for_timeout(900)
-    ok("45 min" in pag.inner_text("#conteudo"), "duração aparece na lista de tipos")
+    # Pacote 81 (mudança deliberada): a lista de serviços não traz mais retorno/duração; eles aparecem em ⋮ → Editar.
+    ok("Teste duração" in pag.inner_text("#conteudo") and "45 min" not in pag.inner_text("#conteudo"), "serviço novo aparece na lista (sem duração na linha)")
+    pag.locator("#conteudo a", has_text="Teste duração").first.click(); pag.wait_for_selector("#form-tipo")
+    ok(pag.input_value("input[name=duracaoMin]") == "45", "a duração salva aparece ao editar o serviço")
+    ir(pag, "/tipos-servico/area/Ar%20condicionado")
     # 6a) regressão: cliente criado pela tela -> Agendar -> "+ Novo aparelho" abre o formulário (não "Cliente não encontrado")
     ir(pag, "/cliente/novo")
     pag.fill("input[name=nome]", "Cliente Recém Criado"); pag.fill("input[name=whatsapp]", "11999998888")

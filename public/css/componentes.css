@@ -948,9 +948,8 @@ textarea.campo__entrada {
 .cartao-com-menu > .botao { position: absolute; top: 4px; right: 4px; }
 
 /* ---------- Pacote 80: lista de tipos de serviço por equipamento ---------- */
-.grupo-equipamento { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 2px 2px; }
+.grupo-equipamento__nome--separador { margin: 12px 2px 0; }
 .grupo-equipamento__nome { margin: 0; font-size: 13px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--cor-texto-suave); }
-.grupo-equipamento__acoes { display: flex; align-items: center; gap: 4px; }
 .servico-linha { display: flex; align-items: center; gap: 2px; padding-right: 12px; background: var(--cor-cartao); border: 1px solid var(--cor-borda); border-radius: var(--raio, 14px); }
 .servico-linha > .item-lista { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; box-shadow: none; }
 .servico-linha--desativado { background: var(--cor-fundo); }
