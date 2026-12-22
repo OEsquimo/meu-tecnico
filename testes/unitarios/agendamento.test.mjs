@@ -597,8 +597,15 @@ test('pendente: reagendar vira agendamento NOVO; a visita original fica só com 
   const novo = await listarLinhasDoAgendamento(E, { agendamentoId: novoId });
   assert.equal(novo.length, 1);
   assert.equal(novo[0].status, 'agendado');
-  assert.equal(novo[0].pendente, false);
-  assert.equal(novo[0].motivoPendencia, '');
+  // Pacote 82 (mudança deliberada): reagendar NÃO tira a pendência; ela só acaba quando o serviço é concluído.
+  assert.equal(novo[0].pendente, true);
+  assert.equal(novo[0].motivoPendencia, 'Faltou peça ou material');
+  assert.equal(novo[0].reagendado, true);
+  assert.equal(resumoDaVisita(novo), '1 pendente');
+  await concluirServico({ empresaId: E, servico: novo[0], papel: 'admin', nomeQuemConcluiu: 'Admin', dados: { descricao: 'feito', pago: false, retornoMeses: null, aparelho: null } });
+  const concluido = (await listarLinhasDoAgendamento(E, { agendamentoId: novoId }))[0];
+  assert.equal(concluido.status, 'concluido');
+  assert.equal(resumoDaVisita([concluido]), '1 concluído'); // a pendência saiu
 });
 
 test('cobrança: registrar "cobrado em" não marca como pago', async () => {

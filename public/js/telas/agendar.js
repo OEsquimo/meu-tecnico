@@ -26,7 +26,7 @@
 //     tira só deste agendamento; excluir o cadastro é na ficha do cliente.
 // =============================================================================
 
-import { rotuloDoTipo } from '../dominio/catalogo-servicos.js';
+import { tiposDoEquipamento, opcoesDeServico } from '../dominio/catalogo-servicos.js';
 import { html, mostrar, aoClicar, aoEnviar, lerCampos, mostrarErrosNosCampos, limparErrosGerais, comCarregando, esperarDigitar, toast, escolher, confirmar, levarAte, mostrarErro } from '../nucleo/ui.js';
 import { cabecalho, botao, aviso, avatar, estadoVazio, esqueletos, campoTextoLongo, campoPilulas, selo } from '../nucleo/componentes.js';
 import { criarTipo } from '../servicos/tiposServico.js';
@@ -42,7 +42,7 @@ import { tecnicosParaAtribuir } from '../servicos/equipe.js';
 import { buscarServico, listarAgendados, listarLinhasDoAgendamento, salvarAgendamento, acharVisitaParaJuntar, juntarServicoNaVisita, excluirServicoMantendoAgendamento } from '../servicos/servicos.js';
 import { filtrarClientes, enderecoDoCliente } from '../dominio/clientes.js';
 import { validarAgendamento } from '../dominio/validacoes.js';
-import { resumoDoAparelho, tituloDoAparelho, descricaoTecnica } from '../dominio/aparelhos.js';
+import { resumoDoAparelho, tituloDoAparelho, descricaoTecnica, equipamentoDoAparelho } from '../dominio/aparelhos.js';
 import { linhaCurtaDoEndereco } from '../dominio/endereco.js';
 import { formatarTelefone } from '../dominio/telefone.js';
 import { ehISOValido, formatarDataHoraBR, formatarDataBR, hojeISO, paraISO, formatarHora, formatarDiaExtenso, formatarMesAno } from '../dominio/datas.js';
@@ -996,14 +996,21 @@ export default async function montar(ctx) {
       return;
     }
     // O mesmo serviço não entra duas vezes no mesmo aparelho.
-    const tipos = todos.filter((t) => !g.servicos.some((x) => x.tipoId === t.id));
+    // Pacote 82: só os serviços do equipamento do aparelho.
+    const equipamento = equipamentoDoAparelho(aparelhosPorId()[g.aparelhoId]);
+    const doEquipamento = tiposDoEquipamento(todos, equipamento);
+    if (doEquipamento.length === 0) {
+      toast(`Não há serviço de ${equipamento} ativo. Veja em Tipos de serviço.`, 'erro');
+      return;
+    }
+    const tipos = doEquipamento.filter((t) => !g.servicos.some((x) => x.tipoId === t.id));
     if (tipos.length === 0) {
       toast('Este aparelho já tem todos os serviços disponíveis.', 'info');
       return;
     }
     const tipoId = await escolher({
       titulo: 'Qual serviço?',
-      opcoes: tipos.map((t) => ({ id: t.id, rotulo: `${rotuloDoTipo(t)} · ${textoDoRetorno(t)}` })),
+      opcoes: opcoesDeServico(tipos, { equipamento }),
     });
     if (!tipoId) return;
     const s = novoServico({ tipoId });
@@ -1041,13 +1048,14 @@ export default async function montar(ctx) {
     if (!s) return;
     const grupo = estado.grupos.find((x) => x.servicos.includes(s));
     // Não dá para trocar por um serviço que o aparelho já tem.
-    const tipos = tiposAtivos().filter((t) => !grupo?.servicos.some((x) => x !== s && x.tipoId === t.id));
+    const equipamento = equipamentoDoAparelho(aparelhosPorId()[grupo?.aparelhoId]);
+    const tipos = tiposDoEquipamento(tiposAtivos(), equipamento).filter((t) => !grupo?.servicos.some((x) => x !== s && x.tipoId === t.id));
     const atual = sessao.tipos.find((t) => t.id === s.tipoId);
     if (atual && !tipos.some((t) => t.id === atual.id)) tipos.push(atual);
     const tipoId = await escolher({
       titulo: 'Qual serviço?',
       mensagem: 'Toque no serviço. Técnico e observações continuam.',
-      opcoes: tipos.map((t) => ({ id: t.id, rotulo: `${t.id === s.tipoId ? '✓ ' : ''}${rotuloDoTipo(t)} · ${textoDoRetorno(t)}` })),
+      opcoes: opcoesDeServico(tipos, { equipamento, marcadoId: s.tipoId }),
     });
     if (!tipoId) return;
     // Pacote 45: sem a pergunta "Quanto tempo vai levar?": vale o tempo padrão do serviço escolhido.

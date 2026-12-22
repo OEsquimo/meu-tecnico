@@ -19,10 +19,18 @@ export const MOTIVOS_PENDENCIA = [
   'Faltou tempo',
 ];
 
+/**
+ * Pacote 82: a pendência só acaba quando o serviço é CONCLUÍDO. Reagendar (ou cancelar de novo) não a tira.
+ * A marca fica no registro (histórico), mas só vale para quem ainda não foi concluído.
+ */
+export function estaPendente(servico) {
+  return servico?.pendente === true && servico.status !== STATUS.CONCLUIDO;
+}
+
 /** Resumo de uma visita: "2 concluídos · 1 pendente". */
 export function resumoDaVisita(linhas) {
   const c = linhas.filter((l) => l.status === STATUS.CONCLUIDO).length;
-  const p = linhas.filter((l) => l.status === STATUS.CANCELADO && l.pendente === true).length;
+  const p = linhas.filter(estaPendente).length;
   const partes = [];
   if (c) partes.push(`${c} ${c === 1 ? 'concluído' : 'concluídos'}`);
   if (p) partes.push(`${p} ${p === 1 ? 'pendente' : 'pendentes'}`);
@@ -70,7 +78,8 @@ export function estaAtrasado(servico, agora = new Date()) {
 /**
  * Texto e cor do selo de situação (sempre curto, vai no canto do cartão):
  * Concluído (verde), Cancelado (amarelo), Atrasado (vermelho),
- * Reagendado (roxo: era cancelado e ganhou nova data) e Agendado (azul).
+ * Reagendado (roxo: era cancelado e ganhou nova data), Reagendado e pendente (amarelo: ganhou nova data mas a pendência continua
+ * até concluir) e Agendado (azul).
  */
 export function seloDoServico(servico, agora = new Date()) {
   if (servico.status === STATUS.CONCLUIDO) {
@@ -80,6 +89,7 @@ export function seloDoServico(servico, agora = new Date()) {
   }
   if (servico.status === STATUS.CANCELADO) return { texto: 'Cancelado', tom: 'amarelo' };
   if (estaAtrasado(servico, agora)) return { texto: 'Atrasado', tom: 'vermelho' };
+  if (estaPendente(servico)) return { texto: 'Reagendado e pendente', tom: 'amarelo' };
   if (servico.reagendado === true) return { texto: 'Reagendado', tom: 'roxo' };
   return { texto: 'Agendado', tom: 'azul' };
 }

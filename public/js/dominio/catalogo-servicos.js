@@ -286,3 +286,30 @@ export function editarServicoDoCatalogo(catalogo, { equipamento, nome, novoEquip
   atual = adicionarServico(atual, novoEquipamento, novoNome, ativo ?? ehAtivo);
   return atual;
 }
+
+// -----------------------------------------------------------------------------
+// Pacote 82 — lista "Qual serviço?" só com os serviços do equipamento do aparelho
+// -----------------------------------------------------------------------------
+const chaveDoNome = (n) => String(n ?? '').trim().toLocaleLowerCase('pt-BR');
+
+/**
+ * Só os tipos de serviço do equipamento do aparelho (ar condicionado vê só os de ar condicionado, geladeira só os de geladeira).
+ * Equipamento desconhecido ('' — ex.: aparelho "Outro" sem equipamento): não dá para filtrar, devolve todos.
+ */
+export function tiposDoEquipamento(tipos, equipamento) {
+  const chave = chaveDoNome(equipamento);
+  if (!chave) return tipos;
+  return tipos.filter((t) => chaveDoNome(equipamentoDoTipo(t)) === chave);
+}
+
+/**
+ * Opções de "Qual serviço?": "Limpeza · Retorno em 3 meses"; sem retorno fica só "Limpeza" (sem o texto "Sem retorno").
+ * Com a lista já filtrada por equipamento o nome basta (sem "(Geladeira)"); sem filtro mantém o rótulo com o equipamento.
+ */
+export function opcoesDeServico(tipos, { equipamento = '', marcadoId = null, comRetorno = true } = {}) {
+  const filtrado = chaveDoNome(equipamento) !== '';
+  return tipos.map((t) => {
+    const retorno = comRetorno && t.geraRetorno === true && t.retornoPadraoMeses ? `Retorno em ${t.retornoPadraoMeses} ${t.retornoPadraoMeses === 1 ? 'mês' : 'meses'}` : '';
+    return { id: t.id, rotulo: `${t.id === marcadoId ? '✓ ' : ''}${[filtrado ? t.nome : rotuloDoTipo(t), retorno].filter(Boolean).join(' · ')}` };
+  });
+}

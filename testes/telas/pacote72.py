@@ -35,7 +35,7 @@ with sync_playwright() as p:
     ir("/servico/s-hoje-1")
     ok(pag.inner_text(".titulo-tela").strip() == "Agendamento", "o título é sempre 'Agendamento' (mesmo com um serviço só)")
     ok(pag.locator(".visita-servico__nome").count() == 1 and texto().count(pag.locator(".visita-servico__nome").inner_text().strip()) == 1, "o nome do serviço aparece uma vez, dentro do bloco")
-    ok(opcoes_do_menu(pag, menu_agendado()) == ["Editar", "Reagendar", "Cancelar serviço", "Excluir"], "menu ⋮ do serviço: Editar, Reagendar, Cancelar serviço, Excluir")
+    ok(opcoes_do_menu(pag, menu_agendado()) == ["Editar", "Observação", "Reagendar", "Cancelar serviço", "Excluir"], "menu ⋮ do serviço: Editar, Observação, Reagendar, Cancelar serviço, Excluir")
 
     # ---- 2) deixa a visita com 2 serviços de aparelhos diferentes ----
     atual = texto()
@@ -59,11 +59,11 @@ with sync_playwright() as p:
     ok("reagendar=1" in pag.url and "Nada mudou" in pag.inner_text("body"), "salvar sem mudar nada só avisa 'Nada mudou'")
 
     # ---- 4) dia com horário vago + técnico livre: só este serviço vai para uma visita nova ----
-    escolher_quando(pag, "2026-12-21", "10:00", tecnico="Rafael"); pag.wait_for_timeout(500)
+    escolher_quando(pag, "2031-07-10", "10:00", tecnico="Rafael"); pag.wait_for_timeout(500)
     pag.click("#botao-salvar"); pag.wait_for_selector("dialog[open]")
     ok("Só " in pag.inner_text("dialog[open]") and "continua" in pag.inner_text("dialog[open]"), "pergunta confirmando que só este serviço muda e o outro continua")
     pag.click("dialog[open] [data-resposta=sim]"); pag.wait_for_timeout(2200)
-    ok("/editar" not in pag.url and "21/12/2026 às 10:00" in texto() and contar_menus(pag, "agendado") == 1, "o serviço foi para uma visita nova (21/12 às 10:00), sozinho")
+    ok("/editar" not in pag.url and "10/07/2031 às 10:00" in texto() and contar_menus(pag, "agendado") == 1, "o serviço foi para uma visita nova (21/12 às 10:00), sozinho")
     ir(url_visita.split("#")[1])
     ok(quando_antigo in texto() and contar_menus(pag, "agendado") == 1, "o outro serviço continua na visita antiga, no horário de antes")
 
@@ -71,9 +71,9 @@ with sync_playwright() as p:
     ir("/servico/s-amanha")
     menu_agendado(0).click(); pag.wait_for_selector("dialog[open] .janela__opcao")
     pag.locator("dialog[open] .janela__opcao", has_text="Reagendar").first.click(); pag.wait_for_timeout(1500)
-    escolher_quando(pag, "2026-12-23", "09:00", tecnico="Rafael"); pag.wait_for_timeout(500)
+    escolher_quando(pag, "2031-07-11", "09:00", tecnico="Rafael"); pag.wait_for_timeout(500)
     pag.click("#botao-salvar"); pag.wait_for_timeout(2200)
-    ok("/editar" not in pag.url and "23/12/2026 às 09:00" in texto(), "visita de um serviço só: muda de dia e hora, sem perguntar nada")
+    ok("/editar" not in pag.url and "11/07/2031 às 09:00" in texto(), "visita de um serviço só: muda de dia e hora, sem perguntar nada")
 
     # ---- 6) menu do serviço na tela Editar serviço ----
     ir("/servico/s-amanha/editar?so=s-amanha")

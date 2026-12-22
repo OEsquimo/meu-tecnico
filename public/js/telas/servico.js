@@ -10,16 +10,16 @@
 //     ou excluir o agendamento.
 // =============================================================================
 
-import { rotuloDoTipo } from '../dominio/catalogo-servicos.js';
+import { tiposDoEquipamento, opcoesDeServico } from '../dominio/catalogo-servicos.js';
 import { html, bruto, mostrar, aoClicar, confirmar, comCarregando, toast, mostrarErro, escolher, pedirTexto } from '../nucleo/ui.js';
 import { cabecalho, botao, selo, listaDeDados, esqueletos, aviso } from '../nucleo/componentes.js';
 import { podeVerValores, podeGerirClientes } from '../nucleo/permissoes.js';
 import { sessao, tiposAtivos } from '../nucleo/sessao.js';
 import {
-  buscarServico, listarLinhasDoAgendamento, cancelarAgendamentoCompleto, excluirAgendamentoCompleto, excluirServicoMantendoAgendamento, excluirServico, editarDescricao, marcarPago, registrarCobranca, informarServicoNaVisita, informarAparelhoNaLinha, corrigirServicoAdicionado, excluirServicoAdicionado, marcarIncluidosComoVistos, marcarReatribuicoesComoVistas, buscarValores, iniciarVisita, corrigirHorariosDoServico, registrarPagamento, corrigirPagamento, apagarPagamento, limparPagamentos, registrarRecebimentoDaVisita, corrigirTipoDoConcluido, trocarAparelhoDaVisita } from '../servicos/servicos.js';
+  buscarServico, salvarObservacaoDoServico, listarLinhasDoAgendamento, cancelarAgendamentoCompleto, excluirAgendamentoCompleto, excluirServicoMantendoAgendamento, excluirServico, editarDescricao, marcarPago, registrarCobranca, informarServicoNaVisita, informarAparelhoNaLinha, corrigirServicoAdicionado, excluirServicoAdicionado, marcarIncluidosComoVistos, marcarReatribuicoesComoVistas, buscarValores, iniciarVisita, corrigirHorariosDoServico, registrarPagamento, corrigirPagamento, apagarPagamento, limparPagamentos, registrarRecebimentoDaVisita, corrigirTipoDoConcluido, trocarAparelhoDaVisita } from '../servicos/servicos.js';
 import { listarAparelhosDoCliente } from '../servicos/aparelhos.js';
-import { seloDoServico, resumoDaVisita, STATUS, ehLinhaSemServico, precisaInformarAparelhoEServico, textoDosTecnicos, nomesDosTecnicos, servicoTemTecnico } from '../dominio/servicos.js';
-import { resumoDoAparelho } from '../dominio/aparelhos.js';
+import { seloDoServico, resumoDaVisita, estaPendente, STATUS, ehLinhaSemServico, precisaInformarAparelhoEServico, textoDosTecnicos, nomesDosTecnicos, servicoTemTecnico } from '../dominio/servicos.js';
+import { resumoDoAparelho, equipamentoDoAparelho } from '../dominio/aparelhos.js';
 import { formatarDataHoraBR, formatarDataBR, paraISO, hojeISO } from '../dominio/datas.js';
 import { formatarReais } from '../dominio/dinheiro.js';
 import { formatarTelefone } from '../dominio/telefone.js';
@@ -127,15 +127,19 @@ export default async function montar(ctx) {
    * Técnico: só o que ele mesmo incluiu (Editar e Excluir).
    */
   function opcoesDaLinha(l, linhas = linhasDaTela) {
-    if (l.status === STATUS.CONCLUIDO) return usuario.admin ? [{ id: 'editar-menu', rotulo: 'Editar' }, { id: 'excluir-concluido', rotulo: 'Excluir', perigo: true }] : [];
-    if (l.status === STATUS.CANCELADO) return usuario.admin ? [{ id: 'reagendar', rotulo: 'Reagendar' }, { id: 'excluir-cancelado', rotulo: 'Excluir', perigo: true }] : [];
+    // Pacote 82: "Observação" no menu (o mesmo campo "Observações do serviço" do Editar): administrador em qualquer situação,
+    // técnico nos serviços agendados dele.
+    const obs = { id: 'observacao', rotulo: l.obsServico ? 'Editar observação' : 'Observação' };
+    if (l.status === STATUS.CONCLUIDO) return usuario.admin ? [{ id: 'editar-menu', rotulo: 'Editar' }, obs, { id: 'excluir-concluido', rotulo: 'Excluir', perigo: true }] : [];
+    if (l.status === STATUS.CANCELADO) return usuario.admin ? [{ id: 'reagendar', rotulo: 'Reagendar' }, obs, { id: 'excluir-cancelado', rotulo: 'Excluir', perigo: true }] : [];
     if (l.status !== STATUS.AGENDADO) return [];
     if (usuario.admin) {
       // Pacote 73: Reagendar mexe só neste serviço (calendário, horário vago e técnicos livres). Sem serviço informado, a visita inteira muda.
       const mesmoAparelho = Boolean(l.aparelhoId) && linhas.some((o) => o.id !== l.id && o.status === STATUS.AGENDADO && o.aparelhoId === l.aparelhoId);
       return [
-        ...(ehLinhaSemServico(l) ? [{ id: 'reagendar', rotulo: 'Reagendar' }] : [
+        ...(ehLinhaSemServico(l) ? [{ id: 'reagendar', rotulo: 'Reagendar' }, obs] : [
           { id: 'editar', rotulo: 'Editar' },
+          obs,
           mesmoAparelho
             ? { id: 'reagendar-servico', rotulo: 'Reagendar', desativado: true, dica: 'Este aparelho tem outro serviço na visita. Use o Reagendar do agendamento inteiro.' }
             : { id: 'reagendar-servico', rotulo: 'Reagendar' },
@@ -144,7 +148,7 @@ export default async function montar(ctx) {
         { id: 'excluir-servico', rotulo: 'Excluir', perigo: true },
       ];
     }
-    return l.adicionadoPeloTecnico === true ? [{ id: 'editar-adicionado', rotulo: 'Editar' }, { id: 'excluir-adicionado', rotulo: 'Excluir', perigo: true }] : [];
+    return l.adicionadoPeloTecnico === true ? [{ id: 'editar-adicionado', rotulo: 'Editar' }, obs, { id: 'excluir-adicionado', rotulo: 'Excluir', perigo: true }] : [obs];
   }
 
   function botaoDoMenuDaLinha(l) {
@@ -197,7 +201,7 @@ export default async function montar(ctx) {
           ])}
           ${valor && situacaoDePagamento(l, valor).saldoCentavos > 0 && blocoDePagamentos(l, valor)}
           ${detalhesDoAdmin(l, valor)}`}
-        ${l.status === STATUS.CANCELADO && l.motivoPendencia && html`<div class="visita-obs">Motivo: ${l.motivoPendencia}</div>`}
+        ${(l.status === STATUS.CANCELADO || estaPendente(l)) && l.motivoPendencia && html`<div class="visita-obs">Motivo: ${l.motivoPendencia}</div>`}
         ${agendada && botaoDaLinha(l)}
       </div>`;
   }
@@ -446,9 +450,10 @@ export default async function montar(ctx) {
           const linha = linhas.find((l) => l.id === el.dataset.id);
           if (!linha) return;
           const jaTem = linhas.filter((l) => l.id !== linha.id && l.aparelhoId === linha.aparelhoId && l.status === STATUS.AGENDADO).map((l) => l.tipoServicoId);
-          const tipos = tiposAtivos().filter((t) => !jaTem.includes(t.id));
+          const equipamento = await equipamentoDaLinha(linha);
+          const tipos = tiposDoEquipamento(tiposAtivos(), equipamento).filter((t) => !jaTem.includes(t.id));
           if (tipos.length === 0) { toast('Não há outro tipo de serviço disponível.', 'erro'); return; }
-          const tipoId = await escolher({ titulo: 'Trocar para qual serviço?', opcoes: tipos.map((t) => ({ id: t.id, rotulo: `${rotuloDoTipo(t)} · ${textoDoRetorno(t)}` })) });
+          const tipoId = await escolher({ titulo: 'Trocar para qual serviço?', opcoes: opcoesDeServico(tipos, { equipamento }) });
           if (!tipoId || tipoId === linha.tipoServicoId) return;
           await corrigirServicoAdicionado({ empresaId: usuario.empresaId, servico: linha, tipo: sessao.tipos.find((t) => t.id === tipoId) });
           toast('Serviço corrigido.', 'sucesso');
@@ -507,8 +512,9 @@ export default async function montar(ctx) {
         if (escolha === 'descricao') acoes['editar-concluido'](el);
         if (escolha === 'pagamento') acoes['registrar-pagamento'](el);
         if (escolha === 'tipo') {
-          const tipos = tiposAtivos();
-          const tipoId = await escolher({ titulo: 'Tipo de serviço', opcoes: tipos.map((t) => ({ id: t.id, rotulo: rotuloDoTipo(t) })) });
+          const equipamento = await equipamentoDaLinha(linha);
+          const tipos = tiposDoEquipamento(tiposAtivos(), equipamento);
+          const tipoId = await escolher({ titulo: 'Tipo de serviço', opcoes: opcoesDeServico(tipos, { equipamento, comRetorno: false }) });
           const tipo = tipos.find((t) => t.id === tipoId);
           if (!tipo || tipo.id === linha.tipoServicoId) return;
           if (!await confirmar({ titulo: `Trocar para "${tipo.nome}"?`, mensagem: 'O valor e os pagamentos não mudam. A média de tempo desse serviço no Desempenho passa a contar no novo tipo.', confirmar: 'Trocar', cancelar: 'Voltar' })) return;
@@ -610,6 +616,19 @@ export default async function montar(ctx) {
       // Pacote 73: Reagendar de UM serviço agendado = mesmo fluxo do serviço cancelado (calendário do mês, horário vago, técnicos livres).
       'reagendar-servico': (el) => ir(`/servico/${encodeURIComponent(el.dataset.id)}/editar?so=${encodeURIComponent(el.dataset.id)}&reagendar=1`),
       reagendar: (el) => ir(`/servico/${encodeURIComponent(el.dataset.id)}/editar?so=${encodeURIComponent(el.dataset.id)}`),
+      'observacao': async (el) => {
+        const linha = linhas.find((l) => l.id === el.dataset.id);
+        if (!linha) return;
+        const texto = await pedirTexto({ titulo: linha.tipoServicoNome ? `Observação: ${linha.tipoServicoNome}` : 'Observação do serviço', rotulo: 'Ex.: cliente pediu para ligar antes', valor: linha.obsServico || '', maximo: 500, multilinha: true, cancelar: 'Cancelar' });
+        if (texto === null) return;
+        await comCarregando(el, async () => {
+          try {
+            await salvarObservacaoDoServico(usuario.empresaId, linha.id, texto);
+            toast(texto ? 'Observação salva.' : 'Observação apagada.', 'sucesso');
+            ctx.recarregar();
+          } catch (e) { mostrarErro(e); }
+        });
+      },
       'menu-linha': async (el) => {
         const linha = linhas.find((l) => l.id === el.dataset.id);
         if (!linha) return;
@@ -783,6 +802,13 @@ export default async function montar(ctx) {
     });
   }
 
+  /** Pacote 82: equipamento do aparelho da linha ('' se não tem aparelho ou não dá para saber: a lista mostra todos). */
+  async function equipamentoDaLinha(l) {
+    if (!l?.aparelhoId) return '';
+    const aparelhos = await listarAparelhosDoCliente(usuario.empresaId, l.clienteId).catch(() => []);
+    return equipamentoDoAparelho(aparelhos.find((a) => a.id === l.aparelhoId));
+  }
+
   /** O aparelho já está na linha: só falta o serviço. Oferece apenas os serviços que o aparelho ainda não tem na visita. */
   async function informarServicoDoAparelho(el, linha, abertas) {
     if (!linha) return;
@@ -791,11 +817,12 @@ export default async function montar(ctx) {
         const aparelhos = await listarAparelhosDoCliente(usuario.empresaId, linha.clienteId).catch(() => []);
         const aparelho = aparelhos.find((a) => a.id === linha.aparelhoId);
         if (!aparelho) { await adicionarServico(el, linha, abertas); return; } // aparelho apagado: volta ao caminho completo
-        const tipos = servicosQueFaltam(aparelho.id);
+        const equipamento = equipamentoDoAparelho(aparelho);
+        const tipos = tiposDoEquipamento(servicosQueFaltam(aparelho.id), equipamento);
         if (tipos.length === 0) { toast('Este aparelho já tem todos os serviços disponíveis neste agendamento.', 'erro'); return; }
         const tipoId = await escolher({
           titulo: 'Qual serviço?',
-          opcoes: tipos.map((t) => ({ id: t.id, rotulo: `${rotuloDoTipo(t)} · ${textoDoRetorno(t)}` })),
+          opcoes: opcoesDeServico(tipos, { equipamento }),
         });
         if (!tipoId) return;
         await informarServicoNaVisita({
@@ -830,11 +857,12 @@ export default async function montar(ctx) {
         }
         // O mesmo serviço não entra duas vezes no mesmo aparelho da visita.
         const jaTem = abertas.filter((l) => l.aparelhoId === escolhaAparelho).map((l) => l.tipoServicoId);
-        const tipos = tiposAtivos().filter((t) => !jaTem.includes(t.id));
+        const equipamento = equipamentoDoAparelho(aparelhos.find((a) => a.id === escolhaAparelho));
+        const tipos = tiposDoEquipamento(tiposAtivos(), equipamento).filter((t) => !jaTem.includes(t.id));
         if (tipos.length === 0) { toast(tiposAtivos().length === 0 ? 'Não há tipo de serviço ativo.' : 'Este aparelho já tem todos os serviços disponíveis neste agendamento.', 'erro'); return; }
         const tipoId = await escolher({
           titulo: 'Qual serviço?',
-          opcoes: tipos.map((t) => ({ id: t.id, rotulo: `${rotuloDoTipo(t)} · ${textoDoRetorno(t)}` })),
+          opcoes: opcoesDeServico(tipos, { equipamento }),
         });
         if (!tipoId) return;
         await informarServicoNaVisita({
