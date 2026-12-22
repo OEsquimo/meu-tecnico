@@ -14,10 +14,13 @@ import { DURACAO_PADRAO_MIN } from '../nucleo/constantes.js';
 export const STATUS = { AGENDADO: 'agendado', CONCLUIDO: 'concluido', CANCELADO: 'cancelado' };
 
 export const MOTIVOS_PENDENCIA = [
-  'Faltou peça ou material',
-  'O cliente pediu outro dia',
-  'Faltou tempo',
+  'Falta de tempo',
+  'Falta de material',
+  'Problema técnico não resolvido',
+  'Cliente solicitou interrupção',
 ];
+/** "Outros": a pessoa escreve o motivo (que vira o próprio motivo); sem texto fica só "Outros". */
+export const MOTIVO_OUTROS = 'Outros';
 
 /**
  * Pacote 82: a pendência só acaba quando o serviço é CONCLUÍDO. Reagendar (ou cancelar de novo) não a tira.
@@ -87,7 +90,8 @@ export function seloDoServico(servico, agora = new Date()) {
     if (servico.valorDefinido === true && servico.pago === false) return { texto: 'Concluído a receber', tom: 'amarelo' };
     return { texto: 'Concluído', tom: 'verde' };
   }
-  if (servico.status === STATUS.CANCELADO) return { texto: 'Cancelado', tom: 'amarelo' };
+  // Pacote 84: cancelado com a marca de pendente ("Marcar como pendente") é "Pendente", não "Cancelado".
+  if (servico.status === STATUS.CANCELADO) return { texto: servico.pendente === true ? 'Pendente' : 'Cancelado', tom: 'amarelo' };
   if (estaAtrasado(servico, agora)) return { texto: 'Atrasado', tom: 'vermelho' };
   if (estaPendente(servico)) return { texto: 'Reagendado e pendente', tom: 'amarelo' };
   if (servico.reagendado === true) return { texto: 'Reagendado', tom: 'roxo' };

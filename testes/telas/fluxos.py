@@ -224,7 +224,7 @@ with sync_playwright() as p:
     if pag.locator("select[name=aparelhoId]").count() and pag.locator("select[name=aparelhoId]").input_value() == "":
         pag.locator("select[name=aparelhoId]").select_option(index=1)
     pag.click("#form-concluir [type=submit]"); pag.wait_for_timeout(1200)
-    if pag.locator("dialog", has_text="pendente").count(): pag.locator("dialog button", has_text="Decidir depois").click(); pag.wait_for_timeout(800)
+    if pag.locator("dialog", has_text="pendente").count(): pag.locator("dialog [data-resposta=nao]").click(); pag.wait_for_timeout(800)
     ok(pag.url.endswith("#/") or pag.url.endswith("/") or "#/servico/" in pag.url, "concluiu sem escrever 'o que foi feito' (opcional)")
     ir(pag, "/servico/" + href.split("/concluir/")[1])
     pag.locator("summary").first.click(); pag.wait_for_timeout(300)  # Pacote 32: a composição do valor fica em "Ver detalhes"
@@ -269,7 +269,7 @@ with sync_playwright() as p:
             ok("#/concluir/" in pag.url, "técnico não conclui sem aparelho")
             pag.locator("select[name=aparelhoId]").select_option(index=1)
         pag.click("#form-concluir [type=submit]"); pag.wait_for_timeout(1200)
-        if pag.locator("dialog", has_text="pendente").count(): pag.locator("dialog button", has_text="Decidir depois").click(); pag.wait_for_timeout(800)
+        if pag.locator("dialog", has_text="pendente").count(): pag.locator("dialog [data-resposta=nao]").click(); pag.wait_for_timeout(800)
         ok(pag.url.endswith("#/") or pag.url.endswith("/") or "#/servico/" in pag.url, "técnico conclui e volta (ao início, ou à visita se sobrou serviço)")
     else:
         print("  (técnico sem serviço no mês: fluxo de concluir não exercitado)")

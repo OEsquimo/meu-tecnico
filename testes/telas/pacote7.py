@@ -36,7 +36,7 @@ with sync_playwright() as p:
             pag.fill("input[name=valor]", "100,00")
         pag.click("#form-concluir [type=submit]"); pag.wait_for_timeout(1500)
         if pag.locator("dialog", has_text="pendente").count():
-            pag.locator("dialog button", has_text="Decidir depois").click(); pag.wait_for_timeout(1000)
+            pag.locator("dialog [data-resposta=nao]").click(); pag.wait_for_timeout(1000)
 
     concluir_primeiro()
     ok("#/servico/" in pag.url, f"concluiu o 1º: volta para a visita ({pag.url})")
