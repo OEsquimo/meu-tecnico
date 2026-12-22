@@ -901,7 +901,8 @@ service cloud.firestore {
               || tecnicoIniciaServico(emp)
               || tecnicoInformaAtraso(emp)
               || tecnicoCorrigeServicoAdicionado(emp)
-              || tecnicoInformaServico(emp)));
+              || tecnicoInformaServico(emp)
+              || tecnicoAnotaObservacao(emp)));
         allow delete: if ehAdmin(emp) || tecnicoApagaServicoAdicionado(emp);
       }
 
@@ -1142,6 +1143,17 @@ service cloud.firestore {
         && d.aparelhoId is string && d.aparelhoId.size() > 0
         && d.adicionadoPeloTecnico == true
         && d.get('vistoPeloAdmin', false) == false;
+    }
+
+    // Pacote 82: "Observação" no menu do serviço. O técnico grava SÓ o texto da observação (mesmo campo "Observações do serviço"),
+    // num serviço SEU ainda agendado. Primeira condição barata (limite de 1000 expressões): só olha gravações que trazem obsServico.
+    function tecnicoAnotaObservacao(emp) {
+      let d = request.resource.data;
+      return 'obsServico' in d
+        && resource.data.status == 'agendado'
+        && d.diff(resource.data).affectedKeys().hasOnly(['obsServico', 'atualizadoEm'])
+        && d.atualizadoEm == request.time
+        && d.obsServico is string && d.obsServico.size() <= 500;
     }
 
     function tecnicoApagaServicoAdicionado(emp) {

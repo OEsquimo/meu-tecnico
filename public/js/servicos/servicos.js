@@ -223,7 +223,8 @@ export async function salvarAgendamento({ empresaId, agendamentoId = null, exist
   const separar = separarPedido || (reagendando && fechadas.some((l) => l.status === STATUS.CONCLUIDO));
   const separaSemReagendar = separar && !reagendando && editando;
   const id = (agendamentoId && !separar) ? agendamentoId : novoId(caminho(empresaId));
-  const limpaPendencia = reagendando ? { pendente: false, motivoPendencia: '', reagendado: true } : {};
+  // Pacote 82: reagendar NÃO tira a pendência (nem o motivo); ela só acaba quando o serviço é concluído.
+  const limpaPendencia = reagendando ? { reagendado: true } : {};
   const herdaReagendado = abertas.some((l) => l.reagendado === true);
 
   // Sem nenhum aparelho/serviço: uma linha "Serviço a definir" só com o técnico.
@@ -348,9 +349,7 @@ export async function juntarServicoNaVisita({ empresaId, linha, visita, tecnicos
     local: abertas[0].local ?? linha.local,
     obsAgendamento: abertas[0].obsAgendamento || '',
     ordem,
-    pendente: false,
-    motivoPendencia: '',
-    reagendado: true,
+    reagendado: true, // Pacote 82: a pendência (pendente + motivo) continua até concluir
     atrasoPorTecnico: false,
     atualizadoEm: AGORA,
   }));
@@ -1266,4 +1265,15 @@ export async function adiarRetornoDoServico(empresaId, servico, dias, hojeISO = 
 /** "Não quer mais": encerra o lembrete (o cliente não será mais avisado deste aparelho). */
 export async function recusarRetorno(empresaId, servicoId) {
   await gravar([op.atualizar(`${caminho(empresaId)}/${servicoId}`, { retornoSituacao: 'recusado', atualizadoEm: AGORA })]);
+}
+
+/**
+ * Pacote 82: anota (ou apaga, texto vazio) a observação de UM serviço — o mesmo campo "Observações do serviço" da tela de editar.
+ * O administrador pode em qualquer serviço; o técnico, só nos serviços agendados dele (regra no firestore.rules).
+ */
+export async function salvarObservacaoDoServico(empresaId, servicoId, texto) {
+  const obs = String(texto ?? '').trim().slice(0, 500);
+  await gravar([op.atualizar(`${caminho(empresaId)}/${servicoId}`, { obsServico: obs, atualizadoEm: AGORA })]);
+  invalidarCache(`${empresaId}:servicos`);
+  return obs;
 }

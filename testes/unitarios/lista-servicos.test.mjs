@@ -42,7 +42,8 @@ test('consulta de cada situação', () => {
   assert.deepEqual(a.onde, [['status', '==', 'agendado']]);
   assert.deepEqual(a.ordenarPor, [['dataAgendada', 'asc']]);
   const p = montarConsultaDaLista({ status: 'pendente', ano: 2026, mes: 10, limite: 30 });
-  assert.deepEqual(p.onde.slice(0, 2), [['status', '==', 'cancelado'], ['pendente', '==', true]]);
+  // Pacote 82 (mudança deliberada): pendente = cancelado OU já reagendado (agendado); só sai ao concluir.
+  assert.deepEqual(p.onde.slice(0, 2), [['status', 'in', ['cancelado', 'agendado']], ['pendente', '==', true]]);
   assert.deepEqual(p.ordenarPor, [['dataAgendada', 'desc']]);
   const r = montarConsultaDaLista({ status: 'reagendado', ano: 2026, mes: 10, limite: 30 });
   assert.deepEqual(r.onde[0], ['reagendado', '==', true]);
@@ -124,14 +125,16 @@ test('banco: concluídos, cancelados, pendentes, reagendados e todos respeitam o
     op.definir(col('c2'), { status: 'cancelado', clienteNome: 'Canc', dataAgendada: d(6) }),
     op.definir(col('p1'), { status: 'cancelado', pendente: true, clienteNome: 'Pend', dataAgendada: d(7) }),
     op.definir(col('r1'), { status: 'agendado', reagendado: true, clienteNome: 'Reag', dataAgendada: d(8) }),
+    op.definir(col('rp'), { status: 'agendado', reagendado: true, pendente: true, clienteNome: 'RePend', dataAgendada: d(9) }), // Pacote 82: reagendado continua pendente
+    op.definir(col('cp'), { status: 'concluido', reagendado: true, pendente: true, clienteNome: 'ConcPend', dataAgendada: d(4) }), // concluiu: a pendência saiu
     op.definir(col('fora'), { status: 'concluido', clienteNome: 'Fora', dataAgendada: new Date(2031, 3, 2) }),
   ]);
   const nomes = async (status) => (await listarServicosDaLista({ empresaId: E, status, ano: 2031, mes: 2, limite: 30 })).map((s) => s.clienteNome);
-  assert.deepEqual(await nomes('concluido'), ['Conc']);
+  assert.deepEqual(await nomes('concluido'), ['Conc', 'ConcPend']);
   assert.deepEqual(await nomes('cancelado'), ['Pend', 'Canc']); // o mais recente primeiro; pendente também é cancelado
-  assert.deepEqual(await nomes('pendente'), ['Pend']);
-  assert.deepEqual(await nomes('reagendado'), ['Reag']);
-  assert.deepEqual(await nomes('todos'), ['Reag', 'Pend', 'Canc', 'Conc']);
+  assert.deepEqual(await nomes('pendente'), ['RePend', 'Pend']); // Pacote 82: cancelado e reagendado pendentes; concluído não
+  assert.deepEqual(await nomes('reagendado'), ['RePend', 'Reag', 'ConcPend']);
+  assert.deepEqual(await nomes('todos'), ['RePend', 'Reag', 'Pend', 'Canc', 'Conc', 'ConcPend']);
 });
 
 test('menu: só o administrador tem a aba Serviços, entre Agenda e Clientes', () => {

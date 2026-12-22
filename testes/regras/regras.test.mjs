@@ -1640,3 +1640,29 @@ test('pacote 75: lista padrão do app — todo logado lê, só o dono grava', as
   await assertFails(setDoc(doc(como(DONO), 'config/catalogoServicos'), dados({ texto: 'x'.repeat(6001) })), 'texto grande demais');
   await assertFails(setDoc(doc(como(DONO), 'config/catalogoServicos'), dados({ extra: 1 })), 'campo a mais');
 });
+
+// ---------------------------------------------------------------------------
+// Pacote 82 — "Observação" no menu do serviço
+// ---------------------------------------------------------------------------
+test('pacote 82: o técnico anota a observação só no serviço AGENDADO dele; o administrador em qualquer um', async () => {
+  const obs = (texto = 'Cliente pediu para ligar antes') => ({ obsServico: texto, atualizadoEm: serverTimestamp() });
+  const db = como(TEC);
+  await assertSucceeds(updateDoc(doc(db, `empresas/${E}/servicos/s-tec`), obs()));
+  await assertSucceeds(updateDoc(doc(db, `empresas/${E}/servicos/s-tec`), obs(''))); // apagar a observação
+  await assertFails(updateDoc(doc(db, `empresas/${E}/servicos/s-outro`), obs())); // serviço de outro técnico
+  await assertFails(updateDoc(doc(db, `empresas/${E}/servicos/s-tec`), obs('x'.repeat(501)))); // texto grande demais
+  await assertFails(updateDoc(doc(db, `empresas/${E}/servicos/s-tec`), { ...obs(), obsServico: 123 })); // não é texto
+  await assertFails(updateDoc(doc(db, `empresas/${E}/servicos/s-tec`), { ...obs(), status: 'concluido' })); // nada além da observação
+  await assertFails(updateDoc(doc(db, `empresas/${E}/servicos/s-tec`), { ...obs(), pago: true }));
+  await assertFails(updateDoc(doc(db, `empresas/${E}/servicos/s-tec`), { obsServico: 'sem hora do servidor' }));
+  await assertFails(updateDoc(doc(db, `empresas/${E}/servicos/s-tec`), { ...obs(), atualizadoEm: new Date(2020, 0, 1) })); // hora inventada
+  // serviço já concluído: o técnico não mexe mais; o administrador sim
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), `empresas/${E}/servicos/s-fim`), {
+      clienteId: 'c1', clienteNome: 'Ana', tipoServicoId: 't1', tipoServicoNome: 'Limpeza', status: 'concluido', dataAgendada: dia(-1),
+      tecnicoUid: TEC, tecnicoNome: 'Tec', pago: false, valorDefinido: false, geraRetorno: true,
+    });
+  });
+  await assertFails(updateDoc(doc(db, `empresas/${E}/servicos/s-fim`), obs()));
+  await assertSucceeds(updateDoc(doc(como(ADMIN), `empresas/${E}/servicos/s-fim`), obs()));
+});
