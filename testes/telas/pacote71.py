@@ -44,7 +44,7 @@ with sync_playwright() as p:
     else:
         ok(nome.count() == 0 and pag.locator("#conteudo").inner_text().count(titulo) == 1, f"um só serviço: o nome '{titulo}' não se repete (já está no título)")
     ok(contar_menus(pag, "agendado") >= 1, "cada serviço agendado tem o menu ⋮")
-    ok(opcoes_do_menu(pag, pag.locator("[data-acao=menu-linha][data-situacao=agendado]").first) == ["Editar", "Observação", "Reagendar", "Cancelar serviço", "Excluir"], "menu do serviço agendado: Editar, Cancelar serviço, Excluir")
+    ok(opcoes_do_menu(pag, pag.locator("[data-acao=menu-linha][data-situacao=agendado]").first) == ["Editar", "Observação", "Reagendar", "Marcar como pendente", "Cancelar serviço", "Excluir"], "menu do serviço agendado: Editar, Marcar como pendente, Cancelar serviço, Excluir")
     ok(pag.locator("[data-acoes-agendado], [data-acoes-cancelado], [data-acao=cancelar-servico], [data-acao=excluir-servico]").count() == 0, "os botões soltos de cada cartão sumiram (sem repetição)")
     ok(pag.locator("a[href*='/concluir/']").count() >= 1, "Concluir serviço continua um botão no cartão")
     ok(sem_rolagem(), "sem rolagem lateral")

@@ -50,7 +50,7 @@ def texto(pag):
 def enviar(a):
     a.click("#form-concluir [type=submit]"); a.wait_for_timeout(1500)
     if a.locator("dialog", has_text="pendente").count():
-        a.locator("dialog button", has_text="Decidir depois").click(); a.wait_for_timeout(800)
+        a.locator("dialog [data-resposta=nao]").click(); a.wait_for_timeout(800)
 
 
 with sync_playwright() as p:

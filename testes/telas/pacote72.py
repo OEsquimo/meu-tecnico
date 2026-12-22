@@ -35,7 +35,7 @@ with sync_playwright() as p:
     ir("/servico/s-hoje-1")
     ok(pag.inner_text(".titulo-tela").strip() == "Agendamento", "o título é sempre 'Agendamento' (mesmo com um serviço só)")
     ok(pag.locator(".visita-servico__nome").count() == 1 and texto().count(pag.locator(".visita-servico__nome").inner_text().strip()) == 1, "o nome do serviço aparece uma vez, dentro do bloco")
-    ok(opcoes_do_menu(pag, menu_agendado()) == ["Editar", "Observação", "Reagendar", "Cancelar serviço", "Excluir"], "menu ⋮ do serviço: Editar, Observação, Reagendar, Cancelar serviço, Excluir")
+    ok(opcoes_do_menu(pag, menu_agendado()) == ["Editar", "Observação", "Reagendar", "Marcar como pendente", "Cancelar serviço", "Excluir"], "menu ⋮ do serviço: Editar, Observação, Reagendar, Marcar como pendente, Cancelar serviço, Excluir")
 
     # ---- 2) deixa a visita com 2 serviços de aparelhos diferentes ----
     atual = texto()

@@ -26,8 +26,8 @@ with sync_playwright() as p:
     # ---- Técnico: serviço do administrador não tem Editar/Excluir; o que ele adiciona tem ----
     entrar(pag, "tecnico@meutecnico.app")
     pag.locator("#conteudo a[href^='#/servico/']").first.click(); pag.wait_for_timeout(900)
-    # Pacote 82 (mudança deliberada): o técnico ganhou o ⋮ com o atalho "Observação"; continua sem Editar/Excluir.
-    ok(contar_menus(pag, "agendado") == 1 and opcoes_do_menu(pag, pag.locator("[data-acao=menu-linha][data-situacao=agendado]").first) == ["Observação"], "serviço do administrador: técnico só tem 'Observação' no ⋮ (sem Editar/Excluir)")
+    # Pacote 82/84 (mudança deliberada): o técnico ganhou o ⋮ com "Observação" e "Marcar como pendente"; continua sem Editar/Excluir.
+    ok(contar_menus(pag, "agendado") == 1 and opcoes_do_menu(pag, pag.locator("[data-acao=menu-linha][data-situacao=agendado]").first) == ["Observação", "Marcar como pendente"], "serviço do administrador: técnico só tem Observação e Marcar como pendente no ⋮ (sem Editar/Excluir)")
     ok(pag.locator("[data-acao=excluir], [data-acao=cancelar], [data-acao=excluir-servico], [data-acao=cancelar-servico]").count() == 0, "técnico sem Cancelar/Excluir da visita")
     ok(pag.locator("a:has-text('Ir até o cliente'), button:has-text('Ir até o cliente')").count() == 1 and sem_rolagem(), "Ir até o cliente em linha própria, sem rolagem lateral")
     pag.click("[data-acao=adicionar-servico]"); pag.wait_for_timeout(500)

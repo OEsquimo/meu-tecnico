@@ -167,6 +167,8 @@ export default async function montar(ctx) {
       linhasPreservadas = linhasEditaveis(linhasExistentes)
         .filter((l) => (l.aparelhoId && !aparelhos.some((a) => a.id === l.aparelhoId)) || (l.tipoServicoId && !sessao.tipos.some((t) => t.id === l.tipoServicoId)))
         .map((l) => l.id);
+      // Pacote 83: aparelho excluído e sem serviço na tela não gera uma linha nova "Serviço a definir" (a original fica preservada).
+      estado.grupos = estado.grupos.filter((g) => !(g.aparelhoId && g.servicos.length === 0 && !aparelhos.some((a) => a.id === g.aparelhoId)));
       await carregarOcupacao({ avisar: false });
       sugerirTecnicoDoAgendamento();
       conferirPedidoDoCliente();

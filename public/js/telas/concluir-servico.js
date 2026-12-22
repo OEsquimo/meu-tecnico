@@ -29,7 +29,8 @@ import { listarPrecos } from '../servicos/precos.js';
 import { podeVerValores, podeAlterarValores, podeGerirClientes } from '../nucleo/permissoes.js';
 import { editorDeValores, valorSoParaLer, ligarEditorDeValores, travarValor } from './valores-editor.js';
 import { resumoDoAparelho } from '../dominio/aparelhos.js';
-import { STATUS, ehLinhaSemServico, MOTIVOS_PENDENCIA } from '../dominio/servicos.js';
+import { STATUS, ehLinhaSemServico } from '../dominio/servicos.js';
+import { perguntarMotivoDaPendencia } from './pendencia.js';
 import { hojeISO, paraISO, inicioDoDia, inicioDoDiaSeguinte } from '../dominio/datas.js';
 import { PRAZOS_RETORNO_MESES, GARANTIA_DIAS } from '../nucleo/constantes.js';
 import { sessao, tiposAtivos } from '../nucleo/sessao.js';
@@ -55,23 +56,17 @@ export default async function montar(ctx) {
     } catch { return null; } // a pergunta é um extra: se falhar, o serviço já está concluído
     if (abertos.length === 0) return null;
     const n = abertos.length;
-    const nomes = abertos.map((l) => l.tipoServicoNome || 'Serviço a definir').join(', ');
-    const r = await escolher({
-      titulo: `${n} ${n === 1 ? 'serviço pendente' : 'serviços pendentes'} neste agendamento`,
-      mensagem: `${nomes}. Dá para fazer ainda hoje?`,
-      opcoes: [
-        { id: 'hoje', rotulo: 'Fazer ainda hoje' },
-        { id: 'nao', rotulo: 'Não deu para fazer' },
-      ],
-      cancelar: 'Decidir depois',
+    // Pacote 84: com um serviço restante pergunta direto por ele; com vários, pergunta se marca todos como pendentes.
+    // "Não" mantém os serviços como estão (cada um pode ser deixado pendente depois, pelo ⋮ do serviço).
+    const r = await confirmar({
+      titulo: n === 1 ? 'Serviço não realizado?' : 'Outros serviços não realizados?',
+      mensagem: n === 1
+        ? `"${abertos[0].tipoServicoNome || 'Serviço a definir'}" não foi realizado. Deseja marcá-lo como pendente?`
+        : 'Os outros serviços deste agendamento não foram realizados. Deseja marcar todos como pendentes?',
+      confirmar: 'Sim', cancelar: 'Não',
     });
-    if (r !== 'nao') return abertos[0].id; // "Fazer ainda hoje" e "Decidir depois": continuam abertos na visita
-    let motivo = await escolher({
-      titulo: 'Por que ficou pendente?',
-      opcoes: [...MOTIVOS_PENDENCIA.map((m) => ({ id: m, rotulo: m })), { id: 'outro', rotulo: 'Outro motivo' }],
-      cancelar: 'Sem informar',
-    });
-    if (motivo === 'outro') motivo = await pedirTexto({ titulo: 'Qual o motivo?', rotulo: 'Ex.: cliente não estava em casa' }) || 'Outro motivo';
+    if (!r) return abertos[0].id; // continuam abertos na visita
+    const motivo = await perguntarMotivoDaPendencia();
     try {
       await marcarPendente(usuario.empresaId, abertos.map((l) => l.id), motivo || '');
       toast(n === 1 ? 'Serviço ficou pendente, aguardando reagendamento.' : 'Serviços pendentes, aguardando reagendamento.', 'sucesso');

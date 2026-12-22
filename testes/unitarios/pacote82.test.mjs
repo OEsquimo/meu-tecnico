@@ -69,3 +69,28 @@ test('opções: sem "Sem retorno"; filtrado não repete o equipamento; sem filtr
   assert.equal(marcado[0].rotulo, '✓ Limpeza · Retorno em 3 meses');
   assert.equal(opcoesDeServico([tipos[0]], { equipamento: 'Ar condicionado', comRetorno: false })[0].rotulo, 'Limpeza');
 });
+
+// Pacote 83: reagendar serviço cujo tipo foi apagado não cria linha "Serviço a definir" para o aparelho dele.
+import { estadoDeLinhas as estadoDeLinhas83, montarLinhas as montarLinhas83 } from '../../public/js/telas/agendamento-comum.js';
+test('pacote 83: serviço de tipo apagado não gera linha nova "a definir"', () => {
+  const linhas = [
+    { id: 'a', status: 'agendado', aparelhoId: 'a1', tipoServicoId: 'apagado', tecnicoUid: 't1' },
+    { id: 'b', status: 'agendado', aparelhoId: 'a2', tipoServicoId: 'vivo', tecnicoUid: 't1' },
+  ];
+  const e = estadoDeLinhas83(linhas, { cliente: { id: 'c' }, data: '2031-01-10', hora: '09:00', tipoExiste: (id) => id === 'vivo' });
+  assert.equal(e.grupos.length, 1);
+  assert.equal(e.grupos[0].aparelhoId, 'a2');
+  assert.equal(e.grupos[0].servicos.length, 1);
+  const sem = estadoDeLinhas83([linhas[0]], { cliente: { id: 'c' }, data: '2031-01-10', hora: '09:00', tipoExiste: () => false });
+  assert.equal(montarLinhas83(sem, { tiposPorId: {}, aparelhosPorId: {}, tecnicosPorUid: {} }).length, 0);
+});
+
+// Pacote 84: motivos da pendência e selo "Pendente".
+import { MOTIVOS_PENDENCIA, MOTIVO_OUTROS, seloDoServico as seloDoServico84 } from '../../public/js/dominio/servicos.js';
+test('pacote 84: motivos da pendência e selo Pendente', () => {
+  assert.deepEqual(MOTIVOS_PENDENCIA, ['Falta de tempo', 'Falta de material', 'Problema técnico não resolvido', 'Cliente solicitou interrupção']);
+  assert.equal(MOTIVO_OUTROS, 'Outros');
+  assert.equal(seloDoServico84({ status: 'cancelado', pendente: true }).texto, 'Pendente');
+  assert.equal(seloDoServico84({ status: 'cancelado' }).texto, 'Cancelado');
+  assert.equal(seloDoServico84({ status: 'agendado', pendente: true }).texto, 'Reagendado e pendente');
+});

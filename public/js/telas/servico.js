@@ -16,8 +16,9 @@ import { cabecalho, botao, selo, listaDeDados, esqueletos, aviso } from '../nucl
 import { podeVerValores, podeGerirClientes } from '../nucleo/permissoes.js';
 import { sessao, tiposAtivos } from '../nucleo/sessao.js';
 import {
-  buscarServico, salvarObservacaoDoServico, listarLinhasDoAgendamento, cancelarAgendamentoCompleto, excluirAgendamentoCompleto, excluirServicoMantendoAgendamento, excluirServico, editarDescricao, marcarPago, registrarCobranca, informarServicoNaVisita, informarAparelhoNaLinha, corrigirServicoAdicionado, excluirServicoAdicionado, marcarIncluidosComoVistos, marcarReatribuicoesComoVistas, buscarValores, iniciarVisita, corrigirHorariosDoServico, registrarPagamento, corrigirPagamento, apagarPagamento, limparPagamentos, registrarRecebimentoDaVisita, corrigirTipoDoConcluido, trocarAparelhoDaVisita } from '../servicos/servicos.js';
+  buscarServico, salvarObservacaoDoServico, marcarPendente, listarLinhasDoAgendamento, cancelarAgendamentoCompleto, excluirAgendamentoCompleto, excluirServicoMantendoAgendamento, excluirServico, editarDescricao, marcarPago, registrarCobranca, informarServicoNaVisita, informarAparelhoNaLinha, corrigirServicoAdicionado, excluirServicoAdicionado, marcarIncluidosComoVistos, marcarReatribuicoesComoVistas, buscarValores, iniciarVisita, corrigirHorariosDoServico, registrarPagamento, corrigirPagamento, apagarPagamento, limparPagamentos, registrarRecebimentoDaVisita, corrigirTipoDoConcluido, trocarAparelhoDaVisita } from '../servicos/servicos.js';
 import { listarAparelhosDoCliente } from '../servicos/aparelhos.js';
+import { perguntarMotivoDaPendencia } from './pendencia.js';
 import { seloDoServico, resumoDaVisita, estaPendente, STATUS, ehLinhaSemServico, precisaInformarAparelhoEServico, textoDosTecnicos, nomesDosTecnicos, servicoTemTecnico } from '../dominio/servicos.js';
 import { resumoDoAparelho, equipamentoDoAparelho } from '../dominio/aparelhos.js';
 import { formatarDataHoraBR, formatarDataBR, paraISO, hojeISO } from '../dominio/datas.js';
@@ -130,6 +131,8 @@ export default async function montar(ctx) {
     // Pacote 82: "Observação" no menu (o mesmo campo "Observações do serviço" do Editar): administrador em qualquer situação,
     // técnico nos serviços agendados dele.
     const obs = { id: 'observacao', rotulo: l.obsServico ? 'Editar observação' : 'Observação' };
+    // Pacote 84: qualquer serviço agendado pode ficar pendente (administrador e técnico), um a um.
+    const pend = { id: 'marcar-pendente', rotulo: 'Marcar como pendente' };
     if (l.status === STATUS.CONCLUIDO) return usuario.admin ? [{ id: 'editar-menu', rotulo: 'Editar' }, obs, { id: 'excluir-concluido', rotulo: 'Excluir', perigo: true }] : [];
     if (l.status === STATUS.CANCELADO) return usuario.admin ? [{ id: 'reagendar', rotulo: 'Reagendar' }, obs, { id: 'excluir-cancelado', rotulo: 'Excluir', perigo: true }] : [];
     if (l.status !== STATUS.AGENDADO) return [];
@@ -137,18 +140,19 @@ export default async function montar(ctx) {
       // Pacote 73: Reagendar mexe só neste serviço (calendário, horário vago e técnicos livres). Sem serviço informado, a visita inteira muda.
       const mesmoAparelho = Boolean(l.aparelhoId) && linhas.some((o) => o.id !== l.id && o.status === STATUS.AGENDADO && o.aparelhoId === l.aparelhoId);
       return [
-        ...(ehLinhaSemServico(l) ? [{ id: 'reagendar', rotulo: 'Reagendar' }, obs] : [
+        ...(ehLinhaSemServico(l) ? [{ id: 'reagendar', rotulo: 'Reagendar' }, obs, pend] : [
           { id: 'editar', rotulo: 'Editar' },
           obs,
           mesmoAparelho
             ? { id: 'reagendar-servico', rotulo: 'Reagendar', desativado: true, dica: 'Este aparelho tem outro serviço na visita. Use o Reagendar do agendamento inteiro.' }
             : { id: 'reagendar-servico', rotulo: 'Reagendar' },
+          pend,
         ]),
         { id: 'cancelar-servico', rotulo: 'Cancelar serviço' },
         { id: 'excluir-servico', rotulo: 'Excluir', perigo: true },
       ];
     }
-    return l.adicionadoPeloTecnico === true ? [{ id: 'editar-adicionado', rotulo: 'Editar' }, obs, { id: 'excluir-adicionado', rotulo: 'Excluir', perigo: true }] : [obs];
+    return l.adicionadoPeloTecnico === true ? [{ id: 'editar-adicionado', rotulo: 'Editar' }, obs, pend, { id: 'excluir-adicionado', rotulo: 'Excluir', perigo: true }] : [obs, pend];
   }
 
   function botaoDoMenuDaLinha(l) {
@@ -616,6 +620,26 @@ export default async function montar(ctx) {
       // Pacote 73: Reagendar de UM serviço agendado = mesmo fluxo do serviço cancelado (calendário do mês, horário vago, técnicos livres).
       'reagendar-servico': (el) => ir(`/servico/${encodeURIComponent(el.dataset.id)}/editar?so=${encodeURIComponent(el.dataset.id)}&reagendar=1`),
       reagendar: (el) => ir(`/servico/${encodeURIComponent(el.dataset.id)}/editar?so=${encodeURIComponent(el.dataset.id)}`),
+      'marcar-pendente': async (el) => {
+        const linha = linhas.find((l) => l.id === el.dataset.id);
+        if (!linha) return;
+        if (!await confirmar({ titulo: 'Deixar pendente?', mensagem: 'Este serviço não foi concluído. Deseja deixá-lo pendente?', confirmar: 'Sim', cancelar: 'Não' })) return;
+        const motivo = await perguntarMotivoDaPendencia();
+        const outros = abertas.length - 1;
+        await comCarregando(el, async () => {
+          try {
+            await marcarPendente(usuario.empresaId, [linha.id], motivo);
+            toast('Serviço ficou pendente, aguardando reagendamento.', 'sucesso');
+            // Só o administrador reagenda; o técnico só deixa pendente.
+            if (usuario.admin) {
+              const quando = await escolher({ titulo: 'Reagendar o serviço?', opcoes: [{ id: 'agora', rotulo: 'Reagendar agora' }, { id: 'depois', rotulo: 'Deixar para reagendar depois' }], cancelar: 'Fechar' });
+              if (quando === 'agora') { ir(`/servico/${encodeURIComponent(linha.id)}/editar?so=${encodeURIComponent(linha.id)}`); return; }
+            }
+            // Era o último serviço agendado: o agendamento acabou de ficar sem nada agendado (como o Cancelar).
+            if (outros === 0) ir('/agenda'); else ctx.recarregar();
+          } catch (e) { mostrarErro(e); }
+        });
+      },
       'observacao': async (el) => {
         const linha = linhas.find((l) => l.id === el.dataset.id);
         if (!linha) return;

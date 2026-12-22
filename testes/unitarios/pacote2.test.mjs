@@ -37,9 +37,9 @@ test('cobrança: modelo da empresa vence o padrão do tom', () => {
   assert.equal(modeloDaEmpresa({}), MODELOS_COBRANCA.amigavel);
 });
 
-test('selos curtos: pendente também é "Cancelado" e o resumo da visita continua', () => {
+test('selos curtos: cancelado com marca de pendente é "Pendente" (Pacote 84) e o resumo da visita continua', () => {
   const pend = { status: 'cancelado', pendente: true };
-  assert.equal(seloDoServico(pend).texto, 'Cancelado');
+  assert.equal(seloDoServico(pend).texto, 'Pendente');
   assert.equal(seloDoServico({ status: 'cancelado' }).texto, 'Cancelado');
   assert.equal(resumoDaVisita([{ status: 'concluido' }, { status: 'concluido' }, pend]), '2 concluídos · 1 pendente');
 });

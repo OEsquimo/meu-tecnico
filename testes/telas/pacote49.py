@@ -82,7 +82,7 @@ with sync_playwright() as p:
         a.locator("select[name=aparelhoId]").select_option(index=1)
     a.click("#form-concluir [type=submit]"); a.wait_for_timeout(1500)
     if a.locator("dialog", has_text="pendente").count():
-        a.locator("dialog button", has_text="Decidir depois").click(); a.wait_for_timeout(800)
+        a.locator("dialog [data-resposta=nao]").click(); a.wait_for_timeout(800)
     ir(a, "/servico/s-amanha")
     a.locator("summary").first.click(); a.wait_for_timeout(300)
     t = texto(a)

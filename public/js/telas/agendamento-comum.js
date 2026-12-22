@@ -229,6 +229,9 @@ export function estadoDeLinhas(linhas, { cliente, data, hora, tipoExiste = () =>
   for (const l of abertas) {
     const chave = l.aparelhoId || '';
     if (!l.aparelhoId && !l.tipoServicoId) continue; // linha "a definir" sem aparelho: só guarda o técnico
+    // Pacote 83: serviço cujo tipo foi apagado/desativado não aparece na tela (a linha fica preservada); o aparelho dele
+    // também não vira uma linha nova "Serviço a definir".
+    if (l.tipoServicoId && !tipoExiste(l.tipoServicoId)) continue;
     if (!porAparelho.has(chave)) {
       const g = novoGrupo(chave);
       g.obs = l.obsAparelho || '';
