@@ -26,7 +26,7 @@ import { separarRetornos, limiteConsultaRetornos, adiarRetorno, calcularDataReto
 import { linhasAbertas } from '../dominio/tempo-servico.js';
 import { visitasEsperandoConclusao } from '../dominio/desempenho.js';
 import { combinarDataHora, paraISO, inicioDoDia } from '../dominio/datas.js';
-import { montarConsultaDaLista, consultaDeContagem, STATUS_DA_LISTA } from '../dominio/lista-servicos.js';
+import { montarConsultaDaLista, consultaDeContagem, STATUS_DA_LISTA, dentroDoPeriodo } from '../dominio/lista-servicos.js';
 import { resumoDoAparelho } from '../dominio/aparelhos.js';
 import { documentoDeValores, lerDocumentoDeValores } from '../dominio/valores.js';
 import { comNovoPagamento, comPagamentoCorrigido, comPagamentoApagado, comNovoValor, distribuirRecebimento, situacaoDePagamento, cartoesAReceber, contarVisitasAReceber } from '../dominio/pagamentos.js';
@@ -854,18 +854,18 @@ export function listarHistorico({ empresaId, tecnicoUid = null, limite = PAGINA_
 }
 
 /** Página "Serviços" (só administrador): serviços de uma situação, no máximo `limite` (a tela pede 30, 60, 90...). */
-export function listarServicosDaLista({ empresaId, status, ano, mes, limite }) {
-  return listar(caminho(empresaId), montarConsultaDaLista({ status, ano, mes, limite }));
+export function listarServicosDaLista({ empresaId, status, ano, mes, periodo, limite }) {
+  return listar(caminho(empresaId), montarConsultaDaLista({ status, ano, mes, periodo, limite }));
 }
 
 /**
  * Pacote 84: o número de cada botão da lista (quantos serviços em cada situação), contado no servidor.
- * Concluídos, Cancelados, Reagendados e Todos valem para o mês pedido; Agendados e Pendentes, no total.
+ * Os números seguem o período escolhido (Dia, Semana, Mês ou Tudo).
  * "A receber" é contado à parte (contarAReceber). Um filtro que falhar fica de fora (o botão aparece sem número).
  */
-export async function contarServicosDaLista({ empresaId, ano, mes }) {
+export async function contarServicosDaLista({ empresaId, ano, mes, periodo }) {
   const filtros = STATUS_DA_LISTA.map((o) => o.valor).filter((v) => v !== 'a-receber');
-  const resultados = await Promise.allSettled(filtros.map((status) => contar(caminho(empresaId), consultaDeContagem({ status, ano, mes }))));
+  const resultados = await Promise.allSettled(filtros.map((status) => contar(caminho(empresaId), consultaDeContagem({ status, ano, mes, periodo }))));
   const saida = {};
   filtros.forEach((status, i) => { if (resultados[i].status === 'fulfilled') saida[status] = resultados[i].value; });
   return saida;
@@ -1195,27 +1195,29 @@ export const LIMITE_A_RECEBER = 500;
  * (no máximo LIMITE_A_RECEBER) e o valor de cada um.
  * @returns {Promise<{ cartoes, truncado: boolean }>}
  */
-export async function listarAReceber({ empresaId, agora = new Date() }) {
-  const linhas = await listar(caminho(empresaId), {
+export async function listarAReceber({ empresaId, agora = new Date(), periodo = null }) {
+  const todas = await listar(caminho(empresaId), {
     onde: [['status', '==', 'concluido'], ['pago', '==', false]],
     limite: LIMITE_A_RECEBER,
   });
+  // Pacote 85: com Dia/Semana/Mês, só os serviços concluídos naquele período (filtrado aqui, pois a lista já é curta).
+  const linhas = periodo ? todas.filter((l) => dentroDoPeriodo(l.dataConclusao, periodo)) : todas;
   const valores = {};
   for (let i = 0; i < linhas.length; i += 25) {
     const lote = linhas.slice(i, i + 25);
     const lidos = await Promise.all(lote.map((l) => buscarValoresCompletos(empresaId, l.id).catch(() => null)));
     lote.forEach((l, k) => { valores[l.id] = lidos[k]; });
   }
-  return { cartoes: cartoesAReceber(linhas, valores, agora), truncado: linhas.length >= LIMITE_A_RECEBER };
+  return { cartoes: cartoesAReceber(linhas, valores, agora), truncado: todas.length >= LIMITE_A_RECEBER };
 }
 
 /** Bolinha do Início: quantas visitas têm serviço concluído sem quitar (conta só pelos serviços, sem ler valores). */
-export async function contarAReceber({ empresaId }) {
+export async function contarAReceber({ empresaId, periodo = null }) {
   const linhas = await listar(caminho(empresaId), {
     onde: [['status', '==', 'concluido'], ['pago', '==', false]],
     limite: LIMITE_A_RECEBER,
   });
-  return contarVisitasAReceber(linhas);
+  return contarVisitasAReceber(periodo ? linhas.filter((l) => dentroDoPeriodo(l.dataConclusao, periodo)) : linhas);
 }
 
 /** Marca como pago / a receber. */

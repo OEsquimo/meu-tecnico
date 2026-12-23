@@ -3,9 +3,8 @@
 // =============================================================================
 // Uma lista de todos os serviços por situação, escolhida em botões com o número de serviços de cada uma (Pacote 84):
 // Agendados (padrão), Pendentes, A receber, Concluídos, Cancelados, Reagendados e Todos. Cada número tem a cor do selo do cartão.
-//   * Agendados: "a partir de hoje" (sem filtro de mês), em blocos: Atrasados, Hoje, Amanhã e Próximos dias.
-//   * Pendentes (todos, de qualquer mês) e A receber: sem mês. Os cartões dos Pendentes e dos Cancelados mostram o motivo e o botão Reagendar.
-//   * Demais situações: um mês de cada vez (setas), do mais recente ao mais antigo.
+//   * Período (Pacote 85) para QUALQUER situação: Dia, Semana (segunda a domingo), Mês ou Tudo, com setas. Abre em Tudo para Agendados, Pendentes e A receber e em Mês para as demais; depois que a pessoa escolhe, o período continua ao trocar de situação.
+//   * Agendados em blocos: Atrasados, Hoje, Amanhã e Próximos dias. Os cartões dos Pendentes e dos Cancelados mostram o motivo e o botão Reagendar.
 //   * Busca por cliente (nome ou endereço) acima da lista.
 //   * 30 serviços por vez; no fim, "Ver mais 30" (some quando não há mais).
 //   * Um cartão por AGENDAMENTO (pacote 22): cliente, status, hora/dia, endereço, serviço(s) e técnico(s). Tocar abre a página do agendamento.
@@ -16,15 +15,14 @@ import { html, mostrar, aoClicar, comCarregando, mostrarErro, toast } from '../n
 import { cabecalho, botao, selo, estadoVazio, esqueletos } from '../nucleo/componentes.js';
 import { listarServicosDaLista, contarServicosDaLista, contarAReceber, listarAReceber, buscarServico, registrarCobranca, registrarRecebimentoDaVisita } from '../servicos/servicos.js';
 import { PAGINA_SERVICOS } from '../nucleo/constantes.js';
-import { formatarMesAno } from '../dominio/datas.js';
 import { agruparConcluidos } from '../dominio/servicos.js';
 import {
-  STATUS_DA_LISTA, COR_DO_FILTRO, statusValido, usaFiltroDeMes, ehAReceber, mesVizinho, ordenarAgendados, haMais,
+  STATUS_DA_LISTA, COR_DO_FILTRO, MODOS_DE_PERIODO, statusValido, ehAReceber, modoValido, modoPadraoDoPeriodo, intervaloDoPeriodo, moverReferencia, textoDoPeriodo, ordenarAgendados, haMais,
   blocosDeAgendados, visitaCombinaComBusca,
 } from '../dominio/lista-servicos.js';
 import { sessao } from '../nucleo/sessao.js';
 import { formatarReais } from '../dominio/dinheiro.js';
-import { formatarDataBR } from '../dominio/datas.js';
+import { formatarDataBR, paraISO, deISO } from '../dominio/datas.js';
 import { totaisAReceber, distribuirRecebimento } from '../dominio/pagamentos.js';
 import { montarCobranca, modeloDaEmpresa } from '../dominio/cobranca.js';
 import { linkWhatsappDoCliente } from '../dominio/whatsapp.js';
@@ -38,7 +36,10 @@ export default async function montar(ctx) {
 
   const hoje = new Date();
   const consultaStatus = ctx.consulta?.get('status');
-  const estado = { status: statusValido(consultaStatus), ano: hoje.getFullYear(), mes: hoje.getMonth(), limite: PAGINA_SERVICOS };
+  // `modo` fica vazio até a pessoa escolher Dia/Semana/Mês/Tudo; depois vale para qualquer situação. `ref` = o dia em torno do qual o período é calculado.
+  const estado = { status: statusValido(consultaStatus), modo: null, ref: hoje, limite: PAGINA_SERVICOS };
+  const modoAtual = () => estado.modo || modoPadraoDoPeriodo(estado.status);
+  const periodoAtual = () => intervaloDoPeriodo(modoAtual(), estado.ref);
   const LIMITE_DA_BUSCA = 200; // com texto na busca a tela lê mais serviços de uma vez (a busca é feita na tela)
   let busca = '';
   let contagens = {}; // número de cada botão (preenchido depois da lista, sem atrasar a tela)
@@ -50,12 +51,12 @@ export default async function montar(ctx) {
   async function ler() {
     const minha = ++leitura;
     if (ehAReceber(estado.status)) {
-      const r = await listarAReceber({ empresaId: usuario.empresaId });
+      const r = await listarAReceber({ empresaId: usuario.empresaId, periodo: periodoAtual() });
       if (minha !== leitura || !ctx.ativo()) return false;
       aReceber = r;
       return true;
     }
-    const dados = await listarServicosDaLista({ empresaId: usuario.empresaId, ...estado });
+    const dados = await listarServicosDaLista({ empresaId: usuario.empresaId, status: estado.status, periodo: periodoAtual(), limite: estado.limite });
     if (minha !== leitura || !ctx.ativo()) return false;
     lista = estado.status === 'agendado' ? ordenarAgendados(dados) : dados;
     return true;
@@ -71,16 +72,20 @@ export default async function montar(ctx) {
     }
   }
 
+  /** Escolha do período (Dia, Semana, Mês, Tudo) e a caixa com as setas. Vale para qualquer situação. */
   function blocoDoPeriodo() {
-    if (!usaFiltroDeMes(estado.status)) {
-      return html`<div><div class="rotulo-pequeno">Período</div>
-        <div class="periodo"><div class="periodo__centro"><div class="periodo__titulo">A partir de hoje</div><div class="periodo__sub">Todos os agendamentos que ainda não foram feitos</div></div></div></div>`;
-    }
+    const modo = modoAtual();
+    const { titulo, sub } = textoDoPeriodo(modo, estado.ref, estado.status);
+    const comSetas = modo !== 'tudo';
     return html`<div><div class="rotulo-pequeno">Período</div>
+      <div class="chips-periodo" role="group" aria-label="Período">
+        ${MODOS_DE_PERIODO.map((m) => html`<button type="button" class="chip-periodo ${m.valor === modo ? 'chip-periodo--ativo' : ''}" data-acao="modo" data-modo="${m.valor}" aria-pressed="${m.valor === modo}">${m.rotulo}</button>`)}
+      </div>
       <div class="periodo">
-        <button type="button" class="periodo__seta" data-acao="mes-anterior" aria-label="Mês anterior">‹</button>
-        <div class="periodo__centro"><div class="periodo__titulo" id="periodo-titulo">${formatarMesAno(estado.ano, estado.mes)}</div><div class="periodo__sub">Use as setas para mudar o mês</div></div>
-        <button type="button" class="periodo__seta" data-acao="mes-seguinte" aria-label="Próximo mês">›</button>
+        ${comSetas && html`<button type="button" class="periodo__seta" data-acao="mes-anterior" aria-label="Anterior">‹</button>`}
+        <div class="periodo__centro ${modo === 'dia' ? 'periodo__centro--data' : ''}"><div class="periodo__titulo" id="periodo-titulo">${titulo}</div><div class="periodo__sub">${sub}</div>
+          ${modo === 'dia' && html`<input type="date" class="periodo__calendario" data-data aria-label="Escolher o dia" value="${paraISO(estado.ref)}">`}</div>
+        ${comSetas && html`<button type="button" class="periodo__seta" data-acao="mes-seguinte" aria-label="Próximo">›</button>`}
       </div></div>`;
   }
 
@@ -127,8 +132,8 @@ export default async function montar(ctx) {
   async function carregarContagens() {
     const minha = ++leituraDasContagens;
     const [porSituacao, aReceberTotal] = await Promise.all([
-      contarServicosDaLista({ empresaId: usuario.empresaId, ano: estado.ano, mes: estado.mes }).catch(() => ({})),
-      contarAReceber({ empresaId: usuario.empresaId }).catch(() => undefined),
+      contarServicosDaLista({ empresaId: usuario.empresaId, periodo: periodoAtual() }).catch(() => ({})),
+      contarAReceber({ empresaId: usuario.empresaId, periodo: periodoAtual() }).catch(() => undefined),
     ]);
     if (minha !== leituraDasContagens || !ctx.ativo()) return;
     contagens = { ...porSituacao, aReceber: aReceberTotal };
@@ -147,8 +152,9 @@ export default async function montar(ctx) {
     const cartoes = aReceber.cartoes.filter((c) => visitaCombinaComBusca({ clienteNome: c.clienteNome, linhas: [] }, busca));
     const t = totaisAReceber(cartoes);
     return html`
+      ${blocoDoPeriodo()}
       ${cartoes.length === 0
-    ? html`<div class="cartao">${busca ? estadoVazio({ icone: 'agenda', titulo: 'Nada encontrado', texto: 'Nenhum cliente com este nome.' }) : estadoVazio({ icone: 'dinheiro', titulo: 'Ninguém está devendo', texto: 'Todos os serviços concluídos já foram pagos.' })}</div>`
+    ? html`<div class="cartao">${busca ? estadoVazio({ icone: 'agenda', titulo: 'Nada encontrado', texto: 'Nenhum cliente com este nome.' }) : estadoVazio({ icone: 'dinheiro', titulo: 'Ninguém está devendo', texto: modoAtual() === 'tudo' ? 'Todos os serviços concluídos já foram pagos.' : 'Nada a receber neste período.' })}</div>`
     : html`<div class="cartao" data-total-a-receber><strong>Total a receber: ${formatarReais(t.dividaCentavos)}</strong> · ${t.clientes} ${t.clientes === 1 ? 'cliente' : 'clientes'}
           ${t.servicosSemValor > 0 && html`<div class="texto-pequeno texto-suave">${t.servicosSemValor} serviço(s) sem valor informado não entram na soma.</div>`}</div>
         <div class="lista" id="itens">${cartoes.map(cartaoAReceber)}</div>`}
@@ -174,7 +180,7 @@ export default async function montar(ctx) {
       titulo: busca ? 'Nada encontrado' : 'Nenhum serviço aqui',
       texto: busca
         ? (temMais ? 'Nenhum cliente com este nome entre os serviços lidos. Toque em "Ver mais" para procurar em mais serviços.' : 'Nenhum cliente com este nome.')
-        : (usaFiltroDeMes(estado.status) ? 'Não há serviços nesta situação neste mês. Tente outro mês.' : 'Não há serviços em aberto aqui.'),
+        : (modoAtual() === 'tudo' ? 'Não há serviços em aberto aqui.' : 'Não há serviços nesta situação neste período. Tente outro período.'),
     })}</div>`
     : html`<div class="lista" id="itens">${itens}</div>`}
       ${temMais ? botao({ texto: `Ver mais ${PAGINA_SERVICOS}`, variante: 'secundario', acao: 'ver-mais', bloco: true }) : ''}
@@ -201,10 +207,10 @@ export default async function montar(ctx) {
     Object.assign(estado, mudanca, { limite: busca ? LIMITE_DA_BUSCA : PAGINA_SERVICOS });
     try {
       if (await ler()) {
-        // Trocar de situação redesenha tudo (botão marcado); mudar de mês só a lista.
+        // Trocar de situação redesenha tudo (botão marcado); mudar de período só a lista.
         if (mudanca.status !== undefined) desenhar(); else desenharCorpo();
       }
-      if (mudanca.ano !== undefined || mudanca.status !== undefined || Object.keys(mudanca).length === 0) carregarContagens();
+      carregarContagens();
     } catch (e) { mostrarErro(e); }
   }
 
@@ -222,6 +228,12 @@ export default async function montar(ctx) {
     }, 250);
   };
   raiz.addEventListener('input', aoDigitar);
+  // Calendário do modo Dia: escolher uma data muda o dia do período.
+  const aoEscolherData = (e) => {
+    if (!e.target?.matches?.('[data-data]') || !e.target.value) return;
+    trocar({ ref: deISO(e.target.value) });
+  };
+  raiz.addEventListener('change', aoEscolherData);
 
   const desligar = aoClicar(raiz, {
     filtro: (el) => { const v = statusValido(el.dataset.valor); if (v !== estado.status) trocar({ status: v }); },
@@ -258,8 +270,9 @@ export default async function montar(ctx) {
         } catch (e) { mostrarErro(e); }
       });
     },
-    'mes-anterior': () => trocar(mesVizinho(estado, -1)),
-    'mes-seguinte': () => trocar(mesVizinho(estado, 1)),
+    modo: (el) => { const m = modoValido(el.dataset.modo); if (m && m !== modoAtual()) trocar({ modo: m }); },
+    'mes-anterior': () => trocar({ ref: moverReferencia(modoAtual(), estado.ref, -1) }),
+    'mes-seguinte': () => trocar({ ref: moverReferencia(modoAtual(), estado.ref, 1) }),
     'ver-mais': (el) => comCarregando(el, async () => {
       estado.limite += PAGINA_SERVICOS;
       try {
@@ -269,5 +282,5 @@ export default async function montar(ctx) {
   });
 
   await carregar();
-  return () => { clearTimeout(relogioDaBusca); raiz.removeEventListener('input', aoDigitar); desligar(); };
+  return () => { clearTimeout(relogioDaBusca); raiz.removeEventListener('input', aoDigitar); raiz.removeEventListener('change', aoEscolherData); desligar(); };
 }

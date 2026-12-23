@@ -12,6 +12,7 @@
 
 import { STATUS, estaAtrasado } from './servicos.js';
 import { seloDaLinha } from './tempo-servico.js';
+import { inicioDoDia, inicioDoDiaSeguinte, inicioDaSemana, formatarMesAno } from './datas.js';
 
 export const STATUS_DA_LISTA = [
   // Ordem dos botões (Pacote 84): primeiro o que pede ação, depois o histórico.
@@ -46,6 +47,66 @@ export function ehAReceber(status) {
   return statusValido(status) === 'a-receber';
 }
 
+// Pacote 85: o período vale para QUALQUER situação: Dia, Semana (segunda a domingo), Mês ou Tudo.
+export const MODOS_DE_PERIODO = [
+  { valor: 'dia', rotulo: 'Dia' },
+  { valor: 'semana', rotulo: 'Semana' },
+  { valor: 'mes', rotulo: 'Mês' },
+  { valor: 'tudo', rotulo: 'Tudo' },
+];
+
+export function modoValido(valor) {
+  return MODOS_DE_PERIODO.some((m) => m.valor === valor) ? valor : null;
+}
+
+/** Enquanto a pessoa não escolhe, cada situação abre como sempre abriu: o que pede ação em Tudo, o histórico por Mês. */
+export function modoPadraoDoPeriodo(status) {
+  return usaFiltroDeMes(status) ? 'mes' : 'tudo';
+}
+
+/** {de, ate} (de inclusive, ate exclusive) do período em torno do dia `ref`; null para Tudo. */
+export function intervaloDoPeriodo(modo, ref) {
+  const base = inicioDoDia(ref);
+  if (modo === 'dia') return { de: base, ate: inicioDoDiaSeguinte(base) };
+  if (modo === 'semana') {
+    const de = inicioDaSemana(base);
+    return { de, ate: new Date(de.getFullYear(), de.getMonth(), de.getDate() + 7) };
+  }
+  if (modo === 'mes') return periodoDoMes(base.getFullYear(), base.getMonth());
+  return null;
+}
+
+/** Anda um dia, uma semana ou um mês para trás (-1) ou para a frente (+1). Em Tudo não muda nada. */
+export function moverReferencia(modo, ref, delta) {
+  const d = inicioDoDia(ref);
+  if (modo === 'dia') return new Date(d.getFullYear(), d.getMonth(), d.getDate() + delta);
+  if (modo === 'semana') return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7 * delta);
+  if (modo === 'mes') return new Date(d.getFullYear(), d.getMonth() + delta, 1);
+  return d;
+}
+
+const DIAS_CURTOS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const dd = (d) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+
+/** Título e frase de apoio da caixa de período. */
+export function textoDoPeriodo(modo, ref, status) {
+  const i = intervaloDoPeriodo(modo, ref);
+  if (modo === 'dia') return { titulo: `${DIAS_CURTOS[i.de.getDay()]}, ${dd(i.de)}/${i.de.getFullYear()}`, sub: 'Toque na data para abrir o calendário' };
+  if (modo === 'semana') {
+    const fim = new Date(i.ate.getFullYear(), i.ate.getMonth(), i.ate.getDate() - 1);
+    return { titulo: `${dd(i.de)} a ${dd(fim)}/${fim.getFullYear()}`, sub: 'Use as setas para mudar a semana' };
+  }
+  if (modo === 'mes') return { titulo: formatarMesAno(ref.getFullYear(), ref.getMonth()), sub: 'Use as setas para mudar o mês' };
+  if (statusValido(status) === 'agendado') return { titulo: 'A partir de hoje', sub: 'Todos os agendamentos que ainda não foram feitos' };
+  return { titulo: 'Todos os períodos', sub: 'Escolha Dia, Semana ou Mês para filtrar' };
+}
+
+/** O Date está dentro do intervalo (null = sem filtro)? */
+export function dentroDoPeriodo(data, intervalo) {
+  if (!intervalo) return true;
+  return data instanceof Date && data >= intervalo.de && data < intervalo.ate;
+}
+
 /** Primeiro dia do mês (inclusive) e do mês seguinte (exclusive). mesIndice: 0 a 11. */
 export function periodoDoMes(ano, mesIndice) {
   return { de: new Date(ano, mesIndice, 1, 0, 0, 0, 0), ate: new Date(ano, mesIndice + 1, 1, 0, 0, 0, 0) };
@@ -61,10 +122,13 @@ export function mesVizinho({ ano, mes }, delta) {
  * Monta a consulta ao banco para a lista.
  * Todas as consultas usam índices declarados em firestore.indexes.json.
  */
-export function montarConsultaDaLista({ status, ano, mes, limite }) {
+export function montarConsultaDaLista({ status, ano, mes, periodo, limite }) {
   const s = statusValido(status);
+  // Pacote 85: `periodo` ({de, ate} ou null = Tudo) vale para toda situação. Sem ele (chamada antiga), vale o mês só onde sempre valeu.
+  const intervalo = periodo !== undefined ? periodo : (usaFiltroDeMes(s) ? periodoDoMes(ano, mes) : null);
+  const datas = intervalo ? [['dataAgendada', '>=', intervalo.de], ['dataAgendada', '<', intervalo.ate]] : [];
   if (s === 'agendado') {
-    return { onde: [['status', '==', STATUS.AGENDADO]], ordenarPor: [['dataAgendada', 'asc']], limite };
+    return { onde: [['status', '==', STATUS.AGENDADO], ...datas], ordenarPor: [['dataAgendada', 'asc']], limite };
   }
   const onde = [];
   if (s === 'concluido') onde.push(['status', '==', STATUS.CONCLUIDO]);
@@ -73,16 +137,13 @@ export function montarConsultaDaLista({ status, ano, mes, limite }) {
   if (s === 'pendente') onde.push(['status', 'in', [STATUS.CANCELADO, STATUS.AGENDADO]], ['pendente', '==', true]);
   if (s === 'reagendado') onde.push(['reagendado', '==', true]);
   // Pacote 84: Pendentes sem mês (todos os pendentes, do mais recente ao mais antigo; usa o mesmo índice de antes).
-  if (usaFiltroDeMes(s)) {
-    const { de, ate } = periodoDoMes(ano, mes);
-    onde.push(['dataAgendada', '>=', de], ['dataAgendada', '<', ate]);
-  }
+  onde.push(...datas);
   return { onde, ordenarPor: [['dataAgendada', 'desc']], limite };
 }
 
 /** Só os filtros da consulta (para contar no servidor, sem baixar os serviços). */
-export function consultaDeContagem({ status, ano, mes }) {
-  return { onde: montarConsultaDaLista({ status, ano, mes, limite: 1 }).onde };
+export function consultaDeContagem({ status, ano, mes, periodo }) {
+  return { onde: montarConsultaDaLista({ status, ano, mes, periodo, limite: 1 }).onde };
 }
 
 const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
