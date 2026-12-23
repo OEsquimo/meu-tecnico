@@ -81,6 +81,17 @@ export function listar(caminhoColecao, consulta = {}) {
   );
 }
 
+/** Pacote 84: quantos documentos atendem aos filtros (consulta.onde), sem baixá-los. */
+export function contar(caminhoColecao, consulta = {}) {
+  return executar(
+    async () => {
+      const a = exigirAdaptador();
+      return a.contar ? a.contar(caminhoColecao, consulta) : (await a.listar(caminhoColecao, { onde: consulta.onde })).length;
+    },
+    'A conexão está lenta e não conseguimos contar. Tente de novo.',
+  );
+}
+
 /** Grava várias operações de uma vez (tudo ou nada). */
 export function gravar(operacoes) {
   if (!Array.isArray(operacoes) || operacoes.length === 0) return Promise.resolve();

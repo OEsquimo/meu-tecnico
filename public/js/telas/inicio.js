@@ -91,7 +91,7 @@ export default async function montar(ctx) {
   // ---------------------------------------------------------------------------
   let reatribuidos = []; // serviços que passaram de um técnico para outro por atraso e o administrador ainda não viu
   let incluidos = []; // serviços que o técnico acrescentou em campo e o administrador ainda não viu
-  let totalAguardando = 0; // agendamentos cancelados esperando nova data (lembrete de reagendamento)
+  let totalAguardando = 0; // agendamentos pendentes esperando nova data (lembrete de reagendamento)
 
   async function carregarAdmin() {
     const agora = new Date();
@@ -189,7 +189,7 @@ export default async function montar(ctx) {
         visitas === 1 ? `${r.reatribuidoDeNome || 'O técnico'} ainda está em outro serviço. Toque para abrir.` : 'Os técnicos anteriores ainda estão em outro serviço. Toque para abrir.'));
     }
     if (totalAguardando > 0) {
-      avisos.push(avisoLink('#/reagendamentos', 'amarelo', totalAguardando === 1 ? '1 agendamento aguardando reagendamento' : `${totalAguardando} agendamentos aguardando reagendamento`, 'Foram cancelados e precisam de uma nova data. Toque para ver e editar.'));
+      avisos.push(avisoLink('#/servicos?status=pendente', 'amarelo', totalAguardando === 1 ? '1 agendamento pendente' : `${totalAguardando} agendamentos pendentes`, 'Aguardando uma nova data. Toque para ver e reagendar.'));
     }
     if (totalAtrasados > 0) {
       avisos.push(avisoLink('#/agenda', 'vermelho', totalAtrasados === 1 ? '1 serviço atrasado' : `${totalAtrasados} serviços atrasados`, 'O horário já passou e ainda não foram concluídos.'));

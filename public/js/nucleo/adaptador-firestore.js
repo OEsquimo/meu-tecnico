@@ -74,6 +74,13 @@ export function criarAdaptadorFirestore(db, f) {
       return resultado.docs.map((d) => ({ id: d.id, ...deBanco(d.data()) }));
     },
 
+    /** Pacote 84: conta documentos no servidor, sem baixá-los (só filtros; ordem e limite não valem). */
+    async contar(caminhoColecao, consulta = {}) {
+      const restricoes = (consulta.onde || []).map(([campo, operador, valor]) => f.where(campo, operador, paraBanco(valor)));
+      const resultado = await f.getCountFromServer(f.query(f.collection(db, caminhoColecao), ...restricoes));
+      return resultado.data().count;
+    },
+
     /**
      * Grava várias operações de uma vez, TUDO OU NADA (lote/batch).
      * Cada operação: { tipo: 'criar'|'definir'|'mesclar'|'atualizar'|'apagar', caminho, dados }

@@ -19,13 +19,15 @@ const col = (id) => `empresas/${E}/servicos/${id}`;
 test('a página tem 30 por vez e abre em Agendados', () => {
   assert.equal(PAGINA_SERVICOS, 30);
   assert.equal(STATUS_PADRAO_DA_LISTA, 'agendado');
-  assert.deepEqual(STATUS_DA_LISTA.map((s) => s.rotulo), ['Agendados', 'Concluídos', 'Cancelados', 'Pendentes', 'Reagendados', 'A receber', 'Todos']);
+  // Pacote 84 (mudança deliberada): só a ordem dos botões mudou, conforme o desenho aprovado.
+  assert.deepEqual(STATUS_DA_LISTA.map((s) => s.rotulo), ['Agendados', 'Pendentes', 'A receber', 'Concluídos', 'Cancelados', 'Reagendados', 'Todos']);
   assert.equal(statusValido('lixo'), 'agendado');
 });
 
-test('só Agendados ignoram o mês', () => {
-  assert.equal(usaFiltroDeMes('agendado'), false);
-  for (const s of ['concluido', 'cancelado', 'pendente', 'reagendado', 'todos']) assert.equal(usaFiltroDeMes(s), true);
+test('Agendados, Pendentes e A receber ignoram o mês', () => {
+  // Pacote 84 (mudança deliberada): Pendentes passou a mostrar todos, de qualquer mês.
+  for (const s of ['agendado', 'pendente']) assert.equal(usaFiltroDeMes(s), false);
+  for (const s of ['concluido', 'cancelado', 'reagendado', 'todos']) assert.equal(usaFiltroDeMes(s), true);
   assert.equal(usaFiltroDeMes('a-receber'), false); // Pacote 31: A receber não tem mês
 });
 
@@ -45,6 +47,7 @@ test('consulta de cada situação', () => {
   // Pacote 82 (mudança deliberada): pendente = cancelado OU já reagendado (agendado); só sai ao concluir.
   assert.deepEqual(p.onde.slice(0, 2), [['status', 'in', ['cancelado', 'agendado']], ['pendente', '==', true]]);
   assert.deepEqual(p.ordenarPor, [['dataAgendada', 'desc']]);
+  assert.equal(p.onde.length, 2, 'Pacote 84: Pendentes sem filtro de mês');
   const r = montarConsultaDaLista({ status: 'reagendado', ano: 2026, mes: 10, limite: 30 });
   assert.deepEqual(r.onde[0], ['reagendado', '==', true]);
   const t = montarConsultaDaLista({ status: 'todos', ano: 2026, mes: 10, limite: 60 });

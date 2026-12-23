@@ -683,3 +683,11 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Motivos** (uma só lista, `MOTIVOS_PENDENCIA` + `MOTIVO_OUTROS`): Falta de tempo, Falta de material (inclui peça/componente), Problema técnico não resolvido, Cliente solicitou interrupção, Outros (o texto escrito vira o motivo). Detalhes (ex.: qual peça) vão na Observação do serviço, que já existe. Motivos já gravados continuam como estão.
 - **Ao concluir um serviço e sobrar outros na visita**: com um restante, pergunta direto se marca como pendente; com vários, "Os outros serviços deste agendamento não foram realizados. Deseja marcar todos como pendentes?". "Sim" pede o motivo uma vez e marca todos; "Não" mantém todos como estão (cada um pode ser deixado pendente depois, pelo ⋮).
 - Um serviço concluído nunca volta a pendente. Sem mudança nas regras do Firestore (o técnico já podia marcar pendente o serviço agendado dele).
+
+## Pacote 84: lista de Serviços
+- Botões de situação com número colorido: Agendados (azul), Pendentes (amarelo), A receber (laranja), Concluídos (verde), Cancelados (cinza), Reagendados (roxo), Todos (cinza). Os números são contagens de serviços (não de cartões) feitas no servidor depois de a lista aparecer; se falharem, o botão fica sem número.
+- Agendados, Pendentes e A receber não usam filtro de mês; os demais seguem o mês escolhido.
+- Agendados aparece em blocos: Atrasados, Hoje, Amanhã e Próximos dias.
+- "Reagendado e pendente" aparece em Agendados e em Pendentes. Cartão do pendente mostra o motivo e o botão Reagendar.
+- Busca por cliente (sem acento, também pelo local).
+- A tela "Aguardando reagendamento" (/reagendamentos) foi removida. O aviso de pendentes no Início abre o filtro Pendentes e conta só pendentes (cancelados de vez não geram aviso).

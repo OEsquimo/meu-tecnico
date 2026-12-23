@@ -69,13 +69,15 @@ with sync_playwright() as p:
     # ---- Cancelar -> aguardando reagendamento ----
     clicar_acao(pag, "cancelar-servico"); pag.wait_for_timeout(400)
     pag.click("dialog [data-resposta=sim]"); pag.wait_for_timeout(1200)
-    ir("/reagendamentos")
-    ok("Cancelado" in texto(), "cancelado aparece em Reagendamentos")
+    # Pacote 84 (mudança deliberada): a tela "Aguardando reagendamento" saiu; o cancelado fica no filtro Cancelados de Serviços
+    # e só o PENDENTE gera o aviso no Início.
+    ir("/servicos?status=cancelado")
+    ok("Cancelado" in texto(), "cancelado aparece em Serviços > Cancelados")
     ir("/")
-    ok("reagend" in texto().lower(), "início avisa (lembrete de reagendamento)")
-    ir("/reagendamentos")
+    ok("pendente" not in texto().lower(), "cancelado de vez não gera aviso de pendentes no início")
+    ir("/servicos?status=cancelado")
     # Pacote 51 (mudança pedida pelo usuário): o botão "Editar" desta lista passou a se chamar "Reagendar".
-    ok(pag.locator("#conteudo a:has-text('Reagendar')").count() >= 1 and pag.locator("#conteudo a:has-text('Editar')").count() == 0, "Aguardando reagendamento tem 'Reagendar' (e não mais 'Editar')")
+    ok(pag.locator("#conteudo a:has-text('Reagendar')").count() >= 1 and pag.locator("#conteudo a:has-text('Editar')").count() == 0, "cartão de cancelado tem 'Reagendar' (e não 'Editar')")
     pag.locator("#conteudo a:has-text('Reagendar')").first.click(); pag.wait_for_timeout(1200)
     ok("/editar" in pag.url, "Reagendar abre a edição")
     ok("está cancelado" in texto() and "volta para" not in texto(), "edição avisa que o agendamento está cancelado")

@@ -47,14 +47,15 @@ with sync_playwright() as p:
     ok("Serviços" in itens, f"administrador vê a aba Serviços no menu: {itens}")
     ok("Concluídos" not in itens, "administrador não tem mais a aba Concluídos (usa Serviços → Concluídos)")
     ok(itens.index("Serviços") == itens.index("Agenda") + 1, "a aba Serviços fica logo depois da Agenda")
-    pag.locator(".menu-topo__item:has-text('Serviços')").click(); pag.wait_for_selector("select[name=status]", timeout=8000); pag.wait_for_timeout(800)
+    pag.locator(".menu-topo__item:has-text('Serviços')").click(); pag.wait_for_selector(".filtro-servico", timeout=8000); pag.wait_for_timeout(800)
     ok("#/servicos" in pag.url, "a aba abre #/servicos")
     ok(pag.locator(".menu-topo__item--ativo").inner_text().strip() == "Serviços", "a aba Serviços fica destacada")
 
     # ---------------- Menu suspenso: todas as opções, Agendados por padrão ----------------
-    ops = pag.locator("select[name=status] option").all_inner_texts()
-    ok(ops == ["Agendados", "Concluídos", "Cancelados", "Pendentes", "Reagendados", "A receber", "Todos"], f"opções do menu suspenso: {ops}")
-    ok(pag.locator("select[name=status]").input_value() == "agendado", "abre em Agendados")
+    # Pacote 84 (mudança deliberada): o menu suspenso virou botões de situação.
+    ops = [re.sub(r"\s*\d+$", "", o.strip()) for o in pag.locator(".filtro-servico").all_inner_texts()]
+    ok(ops == ["Agendados", "Pendentes", "A receber", "Concluídos", "Cancelados", "Reagendados", "Todos"], f"botões de situação: {ops}")
+    ok(pag.locator(".filtro-servico--ativo").get_attribute("data-valor") == "agendado", "abre em Agendados")
     t = pag.inner_text("#conteudo")
     ok("A partir de hoje" in t, "Agendados mostram 'A partir de hoje' (sem mês)")
     ok(pag.locator("[data-acao=mes-anterior]").count() == 0, "Agendados não têm setas de mês")
@@ -80,7 +81,7 @@ with sync_playwright() as p:
     ok(pag.locator("button:has-text('Ver mais')").count() == 0 or n >= 30, "só mostra 'Ver mais 30' se houver 30 ou mais")
 
     # ---------------- Outras situações: mês com setas ----------------
-    pag.select_option("select[name=status]", "concluido"); pag.wait_for_timeout(800)
+    pag.click(".filtro-servico[data-valor=concluido]"); pag.wait_for_timeout(800)
     ok(pag.locator("[data-acao=mes-anterior]").count() == 1 and pag.locator("[data-acao=mes-seguinte]").count() == 1, "Concluídos têm setas de mês")
     mes1 = pag.inner_text("#periodo-titulo")
     pag.click("[data-acao=mes-anterior]"); pag.wait_for_timeout(800)
@@ -89,9 +90,9 @@ with sync_playwright() as p:
     pag.click("[data-acao=mes-seguinte]"); pag.wait_for_timeout(800)
     ok(pag.inner_text("#periodo-titulo") == mes1, "a outra seta volta ao mês")
     for st in ("cancelado", "pendente", "reagendado", "todos"):
-        pag.select_option("select[name=status]", st); pag.wait_for_timeout(700)
-        ok(pag.locator("select[name=status]").input_value() == st and "Algo deu errado" not in pag.inner_text("#conteudo"), f"situação {st} abre sem erro")
-    pag.select_option("select[name=status]", "agendado"); pag.wait_for_timeout(700)
+        pag.click(f".filtro-servico[data-valor={st}]"); pag.wait_for_timeout(700)
+        ok(pag.locator(".filtro-servico--ativo").get_attribute("data-valor") == st and "Algo deu errado" not in pag.inner_text("#conteudo"), f"situação {st} abre sem erro")
+    pag.click(".filtro-servico[data-valor=agendado]"); pag.wait_for_timeout(700)
     ok(cartoes().count() == n, "voltar a Agendados traz a mesma lista")
 
     # ---------------- Tocar abre o serviço completo ----------------

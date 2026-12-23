@@ -135,7 +135,7 @@ with sync_playwright() as p:
     ok("#/agenda" in pag.url, "depois do aviso, volta para a Agenda")
 
     # ---------------- Reagendar o cancelado: aviso de reagendamento ----------------
-    ir("/reagendamentos")
+    ir("/servicos?status=cancelado")
     item = pag.locator("a[href^='#/servico/']").first
     if item.count() > 0:
         item.click(); pag.wait_for_timeout(900)

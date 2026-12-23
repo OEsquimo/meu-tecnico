@@ -13,7 +13,7 @@ import { traduzirErro, ehErroDeRede } from '../nucleo/erros.js';
 import { sessao } from '../nucleo/sessao.js';
 import { ehAdmin } from '../nucleo/permissoes.js';
 import { seloDaLista } from '../dominio/lista-servicos.js';
-import { estaAtrasado, precisaInformarAparelhoEServico, seloDoServico, textoDosTecnicos, nomesDosTecnicos, nomesDosServicos, tecnicosDaVisita, diaDaConclusao } from '../dominio/servicos.js';
+import { estaAtrasado, estaPendente, precisaInformarAparelhoEServico, seloDoServico, textoDosTecnicos, nomesDosTecnicos, nomesDosServicos, tecnicosDaVisita, diaDaConclusao } from '../dominio/servicos.js';
 import { formatarHora, formatarDataBR, paraISO } from '../dominio/datas.js';
 import { opcoesDeNavegacao } from '../dominio/endereco.js';
 import { normalizarWhatsappBR } from '../dominio/telefone.js';
@@ -118,7 +118,7 @@ function blocosPorAparelho(linhas) {
  * opcoes.acoes: nas listas do dia (Início e Agenda), o TÉCNICO vê "Ir até o cliente" e "Concluir" no próprio cartão.
  *   Com mais de um serviço aberto, "Concluir" abre a página do agendamento para ele escolher qual.
  */
-export function cartaoDaVisita(visita, { mostrarData = false, acoes = false, editar = false, tempo = null, proximo = false } = {}) {
+export function cartaoDaVisita(visita, { mostrarData = false, acoes = false, editar = false, tempo = null, proximo = false, motivo = false, reagendar = false } = {}) {
   const linhas = visita.linhas;
   const primeira = linhas[0];
   const atrasada = linhas.find((l) => estaAtrasado(l));
@@ -134,6 +134,9 @@ export function cartaoDaVisita(visita, { mostrarData = false, acoes = false, edi
   const passou = abertas.find((l) => l.reatribuidoDeNome);
   const avisouAtraso = abertas.find((l) => l.atrasoPorTecnico === true);
   const href = `#/servico/${encodeURIComponent(principal.id)}`;
+  // Pacote 84 (listas Pendentes e Cancelados): o motivo no cartão e, se ainda não há data nova, o botão Reagendar.
+  const motivoDaVisita = motivo ? (linhas.find((l) => l.motivoPendencia && (l.status === STATUS.CANCELADO || estaPendente(l)))?.motivoPendencia || '') : '';
+  const semData = reagendar ? linhas.find((l) => l.status === STATUS.CANCELADO) : null;
   // Pacote 27: só o técnico, nas listas do dia. Iniciar, "Em serviço" e os avisos de início/conclusão.
   const andamento = doTecnico && tempo && abertas.length > 0 ? blocoDeTempo(linhas, tempo) : null;
 
@@ -151,6 +154,7 @@ export function cartaoDaVisita(visita, { mostrarData = false, acoes = false, edi
       </div>
       ${primeira.local && html`<div class="item-lista__sub visita-cartao__local">${primeira.local}</div>`}
       ${servicos.length > 0 && html`<div class="visita-cartao__servicos" data-resumo="servicos">${servicos.join(', ')}</div>`}
+      ${motivoDaVisita && html`<div class="item-lista__sub" data-resumo="motivo">Motivo: ${motivoDaVisita}</div>`}
       ${tecnicos && html`<div class="item-lista__sub" data-resumo="tecnicos">${tecnicos.includes(' e ') || tecnicos.includes(',') ? 'Técnicos' : 'Técnico'}: ${tecnicos}</div>`}
       ${passou && html`<div class="item-lista__sub">Passou de ${passou.reatribuidoDeNome.split(' ')[0]} (atraso)</div>`}
       ${avisouAtraso && html`<div class="item-lista__sub" data-aviso="atraso-tecnico">${(avisouAtraso.atrasoTecnicoNome || 'O técnico').split(' ')[0]} avisou atraso neste serviço.</div>`}
@@ -168,7 +172,9 @@ export function cartaoDaVisita(visita, { mostrarData = false, acoes = false, edi
     : (proximo ? '' : botao({ texto: 'Concluir', iconeNome: 'check', href, pequeno: true }))}
     </div>`;
 
-  return html`<div class="cartao servico-cartao ${atrasada ? 'servico-cartao--atrasado' : ''}">${corpo}${andamento?.corpo || ''}${extra}</div>`;
+  const reagendarBotao = semData && html`<div class="acoes-cartao">${botao({ texto: 'Reagendar', variante: 'secundario', iconeNome: 'relogio', href: `#/servico/${encodeURIComponent(semData.id)}/editar`, pequeno: true })}</div>`;
+
+  return html`<div class="cartao servico-cartao ${atrasada ? 'servico-cartao--atrasado' : ''}">${corpo}${andamento?.corpo || ''}${extra}${reagendarBotao || ''}</div>`;
 }
 
 // -----------------------------------------------------------------------------

@@ -14,7 +14,7 @@
 // o que o administrador liberou (ver ./equipe.js e firestore.rules).
 // =============================================================================
 
-import { ler, listar, gravar, operacao as op, novoId, AGORA, emPedacos } from '../nucleo/banco.js';
+import { ler, listar, contar, gravar, operacao as op, novoId, AGORA, emPedacos } from '../nucleo/banco.js';
 import { invalidarCache } from '../nucleo/cache.js';
 import { ErroApp } from '../nucleo/erros.js';
 import { PAGINA_HISTORICO, DURACAO_PADRAO_MIN } from '../nucleo/constantes.js';
@@ -26,7 +26,7 @@ import { separarRetornos, limiteConsultaRetornos, adiarRetorno, calcularDataReto
 import { linhasAbertas } from '../dominio/tempo-servico.js';
 import { visitasEsperandoConclusao } from '../dominio/desempenho.js';
 import { combinarDataHora, paraISO, inicioDoDia } from '../dominio/datas.js';
-import { montarConsultaDaLista } from '../dominio/lista-servicos.js';
+import { montarConsultaDaLista, consultaDeContagem, STATUS_DA_LISTA } from '../dominio/lista-servicos.js';
 import { resumoDoAparelho } from '../dominio/aparelhos.js';
 import { documentoDeValores, lerDocumentoDeValores } from '../dominio/valores.js';
 import { comNovoPagamento, comPagamentoCorrigido, comPagamentoApagado, comNovoValor, distribuirRecebimento, situacaoDePagamento, cartoesAReceber, contarVisitasAReceber } from '../dominio/pagamentos.js';
@@ -832,10 +832,10 @@ export function listarAtrasados({ empresaId, tecnicoUid = null, agora = new Date
   return listarAgendados({ empresaId, ate: inicioDoDia(agora), tecnicoUid });
 }
 
-/** Cancelados que esperam uma nova data (mais recentes primeiro). Só administrador. */
+/** Pendentes que esperam uma nova data (cancelados com a marca de pendente; mais recentes primeiro). Só administrador. */
 export function listarAguardandoReagendamento({ empresaId, limite = 100 }) {
   return listar(caminho(empresaId), {
-    onde: [['status', '==', STATUS.CANCELADO]],
+    onde: [['status', '==', STATUS.CANCELADO], ['pendente', '==', true]],
     ordenarPor: [['dataAgendada', 'desc']],
     limite,
   });
@@ -856,6 +856,19 @@ export function listarHistorico({ empresaId, tecnicoUid = null, limite = PAGINA_
 /** Página "Serviços" (só administrador): serviços de uma situação, no máximo `limite` (a tela pede 30, 60, 90...). */
 export function listarServicosDaLista({ empresaId, status, ano, mes, limite }) {
   return listar(caminho(empresaId), montarConsultaDaLista({ status, ano, mes, limite }));
+}
+
+/**
+ * Pacote 84: o número de cada botão da lista (quantos serviços em cada situação), contado no servidor.
+ * Concluídos, Cancelados, Reagendados e Todos valem para o mês pedido; Agendados e Pendentes, no total.
+ * "A receber" é contado à parte (contarAReceber). Um filtro que falhar fica de fora (o botão aparece sem número).
+ */
+export async function contarServicosDaLista({ empresaId, ano, mes }) {
+  const filtros = STATUS_DA_LISTA.map((o) => o.valor).filter((v) => v !== 'a-receber');
+  const resultados = await Promise.allSettled(filtros.map((status) => contar(caminho(empresaId), consultaDeContagem({ status, ano, mes }))));
+  const saida = {};
+  filtros.forEach((status, i) => { if (resultados[i].status === 'fulfilled') saida[status] = resultados[i].value; });
+  return saida;
 }
 
 /** Todos os serviços de um cliente (qualquer situação), mais recentes primeiro. Só administrador. */
