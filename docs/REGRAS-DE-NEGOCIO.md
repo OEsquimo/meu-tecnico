@@ -691,3 +691,10 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - "Reagendado e pendente" aparece em Agendados e em Pendentes. Cartão do pendente mostra o motivo e o botão Reagendar.
 - Busca por cliente (sem acento, também pelo local).
 - A tela "Aguardando reagendamento" (/reagendamentos) foi removida. O aviso de pendentes no Início abre o filtro Pendentes e conta só pendentes (cancelados de vez não geram aviso).
+
+## Pacote 85: período na lista de Serviços
+- Abaixo da busca, a escolha de período Dia | Semana | Mês | Tudo vale para QUALQUER situação (Agendados, Pendentes, A receber, Concluídos, Cancelados, Reagendados e Todos).
+- Dia: setas andam um dia; tocar na data abre o calendário. Semana: segunda a domingo, setas andam uma semana. Mês: setas andam um mês. Tudo: sem filtro de data.
+- Antes de a pessoa escolher, cada situação abre como antes: Agendados, Pendentes e A receber em Tudo (Agendados: "A partir de hoje"); as demais em Mês. Depois de escolher, o período continua ao trocar de situação.
+- O filtro usa a data do agendamento; em A receber, a data da conclusão. Os números dos botões seguem o período escolhido.
+- Atrasados continua sendo um bloco de Agendados, só com os atrasados que caem no período.

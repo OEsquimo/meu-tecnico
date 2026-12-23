@@ -890,3 +890,41 @@
 .bloco-agendados { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
 .bloco-agendados__titulo { margin: 4px 2px 0; }
 .bloco-agendados__titulo--atrasados { color: var(--cor-erro); }
+
+/* Pacote 85: escolha do período (Dia, Semana, Mês, Tudo) acima da caixa com as setas */
+.chips-periodo {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+.chip-periodo {
+  flex: 1;
+  min-height: var(--toque-minimo);
+  border: 1.5px solid var(--cor-borda);
+  border-radius: 22px;
+  background: var(--cor-cartao);
+  color: var(--cor-texto-suave);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.chip-periodo--ativo {
+  border-color: var(--cor-primaria);
+  background: #e3f1f8;
+  color: var(--cor-primaria);
+}
+
+/* No modo Dia, tocar na data abre o calendário do aparelho (o campo fica transparente sobre o texto). */
+.periodo__centro--data {
+  position: relative;
+}
+
+.periodo__calendario {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
