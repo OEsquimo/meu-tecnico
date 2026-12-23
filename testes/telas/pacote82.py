@@ -93,7 +93,7 @@ with sync_playwright() as p:
     pag.locator("dialog [data-resposta=sim]").click(); pag.wait_for_timeout(500)  # Pacote 84: "Sim" marca como pendente
     pag.locator("dialog [data-escolha=Outros]").click(); pag.wait_for_timeout(500)
     pag.fill("dialog [data-texto]", "faltou gás R410"); pag.click("dialog [data-resposta=sim]"); pag.wait_for_timeout(1800)
-    ir(pag, "/reagendamentos")
+    ir(pag, "/servicos?status=pendente")
     pag.locator("#conteudo a[href^='#/servico/']").first.click(); pag.wait_for_timeout(1200)
     url_visita = pag.url
     ok("1 concluído · 1 pendente" in pag.inner_text("#conteudo"), "visita: '1 concluído · 1 pendente'")

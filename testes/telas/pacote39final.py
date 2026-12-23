@@ -119,7 +119,12 @@ with sync_playwright() as p:
     ok("#/agenda" in a.url, "depois de cancelar tudo, volta para a Agenda")
     a.goto(a.url.split("#")[0] + "#/servicos"); a.wait_for_timeout(300)
     # abre o agendamento cancelado pelo histórico de pendentes (Reagendamentos)
-    a.evaluate("location.hash='#/reagendamentos'"); a.wait_for_timeout(1500)
+    # Pacote 84 (mudança deliberada): Cancelados agora seguem o mês escolhido; vai até o mês do agendamento (09/2031).
+    a.evaluate("location.hash='#/servicos?status=cancelado'"); a.wait_for_timeout(1500)
+    for _ in range(90):
+        if "setembro de 2031" in a.inner_text("#periodo-titulo").lower(): break
+        a.click("[data-acao=mes-seguinte]"); a.wait_for_timeout(120)
+    a.wait_for_timeout(1000)
     a.locator("#conteudo a[href^='#/servico/']").first.click(); a.wait_for_timeout(1500)
     ok(contar_menus(a, "cancelado") == 2 and "Motivo: Cliente viajou" in texto(), "agendamento todo cancelado, sem concluído: cada serviço tem Reagendar/Excluir e o motivo")
     ok(a.locator("[data-bloco=todo-agendamento] a:has-text('Reagendar')").count() == 0 and a.locator("[data-bloco=todo-agendamento] [data-acao=cancelar]").count() == 0 and a.locator("[data-bloco=todo-agendamento] [data-acao=excluir]").count() == 1, "topo com 2 cancelados: só Excluir")

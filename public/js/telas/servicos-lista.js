@@ -1,24 +1,26 @@
 // =============================================================================
 // TELA: Serviços (/servicos) — só administrador
 // =============================================================================
-// Uma lista de todos os serviços por situação, escolhida num menu suspenso:
-// Agendados (padrão), Concluídos, Cancelados, Pendentes, Reagendados e Todos.
-//   * Agendados: "a partir de hoje" (sem filtro de mês). Os atrasados vêm primeiro,
-//     com o selo "Atrasado"; depois o que será feito primeiro (hoje antes de amanhã).
+// Uma lista de todos os serviços por situação, escolhida em botões com o número de serviços de cada uma (Pacote 84):
+// Agendados (padrão), Pendentes, A receber, Concluídos, Cancelados, Reagendados e Todos. Cada número tem a cor do selo do cartão.
+//   * Agendados: "a partir de hoje" (sem filtro de mês), em blocos: Atrasados, Hoje, Amanhã e Próximos dias.
+//   * Pendentes (todos, de qualquer mês) e A receber: sem mês. Os cartões dos Pendentes e dos Cancelados mostram o motivo e o botão Reagendar.
 //   * Demais situações: um mês de cada vez (setas), do mais recente ao mais antigo.
+//   * Busca por cliente (nome ou endereço) acima da lista.
 //   * 30 serviços por vez; no fim, "Ver mais 30" (some quando não há mais).
 //   * Um cartão por AGENDAMENTO (pacote 22): cliente, status, hora/dia, endereço, serviço(s) e técnico(s). Tocar abre a página do agendamento.
 // Excluídos não aparecem (ao excluir, o agendamento é apagado de vez).
 // =============================================================================
 
 import { html, mostrar, aoClicar, comCarregando, mostrarErro, toast } from '../nucleo/ui.js';
-import { cabecalho, botao, estadoVazio, esqueletos, campoSelecao } from '../nucleo/componentes.js';
-import { listarServicosDaLista, listarAReceber, buscarServico, registrarCobranca, registrarRecebimentoDaVisita } from '../servicos/servicos.js';
+import { cabecalho, botao, selo, estadoVazio, esqueletos } from '../nucleo/componentes.js';
+import { listarServicosDaLista, contarServicosDaLista, contarAReceber, listarAReceber, buscarServico, registrarCobranca, registrarRecebimentoDaVisita } from '../servicos/servicos.js';
 import { PAGINA_SERVICOS } from '../nucleo/constantes.js';
 import { formatarMesAno } from '../dominio/datas.js';
 import { agruparConcluidos } from '../dominio/servicos.js';
 import {
-  STATUS_DA_LISTA, STATUS_PADRAO_DA_LISTA, statusValido, usaFiltroDeMes, ehAReceber, mesVizinho, ordenarAgendados, haMais,
+  STATUS_DA_LISTA, COR_DO_FILTRO, statusValido, usaFiltroDeMes, ehAReceber, mesVizinho, ordenarAgendados, haMais,
+  blocosDeAgendados, visitaCombinaComBusca,
 } from '../dominio/lista-servicos.js';
 import { sessao } from '../nucleo/sessao.js';
 import { formatarReais } from '../dominio/dinheiro.js';
@@ -36,7 +38,11 @@ export default async function montar(ctx) {
 
   const hoje = new Date();
   const consultaStatus = ctx.consulta?.get('status');
-  const estado = { status: consultaStatus === 'a-receber' ? 'a-receber' : STATUS_PADRAO_DA_LISTA, ano: hoje.getFullYear(), mes: hoje.getMonth(), limite: PAGINA_SERVICOS };
+  const estado = { status: statusValido(consultaStatus), ano: hoje.getFullYear(), mes: hoje.getMonth(), limite: PAGINA_SERVICOS };
+  const LIMITE_DA_BUSCA = 200; // com texto na busca a tela lê mais serviços de uma vez (a busca é feita na tela)
+  let busca = '';
+  let contagens = {}; // número de cada botão (preenchido depois da lista, sem atrasar a tela)
+  let leituraDasContagens = 0;
   let lista = [];
   let aReceber = { cartoes: [], truncado: false };
   let leitura = 0; // descarta respostas antigas se o usuário mudar o filtro rápido
@@ -59,7 +65,7 @@ export default async function montar(ctx) {
     mostrar(raiz, html`${topo}${esqueletos(4)}`);
     try {
       await carregarEstilos();
-      if (await ler()) desenhar();
+      if (await ler()) { desenhar(); carregarContagens(); }
     } catch (erro) {
       if (ctx.ativo()) mostrarErroComTentar(raiz, erro, carregar, topo);
     }
@@ -103,63 +109,122 @@ export default async function montar(ctx) {
       </div>`;
   }
 
-  function desenharAReceber() {
-    const t = totaisAReceber(aReceber.cartoes);
-    mostrar(raiz, html`
-      ${topo}
-      <div class="pilha">
-        <div><div class="rotulo-pequeno">Status</div>
-          ${campoSelecao({ nome: 'status', rotulo: 'Status', valor: estado.status, opcoes: STATUS_DA_LISTA.map((o) => ({ valor: o.valor, rotulo: o.rotulo })) })}
-        </div>
-        ${aReceber.cartoes.length === 0
-    ? html`<div class="cartao">${estadoVazio({ icone: 'dinheiro', titulo: 'Ninguém está devendo', texto: 'Todos os serviços concluídos já foram pagos.' })}</div>`
+  /** Os botões de situação, cada um com o número de serviços (a cor do número é a do selo do cartão). */
+  function barraDeFiltros() {
+    return html`<div class="filtros-servico" role="group" aria-label="Situação dos serviços">
+      ${STATUS_DA_LISTA.map((o) => {
+    const n = contagemDe(o.valor);
+    return html`<button type="button" class="filtro-servico ${o.valor === estado.status ? 'filtro-servico--ativo' : ''}" data-acao="filtro" data-valor="${o.valor}" data-filtro="${o.valor}" aria-pressed="${o.valor === estado.status}">${o.rotulo}${n === undefined ? '' : selo(String(n), COR_DO_FILTRO[o.valor])}</button>`;
+  })}
+    </div>`;
+  }
+
+  function contagemDe(valor) {
+    return valor === 'a-receber' ? contagens.aReceber : contagens[valor];
+  }
+
+  /** Busca os números dos botões sem travar a tela; se falhar (ex.: sem internet), os botões ficam sem número. */
+  async function carregarContagens() {
+    const minha = ++leituraDasContagens;
+    const [porSituacao, aReceberTotal] = await Promise.all([
+      contarServicosDaLista({ empresaId: usuario.empresaId, ano: estado.ano, mes: estado.mes }).catch(() => ({})),
+      contarAReceber({ empresaId: usuario.empresaId }).catch(() => undefined),
+    ]);
+    if (minha !== leituraDasContagens || !ctx.ativo()) return;
+    contagens = { ...porSituacao, aReceber: aReceberTotal };
+    const barra = raiz.querySelector('.filtros-servico');
+    if (barra) barra.outerHTML = String(barraDeFiltros());
+  }
+
+  function caixaDeBusca() {
+    return html`<div class="campo"><input type="search" class="campo__entrada" data-busca placeholder="Buscar cliente" aria-label="Buscar cliente" autocomplete="off" value="${busca}"></div>`;
+  }
+
+  /** Visitas da lista que combinam com a busca (cada cartão é uma visita). */
+  const visitasDaLista = () => agruparConcluidos(lista).filter((v) => visitaCombinaComBusca(v, busca));
+
+  function corpoDaAReceber() {
+    const cartoes = aReceber.cartoes.filter((c) => visitaCombinaComBusca({ clienteNome: c.clienteNome, linhas: [] }, busca));
+    const t = totaisAReceber(cartoes);
+    return html`
+      ${cartoes.length === 0
+    ? html`<div class="cartao">${busca ? estadoVazio({ icone: 'agenda', titulo: 'Nada encontrado', texto: 'Nenhum cliente com este nome.' }) : estadoVazio({ icone: 'dinheiro', titulo: 'Ninguém está devendo', texto: 'Todos os serviços concluídos já foram pagos.' })}</div>`
     : html`<div class="cartao" data-total-a-receber><strong>Total a receber: ${formatarReais(t.dividaCentavos)}</strong> · ${t.clientes} ${t.clientes === 1 ? 'cliente' : 'clientes'}
           ${t.servicosSemValor > 0 && html`<div class="texto-pequeno texto-suave">${t.servicosSemValor} serviço(s) sem valor informado não entram na soma.</div>`}</div>
-        <div class="lista" id="itens">${aReceber.cartoes.map(cartaoAReceber)}</div>`}
-        ${aReceber.truncado && html`<p class="texto-pequeno texto-suave">Há muitos serviços em aberto e só parte deles está na lista. Quite alguns para ver os demais.</p>`}
-      </div>`);
-    const rotuloRepetido = raiz.querySelector('[data-campo="status"] .campo__rotulo');
-    if (rotuloRepetido) rotuloRepetido.classList.add('so-leitor');
+        <div class="lista" id="itens">${cartoes.map(cartaoAReceber)}</div>`}
+      ${aReceber.truncado && html`<p class="texto-pequeno texto-suave">Há muitos serviços em aberto e só parte deles está na lista. Quite alguns para ver os demais.</p>`}`;
+  }
+
+  function corpoDaLista() {
+    const temMais = haMais(lista.length, estado.limite);
+    const visitas = visitasDaLista();
+    const cartao = (g) => cartaoDaVisita(g, {
+      mostrarData: true,
+      motivo: estado.status === 'pendente' || estado.status === 'cancelado',
+      reagendar: estado.status === 'pendente' || estado.status === 'cancelado',
+    });
+    const itens = estado.status === 'agendado'
+      ? blocosDeAgendados(visitas).map((b) => html`<div class="bloco-agendados" data-bloco="${b.chave}"><div class="rotulo-pequeno bloco-agendados__titulo ${b.chave === 'atrasados' ? 'bloco-agendados__titulo--atrasados' : ''}">${b.titulo} · ${b.visitas.length}</div>${b.visitas.map(cartao)}</div>`)
+      : visitas.map(cartao);
+    return html`
+      ${blocoDoPeriodo()}
+      ${visitas.length === 0
+    ? html`<div class="cartao">${estadoVazio({
+      icone: 'agenda',
+      titulo: busca ? 'Nada encontrado' : 'Nenhum serviço aqui',
+      texto: busca
+        ? (temMais ? 'Nenhum cliente com este nome entre os serviços lidos. Toque em "Ver mais" para procurar em mais serviços.' : 'Nenhum cliente com este nome.')
+        : (usaFiltroDeMes(estado.status) ? 'Não há serviços nesta situação neste mês. Tente outro mês.' : 'Não há serviços em aberto aqui.'),
+    })}</div>`
+    : html`<div class="lista" id="itens">${itens}</div>`}
+      ${temMais ? botao({ texto: `Ver mais ${PAGINA_SERVICOS}`, variante: 'secundario', acao: 'ver-mais', bloco: true }) : ''}
+      ${!temMais && visitas.length > 0 ? html`<p class="fim-da-lista">Fim da lista</p>` : ''}`;
+  }
+
+  function desenharCorpo() {
+    const corpo = raiz.querySelector('#corpo-servicos');
+    if (corpo) mostrar(corpo, ehAReceber(estado.status) ? corpoDaAReceber() : corpoDaLista());
   }
 
   function desenhar() {
-    if (ehAReceber(estado.status)) return desenharAReceber();
-    const temMais = haMais(lista.length, estado.limite);
     mostrar(raiz, html`
       ${topo}
       <div class="pilha">
-        <div><div class="rotulo-pequeno">Status</div>
-          ${campoSelecao({ nome: 'status', rotulo: 'Status', valor: estado.status, opcoes: STATUS_DA_LISTA.map((o) => ({ valor: o.valor, rotulo: o.rotulo })) })}
-        </div>
-        ${blocoDoPeriodo()}
-        ${lista.length === 0
-    ? html`<div class="cartao">${estadoVazio({
-      icone: 'agenda',
-      titulo: 'Nenhum serviço aqui',
-      texto: usaFiltroDeMes(estado.status) ? 'Não há serviços nesta situação neste mês. Tente outro mês.' : 'Não há agendamentos em aberto.',
-    })}</div>`
-    : html`<div class="lista" id="itens">${agruparConcluidos(lista).map((g) => cartaoDaVisita(g, { mostrarData: true }))}</div>`}
-        ${temMais ? botao({ texto: `Ver mais ${PAGINA_SERVICOS}`, variante: 'secundario', acao: 'ver-mais', bloco: true }) : ''}
-        ${!temMais && lista.length > 0 ? html`<p class="fim-da-lista">Fim da lista</p>` : ''}
+        ${barraDeFiltros()}
+        ${caixaDeBusca()}
+        <div class="pilha" id="corpo-servicos"></div>
       </div>`);
-    const rotuloRepetido = raiz.querySelector('[data-campo="status"] .campo__rotulo');
-    if (rotuloRepetido) rotuloRepetido.classList.add('so-leitor');
+    desenharCorpo();
   }
 
   async function trocar(mudanca) {
-    Object.assign(estado, mudanca, { limite: PAGINA_SERVICOS });
+    Object.assign(estado, mudanca, { limite: busca ? LIMITE_DA_BUSCA : PAGINA_SERVICOS });
     try {
-      if (await ler()) desenhar();
+      if (await ler()) {
+        // Trocar de situação redesenha tudo (botão marcado); mudar de mês só a lista.
+        if (mudanca.status !== undefined) desenhar(); else desenharCorpo();
+      }
+      if (mudanca.ano !== undefined || mudanca.status !== undefined || Object.keys(mudanca).length === 0) carregarContagens();
     } catch (e) { mostrarErro(e); }
   }
 
-  const aoAlterar = (e) => {
-    if (e.target?.name !== 'status') return;
-    trocar({ status: statusValido(e.target.value) });
+  // Busca por cliente: espera a pessoa parar de digitar; com texto, lê mais serviços de uma vez (a busca é na tela).
+  let relogioDaBusca = null;
+  const aoDigitar = (e) => {
+    if (!e.target?.matches?.('[data-busca]')) return;
+    clearTimeout(relogioDaBusca);
+    relogioDaBusca = setTimeout(async () => {
+      busca = e.target.value;
+      const limiteNovo = busca ? LIMITE_DA_BUSCA : PAGINA_SERVICOS;
+      try {
+        if (limiteNovo !== estado.limite && !ehAReceber(estado.status)) { estado.limite = limiteNovo; if (await ler()) desenharCorpo(); } else desenharCorpo();
+      } catch (erro) { mostrarErro(erro); }
+    }, 250);
   };
-  raiz.addEventListener('change', aoAlterar);
+  raiz.addEventListener('input', aoDigitar);
 
   const desligar = aoClicar(raiz, {
+    filtro: (el) => { const v = statusValido(el.dataset.valor); if (v !== estado.status) trocar({ status: v }); },
     'cobrar-cliente': (el) => {
       const c = aReceber.cartoes.find((x) => x.chave === el.dataset.chave);
       if (!c || c.cobraveis.length === 0) return;
@@ -198,11 +263,11 @@ export default async function montar(ctx) {
     'ver-mais': (el) => comCarregando(el, async () => {
       estado.limite += PAGINA_SERVICOS;
       try {
-        if (await ler()) desenhar();
+        if (await ler()) desenharCorpo();
       } catch (e) { estado.limite -= PAGINA_SERVICOS; mostrarErro(e); }
     }),
   });
 
   await carregar();
-  return () => { raiz.removeEventListener('change', aoAlterar); desligar(); };
+  return () => { clearTimeout(relogioDaBusca); raiz.removeEventListener('input', aoDigitar); desligar(); };
 }

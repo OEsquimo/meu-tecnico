@@ -145,6 +145,10 @@ export function criarAdaptadorMemoria({ chaveArmazenamento = null } = {}) {
       return consulta.limite ? lista.slice(0, consulta.limite) : lista;
     },
 
+    async contar(caminhoColecao, consulta = {}) {
+      return (await this.listar(caminhoColecao, { onde: consulta.onde })).length;
+    },
+
     async gravar(operacoes) {
       const agora = new Date();
       const copia = new Map(docs); // lote atômico: se algo falhar, nada muda

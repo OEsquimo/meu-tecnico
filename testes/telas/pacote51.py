@@ -123,7 +123,7 @@ with sync_playwright() as p:
 
     # --- Aguardando reagendamento: botão Reagendar ---
     b, e3 = entrar(nav, "demo@meutecnico.app")
-    ir(b, "/reagendamentos")
+    ir(b, "/servicos?status=cancelado")
     cartoes = b.locator(".servico-cartao")
     if cartoes.count() > 0:
         ok(b.locator(".servico-cartao a:has-text('Reagendar')").count() == cartoes.count() and b.locator(".servico-cartao a:has-text('Editar')").count() == 0, "Aguardando reagendamento: botão 'Reagendar' (não mais 'Editar')")

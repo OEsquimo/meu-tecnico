@@ -72,7 +72,7 @@ with sync_playwright() as p:
     ok(sem_rolagem_lateral(), "Início sem rolagem lateral (390px)")
 
     # ---- Telas sem texto espremido (390px) ----
-    for rota in ["/", "/agenda", "/reagendamentos", "/historico", "/clientes"]:
+    for rota in ["/", "/agenda", "/servicos", "/historico", "/clientes"]:
         ir(rota)
         ok(sem_rolagem_lateral(), f"{rota} sem rolagem lateral")
         menor = pag.evaluate("Math.min(...[...document.querySelectorAll('.item-lista__titulo')].map(e=>e.getBoundingClientRect().width), 999)")
@@ -84,7 +84,7 @@ with sync_playwright() as p:
     link.click(); pag.wait_for_timeout(900)
     clicar_acao(pag, "cancelar-servico"); pag.wait_for_timeout(400)
     pag.click("dialog [data-resposta=sim]"); pag.wait_for_timeout(1200)
-    ir("/reagendamentos")
+    ir("/servicos?status=cancelado")
     ok(pag.locator('.selo:has-text("Cancelado")').count() >= 1 and "Cancelado — aguardando" not in texto(), "cancelado mostra selo curto 'Cancelado'")
     larg = pag.evaluate("[...document.querySelectorAll('.servico-cartao .item-lista__titulo')].map(e=>e.getBoundingClientRect().width)")
     ok(all(w >= 100 for w in larg), "cartão de reagendamento com título legível")
@@ -104,8 +104,8 @@ with sync_playwright() as p:
     ok("Por que ficou pendente?" in pag.inner_text("dialog"), "pergunta o motivo")
     pag.locator("dialog [data-escolha=Outros]").click(); pag.wait_for_timeout(500)
     pag.fill("dialog [data-texto]", "cliente viajou"); pag.click("dialog [data-resposta=sim]"); pag.wait_for_timeout(1500)
-    ir("/reagendamentos")
-    ok("Cancelado" in texto() and "Motivo: cliente viajou" in texto(), "pendente aparece como Cancelado com o motivo")
+    ir("/servicos?status=pendente")
+    ok("Pendente" in texto() and "Motivo: cliente viajou" in texto(), "pendente aparece como Pendente com o motivo (Serviços > Pendentes)")
 
     # ---- Cliente com vários endereços: mostra só o atual ----
     ir("/clientes")

@@ -62,7 +62,6 @@ export const ROTAS = [
   { padrao: '/agendar/pedido-editar', carregar: () => import('../telas/pedido-editar.js'), acesso: 'admin', menu: 'agenda', titulo: 'Editar pedido' },
   { padrao: '/servico/:id/editar', carregar: () => import('../telas/agendar.js'), acesso: 'admin', menu: 'agenda', titulo: 'Editar agendamento' },
   { padrao: '/servicos', carregar: () => import('../telas/servicos-lista.js'), acesso: 'admin', menu: 'servicos', titulo: 'Serviços' },
-  { padrao: '/reagendamentos', carregar: () => import('../telas/reagendamentos.js'), acesso: 'admin', menu: null, titulo: 'Aguardando reagendamento' },
   { padrao: '/retornos', carregar: () => import('../telas/retornos.js'), acesso: 'admin', menu: null, titulo: 'Retornos' },
   { padrao: '/financeiro', carregar: () => import('../telas/financeiro.js'), acesso: 'admin', menu: 'financeiro', titulo: 'Financeiro' },
   { padrao: '/esperando-conclusao', carregar: () => import('../telas/esperando-conclusao.js'), acesso: 'admin', menu: null, titulo: 'Esperando conclusão' },

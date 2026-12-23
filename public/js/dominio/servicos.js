@@ -80,18 +80,19 @@ export function estaAtrasado(servico, agora = new Date()) {
 
 /**
  * Texto e cor do selo de situação (sempre curto, vai no canto do cartão):
- * Concluído (verde), Cancelado (amarelo), Atrasado (vermelho),
+ * Concluído (verde), Cancelado (cinza), Concluído a receber (laranja), Atrasado (vermelho),
  * Reagendado (roxo: era cancelado e ganhou nova data), Reagendado e pendente (amarelo: ganhou nova data mas a pendência continua
  * até concluir) e Agendado (azul).
  */
 export function seloDoServico(servico, agora = new Date()) {
   if (servico.status === STATUS.CONCLUIDO) {
     // Pacote 33: concluído com valor definido e ainda não quitado = "Concluído a receber" (calculado; continua concluído para garantia/retorno).
-    if (servico.valorDefinido === true && servico.pago === false) return { texto: 'Concluído a receber', tom: 'amarelo' };
+    if (servico.valorDefinido === true && servico.pago === false) return { texto: 'Concluído a receber', tom: 'laranja' };
     return { texto: 'Concluído', tom: 'verde' };
   }
   // Pacote 84: cancelado com a marca de pendente ("Marcar como pendente") é "Pendente", não "Cancelado".
-  if (servico.status === STATUS.CANCELADO) return { texto: servico.pendente === true ? 'Pendente' : 'Cancelado', tom: 'amarelo' };
+  // Pacote 84: cores iguais às dos botões da lista de Serviços: Pendente amarelo, Cancelado cinza (sem cor), A receber laranja.
+  if (servico.status === STATUS.CANCELADO) return servico.pendente === true ? { texto: 'Pendente', tom: 'amarelo' } : { texto: 'Cancelado', tom: '' };
   if (estaAtrasado(servico, agora)) return { texto: 'Atrasado', tom: 'vermelho' };
   if (estaPendente(servico)) return { texto: 'Reagendado e pendente', tom: 'amarelo' };
   if (servico.reagendado === true) return { texto: 'Reagendado', tom: 'roxo' };

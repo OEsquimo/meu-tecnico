@@ -854,3 +854,39 @@
   color: var(--cor-primaria);
   font-weight: 800;
 }
+
+
+/* ---------- Pacote 84: lista de Serviços com botões de situação (número colorido), busca e blocos ---------- */
+.filtros-servico {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+.filtros-servico::-webkit-scrollbar { display: none; }
+.filtro-servico {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--toque-minimo);
+  padding: 0 12px 0 16px;
+  border: 1.5px solid var(--cor-borda-campo);
+  border-radius: 22px;
+  background: var(--cor-cartao);
+  color: #35505f;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.filtro-servico--ativo {
+  border-color: var(--cor-primaria);
+  box-shadow: inset 0 0 0 1px var(--cor-primaria);
+  color: var(--cor-primaria);
+  font-weight: 800;
+}
+.filtro-servico:focus-visible { outline: 3px solid var(--cor-primaria); outline-offset: 2px; }
+.bloco-agendados { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+.bloco-agendados__titulo { margin: 4px 2px 0; }
+.bloco-agendados__titulo--atrasados { color: var(--cor-erro); }
