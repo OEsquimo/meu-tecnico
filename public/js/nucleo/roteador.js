@@ -184,8 +184,25 @@ async function navegar() {
 }
 
 /** Liga o roteador. raiz = <main>, menu = <nav>. */
+/**
+ * Pacote 88: o app SEMPRE abre no Início. Quando o celular reabre o app (ou recarrega a página), o endereço da última
+ * tela volta junto; aqui trocamos por "#/" — menos para páginas públicas (links do cliente) e para links com
+ * parâmetros (ex.: "Técnico: abrir no app", "Continuar cadastro"), que precisam abrir onde foram pedidos.
+ */
+export function enderecoDeAbertura(caminho, consulta, rota) {
+  if (caminho === '/') return null;
+  if (rota?.acesso === 'publico') return null;
+  if (consulta && [...consulta.keys()].length > 0) return null;
+  return '/';
+}
+
 export function iniciarRoteador({ raiz, menu }) {
   elementos = { raiz, menu };
+  {
+    const { caminho, consulta } = lerEndereco();
+    const abrir = enderecoDeAbertura(caminho, consulta, resolverRota(caminho).rota);
+    if (abrir && typeof location !== 'undefined') location.replace(`#${abrir}`);
+  }
   window.addEventListener('hashchange', navegar);
   document.addEventListener('visibilitychange', tentarAtualizarTela);
   window.addEventListener('focus', tentarAtualizarTela);

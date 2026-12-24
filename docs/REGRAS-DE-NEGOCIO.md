@@ -719,3 +719,9 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
   - Administrador e técnico anotam, e todos veem todas. Só o autor ou o administrador edita, marca como feito e exclui (regras do Firestore).
   - "Feito" é por dia: toque no quadrado e o compromisso é riscado; a anotação que repete tem uma marca por mês.
   - Início (administrador e técnico): uma faixa com o que falta fazer hoje e amanhã; toque abre a Agenda.
+
+## Pacote 88: abrir no Início, rascunho do cliente e aviso do compromisso
+
+- **Abrir sempre no Início:** ao reabrir ou recarregar o app (o celular fecha o app em segundo plano), o endereço da última tela é trocado por `#/`. Não vale para páginas públicas (links do cliente) nem para links com parâmetros (ex.: "Técnico: abrir no app", "Continuar cadastro").
+- **Rascunho do cadastro de cliente novo** (só no celular, `localStorage`, por usuário e empresa, vale 7 dias; cadastro em branco não vira rascunho): guarda enquanto digita e ao sair do app. O Início mostra "Continuar cadastro de <nome>". **Apaga** ao tocar em "Cadastrar cliente" (depois de conferir os campos) e ao tocar em "Voltar" no cadastro. Se o cadastro falhar ou a pessoa escolher "Voltar e conferir", o rascunho volta. Editar cliente, pedido do cliente e cadastro vindo da Agenda não usam rascunho.
+- **Aviso do compromisso no Início:** aparece 1 dia antes, no dia e continua depois da data até marcar como feito (olha os últimos 30 dias). Atrasados deixam a faixa vermelha.

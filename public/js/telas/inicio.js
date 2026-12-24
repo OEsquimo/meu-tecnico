@@ -15,6 +15,7 @@ import { cabecalho, botao, aviso, estadoVazio, esqueletos } from '../nucleo/comp
 import { tecnicosParaAtribuir } from '../servicos/equipe.js';
 import { listarCompromissos } from '../servicos/compromissos.js';
 import { pendentesDeHojeEAmanha } from '../dominio/compromissos.js';
+import { lerRascunho } from '../dominio/rascunho-cliente.js';
 import { regrasDaEmpresa } from '../dominio/expediente.js';
 import { icone } from '../nucleo/icones.js';
 import { sessao, situacaoAtual, resumoDoPlano } from '../nucleo/sessao.js';
@@ -95,18 +96,25 @@ export default async function montar(ctx) {
   let incluidos = []; // serviços que o técnico acrescentou em campo e o administrador ainda não viu
   let totalAguardando = 0; // agendamentos pendentes esperando nova data (lembrete de reagendamento)
 
+  /** Pacote 88: cadastro de cliente que ficou pela metade (o celular fechou o app, por exemplo). */
+  function cartaoDoRascunho() {
+    if (!podeGerirClientes(sessao)) return '';
+    const r = lerRascunho({ uid: usuario.uid, empresaId: usuario.empresaId });
+    if (!r) return '';
+    return avisoLink('#/cliente/novo?rascunho=1', 'amarelo', `Continuar cadastro${r.nome.trim() ? ` de ${r.nome.trim()}` : ' de cliente'}`, 'Você parou no meio do cadastro. Toque para continuar de onde parou.');
+  }
+
   /** Pacote 87: compromissos de hoje e de amanhã que ainda não foram feitos (uma faixa só; se falhar, some). */
   async function faixaDeCompromissos(agora) {
     try {
       const todos = await listarCompromissos(usuario.empresaId);
-      const { hoje, amanha } = pendentesDeHojeEAmanha(todos, hojeISO(agora), paraISO(inicioDoDiaSeguinte(agora)));
-      if (hoje.length + amanha.length === 0) return '';
+      const { atrasados, hoje, amanha } = pendentesDeHojeEAmanha(todos, hojeISO(agora), paraISO(inicioDoDiaSeguinte(agora)));
+      const total = atrasados.length + hoje.length + amanha.length;
+      if (total === 0) return '';
       const linha = (x) => `${x.hora ? `${x.hora} ` : ''}${x.texto}`;
-      const partes = [];
-      if (hoje.length) partes.push(`Hoje: ${hoje.slice(0, 2).map(linha).join('; ')}${hoje.length > 2 ? ` e mais ${hoje.length - 2}` : ''}.`);
-      if (amanha.length) partes.push(`Amanhã: ${amanha.slice(0, 2).map(linha).join('; ')}${amanha.length > 2 ? ` e mais ${amanha.length - 2}` : ''}.`);
-      const total = hoje.length + amanha.length;
-      return avisoLink('#/agenda', 'amarelo', total === 1 ? '1 compromisso anotado' : `${total} compromissos anotados`, partes.join(' '));
+      const parte = (rotulo, lista) => (lista.length ? `${rotulo}: ${lista.slice(0, 2).map(linha).join('; ')}${lista.length > 2 ? ` e mais ${lista.length - 2}` : ''}.` : '');
+      const partes = [parte('Atrasado', atrasados.map((x) => ({ ...x, texto: `${x.texto} (${formatarDataBR(x.iso)})`, hora: '' }))), parte('Hoje', hoje), parte('Amanhã', amanha)].filter(Boolean);
+      return avisoLink('#/agenda', atrasados.length ? 'vermelho' : 'amarelo', total === 1 ? '1 compromisso anotado' : `${total} compromissos anotados`, partes.join(' '));
     } catch { return ''; }
   }
 
@@ -160,6 +168,7 @@ export default async function montar(ctx) {
       ${topo}
       <div class="pilha">
         ${avisosDoAdmin(totalAtrasados)}
+        ${cartaoDoRascunho()}
         ${faixaCompromissos}
         ${blocoProximo(proximo, visitasHoje)}
         <div class="atalhos">
@@ -280,6 +289,7 @@ export default async function montar(ctx) {
     mostrar(raiz, html`
       ${topo}
       <div class="pilha">
+        ${cartaoDoRascunho()}
         ${faixaCompromissos}
         ${antigos.length > 0 && html`
           <section class="pilha pilha--pequena" aria-label="Serviços atrasados">
