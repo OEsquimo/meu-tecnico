@@ -30,6 +30,7 @@ import { formatarCEP, novoEndereco } from '../dominio/endereco.js';
 import { lerPedidoDaConsulta, pedidoNaConsulta } from '../dominio/link-horarios.js';
 import { acharClientesParecidos, textoDoAvisoDeCliente } from '../dominio/duplicidade.js';
 import { telaDeErro } from './clientes-comum.js';
+import { guardarRascunho, lerRascunho, apagarRascunho, enderecoDoRascunho } from '../dominio/rascunho-cliente.js';
 
 const OPCOES_UF = ESTADOS_BR.map(([sigla, nome]) => ({ valor: sigla, rotulo: `${sigla} — ${nome}` }));
 
@@ -153,9 +154,15 @@ export default async function montar({ raiz, params, consulta, sessao, ir, volta
     ir(`/agendar?${q.toString()}`, { substituir: true });
   };
 
+  // Pacote 88: cadastro novo vindo do "Continuar cadastro" do Início volta com o que já estava digitado.
+  const usuarioRascunho = { uid: sessao.usuario.uid, empresaId };
+  const rascunho = !editando && !pedido && !daAgenda && consulta?.get('rascunho') === '1' ? lerRascunho(usuarioRascunho) : null;
+  if (rascunho) cliente = null;
+
   // ---- 2. Desenha o formulário ----
-  const enderecosIniciais = (cliente?.enderecos?.length ? cliente.enderecos : [novoEndereco(pedido?.endereco || {})]).slice(0, MAXIMO_ENDERECOS);
-  const modoInicial = editando || pedido?.endereco ? 'manual' : 'cep'; // pedido do cliente com endereço: já vem preenchido
+  const enderecosIniciais = (cliente?.enderecos?.length ? cliente.enderecos
+    : [rascunho?.enderecos?.length ? rascunho.enderecos.map((e) => novoEndereco(enderecoDoRascunho(e))) : [novoEndereco(pedido?.endereco || {})]].flat()).slice(0, MAXIMO_ENDERECOS);
+  const modoInicial = editando || pedido?.endereco || rascunho ? 'manual' : 'cep'; // pedido do cliente com endereço: já vem preenchido
 
   mostrar(raiz, html`
     ${cabecalho({ titulo: editando ? 'Editar cliente' : 'Novo cliente', voltarPara: true })}
@@ -164,10 +171,10 @@ export default async function montar({ raiz, params, consulta, sessao, ir, volta
 
       <section class="cartao pilha">
         <h2>Dados do cliente</h2>
-        ${campoTexto({ nome: 'nome', rotulo: 'Nome', valor: cliente?.nome ?? pedido?.nome ?? '', maximo: 120, autocompletar: 'off' })}
+        ${campoTexto({ nome: 'nome', rotulo: 'Nome', valor: cliente?.nome ?? rascunho?.nome ?? pedido?.nome ?? '', maximo: 120, autocompletar: 'off' })}
         ${campoTexto({
           nome: 'whatsapp', rotulo: 'Telefone (WhatsApp)', tipo: 'tel', modo: 'tel', autocompletar: 'off', maximo: 20, // 20 (não 15): o número colado pode vir com +55 e espaços; a máscara corta nos 11 dígitos
-          valor: cliente ? formatarTelefone(cliente.whatsapp) : (pedido?.whatsapp ? formatarTelefone(pedido.whatsapp) : ''), placeholder: '(11) 91234-5678',
+          valor: cliente ? formatarTelefone(cliente.whatsapp) : (rascunho?.whatsapp ? rascunho.whatsapp : (pedido?.whatsapp ? formatarTelefone(pedido.whatsapp) : '')), placeholder: '(11) 91234-5678',
           ajuda: 'Com DDD. É por ele que você chama o cliente e manda o lembrete de retorno.',
         })}
         ${contatosSuportados() && botao({ texto: 'Escolher dos contatos', variante: 'secundario', iconeNome: 'clientes', acao: 'contatos', bloco: true })}
@@ -179,7 +186,7 @@ export default async function montar({ raiz, params, consulta, sessao, ir, volta
       </div>
 
       <section class="cartao pilha">
-        ${campoTextoLongo({ nome: 'observacoes', rotulo: 'Observações', valor: cliente?.observacoes ?? (pedido?.referencia ? `Referência: ${pedido.referencia}` : ''), opcional: true, maximo: 1000, placeholder: 'Ex.: portão azul, cachorro bravo, horário preferido...' })}
+        ${campoTextoLongo({ nome: 'observacoes', rotulo: 'Observações', valor: cliente?.observacoes ?? rascunho?.observacoes ?? (pedido?.referencia ? `Referência: ${pedido.referencia}` : ''), opcional: true, maximo: 1000, placeholder: 'Ex.: portão azul, cachorro bravo, horário preferido...' })}
       </section>
 
       ${botao({ texto: editando ? 'Salvar alterações' : 'Cadastrar cliente', tipo: 'submit', bloco: true })}
@@ -275,9 +282,41 @@ export default async function montar({ raiz, params, consulta, sessao, ir, volta
   for (const b of blocos()) atualizarAvisoGps(b.dataset.blocoEndereco);
   atualizarBlocos();
 
+  // ---- Rascunho (só cadastro novo): guarda ao digitar e ao sair do app; "Voltar" e "Cadastrar" apagam ----
+  const lerParaRascunho = () => {
+    const c = lerCampos(form);
+    return {
+      nome: c.nome, whatsapp: c.whatsapp, observacoes: c.observacoes,
+      enderecos: blocos().map((b) => Number(b.dataset.blocoEndereco)).map((n) => {
+        const e = {};
+        for (const nome of ['id', 'apelido', 'cep', 'rua', 'numero', 'complemento', 'bairro', 'cidade', 'uf', 'lat', 'lng']) e[nome] = c[`end${n}_${nome}`];
+        return e;
+      }),
+    };
+  };
+  let desligarRascunho = () => {};
+  const podeRascunho = !editando && !pedido && !daAgenda;
+  let rascunhoAtivo = podeRascunho;
+  const reativarRascunho = () => { if (podeRascunho) { rascunhoAtivo = true; guardarRascunho(usuarioRascunho, lerParaRascunho()); } }; // não salvou (erro ou "Voltar e conferir"): o rascunho volta
+  if (rascunhoAtivo) {
+    let espera = null;
+    const guardar = () => { if (rascunhoAtivo && document.body.contains(form)) guardarRascunho(usuarioRascunho, lerParaRascunho()); };
+    const aoDigitar = () => { clearTimeout(espera); espera = setTimeout(guardar, 400); };
+    const aoSair = () => { if (document.visibilityState === 'hidden') { clearTimeout(espera); guardar(); } };
+    form.addEventListener('input', aoDigitar);
+    form.addEventListener('change', aoDigitar);
+    document.addEventListener('visibilitychange', aoSair);
+    window.addEventListener('pagehide', guardar);
+    desligarRascunho = () => {
+      clearTimeout(espera);
+      form.removeEventListener('input', aoDigitar); form.removeEventListener('change', aoDigitar);
+      document.removeEventListener('visibilitychange', aoSair); window.removeEventListener('pagehide', guardar);
+    };
+  }
+
   // ---- 4. Botões ----
   const desligarCliques = aoClicar(raiz, {
-    voltar: () => voltar('/clientes'),
+    voltar: () => { rascunhoAtivo = false; apagarRascunho(); voltar('/clientes'); },
 
     // CEP -> ViaCEP
     'buscar-cep': (el) => comCarregando(el, async () => {
@@ -378,6 +417,7 @@ export default async function montar({ raiz, params, consulta, sessao, ir, volta
       mostrarErrosNosCampos(form, r.erros);
       return;
     }
+    if (rascunhoAtivo) { rascunhoAtivo = false; apagarRascunho(); } // tocou em Cadastrar e está tudo certo: sem rascunho
     // Endereço novo ainda não tem id: criamos agora (o id liga aparelhos e serviços ao endereço).
     const dados = { ...r.dados, enderecos: r.dados.enderecos.map((e) => ({ ...e, id: e.id || novoEndereco().id })) };
 
@@ -393,7 +433,7 @@ export default async function montar({ raiz, params, consulta, sessao, ir, volta
           opcoes: [{ id: 'abrir', rotulo: 'Consultar o cadastro existente' }, { id: 'mesmo', rotulo: 'Cadastrar mesmo assim' }],
           cancelar: 'Voltar e conferir',
         });
-        if (!escolha) return;
+        if (!escolha) { reativarRascunho(); return; }
         if (escolha === 'abrir') existente = achado;
       }
     }
@@ -419,10 +459,11 @@ export default async function montar({ raiz, params, consulta, sessao, ir, volta
           ir(`/agendar?${q.toString()}`, { substituir: true });
         } else ir(`/cliente/${encodeURIComponent(id)}`, { substituir: true });
       } catch (erro) {
+        reativarRascunho();
         mostrarErrosNosCampos(form, { geral: traduzirErro(erro) });
       }
     });
   });
 
-  return desligarCliques;
+  return () => { desligarCliques(); desligarRascunho(); };
 }

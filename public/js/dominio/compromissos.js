@@ -63,9 +63,25 @@ export function alternarFeito(c, iso) {
   return [...lista, iso].sort().slice(-MAX_FEITOS);
 }
 
-/** Do Início: o que falta fazer hoje e amanhã. */
+export const DIAS_DE_ATRASO_NO_AVISO = 30;
+
+const somarDias = (iso, n) => {
+  const [a, m, d] = iso.split('-').map(Number);
+  const x = new Date(a, m - 1, d + n);
+  return `${x.getFullYear()}-${p2(x.getMonth() + 1)}-${p2(x.getDate())}`;
+};
+
+/**
+ * Do Início (Pacote 88): o que ainda não foi feito. Aparece UM DIA ANTES, no dia e continua depois da data
+ * até marcar como feito (olhando os últimos 30 dias, para uma anotação esquecida não ficar para sempre).
+ */
 export function pendentesDeHojeEAmanha(compromissos, hojeISO, amanhaISO) {
+  const atrasados = [];
+  for (let n = DIAS_DE_ATRASO_NO_AVISO; n >= 1; n -= 1) {
+    atrasados.push(...doDia(compromissos, somarDias(hojeISO, -n)).filter((x) => !x.feito));
+  }
   return {
+    atrasados,
     hoje: doDia(compromissos, hojeISO).filter((x) => !x.feito),
     amanha: doDia(compromissos, amanhaISO).filter((x) => !x.feito),
   };
