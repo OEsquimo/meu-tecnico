@@ -928,3 +928,24 @@
   opacity: 0;
   cursor: pointer;
 }
+
+/* ---- Ajuda técnico (Pacote 86) ---- */
+.ajuda__secao { font-size: 1.05rem; margin: 4px 0 0; }
+.ajuda__topo { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+.ajuda__blocos { margin: 0; display: grid; gap: 2px; }
+.ajuda__blocos dt { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--cor-texto-suave, #5b6b73); margin-top: 8px; }
+.ajuda__blocos dd { margin: 0; line-height: 1.4; }
+.ajuda__codigo { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; align-items: start; padding: 7px 0; border-top: 1px solid var(--cor-borda, #e1e8ec); }
+.ajuda__cod { font-weight: 700; font-variant-numeric: tabular-nums; }
+.ajuda__sensor { padding: 6px 0; border-top: 1px solid var(--cor-borda, #e1e8ec); overflow-x: auto; }
+.ajuda__nota { margin: 0; line-height: 1.4; }
+.ajuda__escolhido { outline: 2px solid var(--cor-primaria, #0b6e99); }
+.ajuda__desenho { text-align: center; }
+.ajuda__svg { width: 100%; max-width: 320px; height: auto; }
+.svg-corpo { fill: #eef3f5; stroke: #5b6b73; stroke-width: 2; }
+.svg-pino circle { fill: #fff; stroke: #5b6b73; stroke-width: 2; }
+.svg-texto { fill: #1d2b33; font-size: 13px; font-family: inherit; }
+.svg-linha path { stroke: #1d2b33; stroke-width: 3; fill: none; }
+.svg-seta path { stroke: #0b6e99; stroke-width: 2; fill: none; stroke-dasharray: 4 3; }
+button.cartao-link { width: 100%; text-align: left; font: inherit; color: inherit; }
+button.cartao-link .item-lista__textos { display: flex; flex-direction: column; gap: 2px; }

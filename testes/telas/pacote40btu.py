@@ -50,7 +50,7 @@ with sync_playwright() as p:
 
         def exemplo():
             pilula("tipo", "Sala"); pilula("sol", "Tarde"); pilula("acima", "Outro andar")
-            pilula("janelas", "Grandes com cortina"); pilula("paredes", "1")
+            pilula("janelas", "Grandes com cortina")
             preencher(largura="4,0", comprimento="5,0", peDireito="2,8", pessoas="4", aparelhos="1")
 
         return ir, texto, pilula, preencher, exemplo
@@ -60,7 +60,7 @@ with sync_playwright() as p:
     ir, texto, pilula, preencher, exemplo = montar_helpers(pag)
     entrar(pag, "demo@meutecnico.app")
     ir("/ferramentas")
-    ok(pag.locator("a.ferramenta").count() == 4 and "Calculadora de BTUs" in texto(), "Ferramentas do administrador: Enviar horários + 3 calculadoras (BTUs, superaquecimento, conversor)")
+    ok(pag.locator("a.ferramenta").count() == 5 and "Calculadora de BTUs" in texto(), "Ferramentas do administrador: Enviar horários + 3 calculadoras + Ajuda técnico (Pacote 86)")
     ok("Enviar horários ao cliente" in pag.locator("a.ferramenta").first.inner_text(), "a lista mantém 'Enviar horários' primeiro")
     pag.locator("a.ferramenta:has-text('Calculadora de BTUs')").click(); pag.wait_for_timeout(900)
     ok(pag.url.endswith("#/ferramentas/btu"), "abre a calculadora")
@@ -127,7 +127,7 @@ with sync_playwright() as p:
 
     # ---- acima de 60.000: não recomenda aparelho
     pilula("tipo", "Loja"); pilula("sol", "O dia todo"); pilula("acima", "Telhado sem forro")
-    pilula("janelas", "Grandes sem proteção"); pilula("paredes", "2 ou mais")
+    pilula("janelas", "Grandes sem proteção")
     preencher(largura="12", comprimento="12", peDireito="4,0", pessoas="20", aparelhos="10")
     pag.check("input[name=confirmou]") if pag.locator("#btu-confirmar").is_visible() else None
     pag.wait_for_timeout(200)
@@ -136,7 +136,7 @@ with sync_playwright() as p:
 
     # ---- no limite (folga < 5%)
     pag.click("[data-acao=refazer]"); pag.wait_for_timeout(300)
-    pilula("tipo", "Quarto"); pilula("sol", "Manhã"); pilula("acima", "Outro andar"); pilula("janelas", "Pequenas"); pilula("paredes", "1")
+    pilula("tipo", "Quarto"); pilula("sol", "Manhã"); pilula("acima", "Outro andar"); pilula("janelas", "Pequenas")
     preencher(largura="4,0", comprimento="5,0", peDireito="2,5", pessoas="2", aparelhos="0")
     ok(pag.locator("#btu-calcular").is_enabled(), "quarto simples liga o Calcular")
     pag.click("#btu-calcular"); pag.wait_for_timeout(400)
@@ -211,7 +211,7 @@ with sync_playwright() as p:
     entrar(pt, "tecnico@meutecnico.app")
     ok(pt.locator("a.atalho:has-text('Ferramentas')").count() == 1, "Início do técnico passa a ter o quadrado 'Ferramentas' (por causa da calculadora)")
     ir2("/ferramentas")
-    ok(pt.locator("a.ferramenta").count() == 3 and "Calculadora de BTUs" in texto2() and "Enviar horários" not in texto2(), "o técnico vê as 3 calculadoras e nada do administrador")
+    ok(pt.locator("a.ferramenta").count() == 4 and "Calculadora de BTUs" in texto2() and "Enviar horários" not in texto2(), "o técnico vê as 3 calculadoras + Ajuda técnico e nada do administrador")
     pt.locator("a.ferramenta:has-text('Calculadora de BTUs')").click(); pt.wait_for_timeout(900)
     exemplo2()
     pt.click("#btu-calcular"); pt.wait_for_timeout(400)

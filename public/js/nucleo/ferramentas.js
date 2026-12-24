@@ -41,6 +41,14 @@ export const FERRAMENTAS = [
     acesso: 'membro',
   },
   {
+    id: 'ajuda-tecnica',
+    titulo: 'Ajuda técnico',
+    sub: 'Códigos de erro, sensores e testes de bancada, por marca.',
+    icone: 'ferramenta',
+    href: '#/ferramentas/ajuda',
+    acesso: 'membro',
+  },
+  {
     id: 'conversor',
     titulo: 'Conversor de unidades',
     sub: 'Pressão, temperatura e capacidade.',

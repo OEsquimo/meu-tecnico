@@ -22,14 +22,14 @@ import { normalizarWhatsappBR } from '../dominio/telefone.js';
 import { linkWhatsapp } from '../dominio/whatsapp.js';
 import { formatarDataBR, formatarHora } from '../dominio/datas.js';
 import {
-  TIPOS, SOLS, ACIMAS, JANELAS, PAREDES, FAIXAS_PE_DIREITO, CAPACIDADES, LIMITES,
+  TIPOS, SOLS, ACIMAS, JANELAS, FAIXAS_PE_DIREITO, CAPACIDADES, LIMITES,
   BTU_POR_PESSOA_EXTRA, PESSOAS_JA_CONTADAS, BTU_POR_APARELHO, FOLGA_MINIMA,
   lerMedida, validarEntradas, calcular, descreverAvisos, mensagemDoResultado, mensagemCurtaParaOCliente, formatarMetros, formatarBtu,
 } from '../dominio/btu.js';
 
 const opcoes = (lista) => lista.map((o) => ({ valor: o.valor, rotulo: o.rotulo }));
 const fator2 = (n) => Number(n).toFixed(2).replace('.', ',');
-const VAZIO = { tipo: '', largura: '', comprimento: '', peDireito: '', sol: '', acima: '', janelas: '', paredes: '', pessoas: '', aparelhos: '' };
+const VAZIO = { tipo: '', largura: '', comprimento: '', peDireito: '', sol: '', acima: '', janelas: '', pessoas: '', aparelhos: '' };
 
 export default async function montar(ctx) {
   const { raiz } = ctx;
@@ -79,7 +79,6 @@ export default async function montar(ctx) {
           ${campoPilulas({ nome: 'sol', rotulo: 'Sol no ambiente', opcoes: opcoes(SOLS), valor: valores.sol })}
           ${campoPilulas({ nome: 'acima', rotulo: 'O que fica acima do teto', opcoes: opcoes(ACIMAS), valor: valores.acima })}
           ${campoPilulas({ nome: 'janelas', rotulo: 'Janelas', opcoes: opcoes(JANELAS), valor: valores.janelas })}
-          ${campoPilulas({ nome: 'paredes', rotulo: 'Paredes externas', opcoes: opcoes(PAREDES), valor: valores.paredes })}
 
           <h2 class="btu__secao">3 · Dentro do ambiente</h2>
           <div class="btu__linha">
@@ -148,7 +147,7 @@ export default async function montar(ctx) {
       // Foco e rolagem seguem o preenchimento: depois de cada resposta o cursor vai para o próximo campo.
       // Botões de escolha avançam ao tocar; campos de número avançam no Enter/Próximo do teclado (nunca ao digitar,
       // senão "3,5" pularia depois do "3").
-      const ORDEM = ['tipo', 'largura', 'comprimento', 'peDireito', 'sol', 'acima', 'janelas', 'paredes', 'pessoas', 'aparelhos'];
+      const ORDEM = ['tipo', 'largura', 'comprimento', 'peDireito', 'sol', 'acima', 'janelas', 'pessoas', 'aparelhos'];
       form.querySelectorAll('input.campo__entrada').forEach((e) => e.setAttribute('enterkeyhint', 'next'));
       const irPara = (alvo) => {
         form.querySelectorAll('.campo--proximo').forEach((e) => e.classList.remove('campo--proximo'));
@@ -313,7 +312,6 @@ export default async function montar(ctx) {
             <tr><td>Sol</td><td>${SOLS.map((o) => `${o.rotulo.toLowerCase()} ${x(o.fator)}`).join(' · ')}</td></tr>
             <tr><td>Acima do teto</td><td>${ACIMAS.map((o) => `${o.rotulo.toLowerCase()} ${x(o.fator)}`).join(' · ')}</td></tr>
             <tr><td>Janelas</td><td>${JANELAS.map((o) => `${o.rotulo.toLowerCase()} ${x(o.fator)}`).join(' · ')}</td></tr>
-            <tr><td>Paredes externas</td><td>${PAREDES.map((o) => `${o.rotulo} ${x(o.fator)}`).join(' · ')}</td></tr>
             <tr><td>Pessoas</td><td>+${BTU_POR_PESSOA_EXTRA} por pessoa acima de ${PESSOAS_JA_CONTADAS}</td></tr>
             <tr><td>Aparelhos</td><td>+${BTU_POR_APARELHO} cada</td></tr>
             <tr><td>Capacidades</td><td>${CAPACIDADES.map((c) => formatarBtu(c)).join(' · ')}</td></tr>

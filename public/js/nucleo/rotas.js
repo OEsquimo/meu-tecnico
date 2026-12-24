@@ -69,6 +69,7 @@ export const ROTAS = [
   { padrao: '/p/:codigo', carregar: () => import('../telas/pedido-curto.js'), acesso: 'admin', menu: null, titulo: 'Pedido do cliente' },
   { padrao: '/ferramentas/btu', carregar: () => import('../telas/btu.js'), acesso: 'membro', menu: null, titulo: 'Calculadora de BTUs' },
   { padrao: '/ferramentas/superaquecimento', carregar: () => import('../telas/superaquecimento.js'), acesso: 'membro', menu: null, titulo: 'Superaquecimento e sub-resfriamento' },
+  { padrao: '/ferramentas/ajuda', carregar: () => import('../telas/ajuda-tecnica.js'), acesso: 'membro', menu: null, titulo: 'Ajuda técnico' },
   { padrao: '/ferramentas/conversor', carregar: () => import('../telas/conversor.js'), acesso: 'membro', menu: null, titulo: 'Conversor de unidades' },
   { padrao: '/ferramentas/horarios', carregar: () => import('../telas/enviar-horarios.js'), acesso: 'admin', menu: null, titulo: 'Enviar horários ao cliente' },
   { padrao: '/administrativa', carregar: () => import('../telas/administrativa.js'), acesso: 'admin', menu: null, titulo: 'Administrativa' },
