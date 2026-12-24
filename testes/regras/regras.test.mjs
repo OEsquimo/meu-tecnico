@@ -342,6 +342,27 @@ test('folgas (Pacote 47): todo membro lê, só o administrador grava; formato va
   await assertSucceeds(deleteDoc(doc(adm, `empresas/${E}/folgas/f1`)));
 });
 
+test('compromissos da agenda (Pacote 87): todo membro lê e anota; só o autor ou o administrador edita e apaga', async () => {
+  const c = { data: '2031-05-10', hora: '14:00', texto: 'Reunião com fornecedor', repete: '', feitos: [], autorUid: TEC, autorNome: 'Téc' };
+  const adm = como(ADMIN); const tec = como(TEC);
+  await assertSucceeds(setDoc(doc(tec, `empresas/${E}/compromissos/c1`), { ...c, criadoEm: serverTimestamp() })); // técnico anota
+  await assertSucceeds(setDoc(doc(adm, `empresas/${E}/compromissos/c2`), { ...c, autorUid: ADMIN, repete: 'mensal', criadoEm: serverTimestamp() }));
+  await assertFails(setDoc(doc(tec, `empresas/${E}/compromissos/c3`), { ...c, autorUid: ADMIN, criadoEm: serverTimestamp() })); // não anota em nome de outro
+  await assertFails(setDoc(doc(tec, `empresas/${E}/compromissos/c4`), { ...c, texto: '', criadoEm: serverTimestamp() })); // texto vazio
+  await assertFails(setDoc(doc(tec, `empresas/${E}/compromissos/c5`), { ...c, hora: '25:00', criadoEm: serverTimestamp() })); // hora inválida
+  await assertFails(setDoc(doc(tec, `empresas/${E}/compromissos/c6`), { ...c, repete: 'semanal', criadoEm: serverTimestamp() })); // só mensal
+  await assertFails(setDoc(doc(tec, `empresas/${E}/compromissos/c7`), { ...c, extra: 1, criadoEm: serverTimestamp() })); // campo desconhecido
+  await assertSucceeds(getDoc(doc(tec, `empresas/${E}/compromissos/c2`))); // o técnico lê a do administrador
+  await assertSucceeds(updateDoc(doc(tec, `empresas/${E}/compromissos/c1`), { feitos: ['2031-05-10'] })); // autor marca feito
+  await assertFails(updateDoc(doc(tec, `empresas/${E}/compromissos/c2`), { feitos: ['2031-05-10'] })); // técnico não mexe na do administrador
+  await assertFails(deleteDoc(doc(tec, `empresas/${E}/compromissos/c2`)));
+  await assertSucceeds(updateDoc(doc(adm, `empresas/${E}/compromissos/c1`), { texto: 'Reunião às 15h' })); // administrador edita a do técnico
+  await assertFails(updateDoc(doc(adm, `empresas/${E}/compromissos/c1`), { autorUid: ADMIN })); // autor não muda
+  await assertFails(getDoc(doc(como(OUTRO), `empresas/${E}/compromissos/c1`))); // outra empresa não lê
+  await assertSucceeds(deleteDoc(doc(tec, `empresas/${E}/compromissos/c1`))); // autor apaga
+  await assertSucceeds(deleteDoc(doc(adm, `empresas/${E}/compromissos/c2`)));
+});
+
 test('técnico adiciona serviço na própria visita, mas não para outro técnico nem já concluído nem com valor', async () => {
   const db = como(TEC);
   await assertSucceeds(setDoc(doc(db, `empresas/${E}/servicos/t1`), linhaNova({ adicionadoPeloTecnico: true, vistoPeloAdmin: false })));

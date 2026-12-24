@@ -12,6 +12,7 @@
 // =============================================================================
 
 import { html } from '../nucleo/ui.js';
+import { icone } from '../nucleo/icones.js';
 import { gradeDoMes, DIAS_DA_SEMANA } from '../dominio/agenda.js';
 import { formatarDiaExtenso } from '../dominio/datas.js';
 import { diaTemInicioPelaFrente, diasComVaga, pontosDoMes } from '../dominio/disponibilidade.js';
@@ -27,9 +28,10 @@ import { diaTemInicioPelaFrente, diasComVaga, pontosDoMes } from '../dominio/dis
  * @param {(iso:string)=>boolean} [p.desligado]  dia que não pode ser tocado (fica apagado)
  * @param {(iso:string)=>boolean} [p.passado]    dia que já passou (letra cinza, mas ainda dá para tocar: consulta)
  * @param {(iso:string, ponto:?string)=>string} [p.complemento]  texto extra para leitor de tela
+ * @param {(iso:string)=>boolean} [p.aviso]  Pacote 87: o dia tem compromisso anotado (mostra o ⚠️ no canto)
  * @param {(iso:string)=>?string} [p.folga]  só na tela Folgas da equipe (Pacote 47): null = nada; '' = bolinha vermelha (dia de folga); '3' = número vermelho (quantos estão de folga)
  */
-export function calendarioDoMes({ ano, mes, hoje, escolhido, pontos, acao, desligado = () => false, passado = () => false, complemento = () => '', folga = () => null }) {
+export function calendarioDoMes({ ano, mes, hoje, escolhido, pontos, acao, desligado = () => false, passado = () => false, complemento = () => '', folga = () => null, aviso = () => false }) {
   return html`
     <div class="calendario">
       ${DIAS_DA_SEMANA.map((d) => html`<div class="calendario__semana" aria-hidden="true">${d}</div>`)}
@@ -51,10 +53,12 @@ export function calendarioDoMes({ ano, mes, hoje, escolhido, pontos, acao, desli
       bolinha = html`<span class="calendario__pontos">${[...ponto].map((cor) => html`<span class="calendario__ponto calendario__ponto--${cor}"></span>`)}</span>`;
     } else if (ponto === 'vermelho') bolinha = html`<span class="calendario__ponto calendario__ponto--lotado"></span>`;
     else if (ponto === 'azul') bolinha = html`<span class="calendario__ponto"></span>`;
+    const temAviso = aviso(c.iso);
+    if (temAviso) bolinha = html`${bolinha}<span class="calendario__aviso" aria-hidden="true">${icone('alerta', 13)}</span>`;
     const deFolga = folga(c.iso);
     if (deFolga !== null && deFolga !== undefined) bolinha = html`${bolinha}<span class="calendario__folga">${deFolga}</span>`;
     return html`<button type="button" class="${classes.join(' ')}" data-acao="${acao}" data-dia="${c.iso}" data-iso="${c.iso}" ${apagado ? html`disabled` : ''}
-      aria-label="${formatarDiaExtenso(c.iso)}${complemento(c.iso, ponto)}${deFolga === null || deFolga === undefined ? '' : (deFolga === '' ? ', dia de folga' : `, ${deFolga} de folga`)}" aria-pressed="${c.iso === escolhido ? 'true' : 'false'}">${c.dia}${bolinha}</button>`;
+      aria-label="${formatarDiaExtenso(c.iso)}${complemento(c.iso, ponto)}${temAviso ? ', com compromisso anotado' : ''}${deFolga === null || deFolga === undefined ? '' : (deFolga === '' ? ', dia de folga' : `, ${deFolga} de folga`)}" aria-pressed="${c.iso === escolhido ? 'true' : 'false'}">${c.dia}${bolinha}</button>`;
   }
 }
 

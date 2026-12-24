@@ -15,7 +15,7 @@
 // Padrão: esqueleto ao carregar; se falhar, "Tentar de novo".
 // =============================================================================
 
-import { html, mostrar, aoClicar, aoEnviar, confirmar, comCarregando, toast, mostrarErro } from '../nucleo/ui.js';
+import { html, mostrar, aoClicar, aoEnviar, confirmar, escolher, comCarregando, toast, mostrarErro } from '../nucleo/ui.js';
 import { cabecalho, botao, estadoVazio, esqueletos, campoSelecao } from '../nucleo/componentes.js';
 import { icone } from '../nucleo/icones.js';
 import { listarAgendados, listarConcluidosECancelados, cancelarAgendamentoCompleto, excluirAgendamentoCompleto } from '../servicos/servicos.js';
@@ -24,6 +24,9 @@ import { agruparPorDia, mesVizinho } from '../dominio/agenda.js';
 import { menorDuracaoDosTipos, pontosDoMes, pontosDoHistorico } from '../dominio/disponibilidade.js';
 import { expedienteDaEmpresa, regrasDaEmpresa } from '../dominio/expediente.js';
 import { sessao } from '../nucleo/sessao.js';
+import { listarCompromissos, criarCompromisso, atualizarCompromisso, marcarFeito, excluirCompromisso } from '../servicos/compromissos.js';
+import { doDia as compromissosDoDia, diasComCompromisso } from '../dominio/compromissos.js';
+import { abrirCompromisso } from './compromisso-janela.js';
 import { calendarioDoMes } from './calendario-comum.js';
 import { formatarMesAno, formatarDiaExtenso, hojeISO, paraISO } from '../dominio/datas.js';
 import { agruparAgendamentos, servicoTemTecnico, chaveDoAgendamento } from '../dominio/servicos.js';
@@ -52,6 +55,7 @@ export default async function montar(ctx) {
   let servicosDoMes = []; // todos os agendados do mês (sem filtro de técnico)
   let fechadosDoMes = []; // concluídos e cancelados do mês (só para os pontos verde e amarelo dos dias que já passaram)
   let tecnicos = []; // opções do filtro (só admin)
+  let compromissos = []; // Pacote 87: anotações do calendário (todos veem)
 
   const topo = () => cabecalho({ titulo: 'Agenda', centralizado: true });
 
@@ -77,7 +81,9 @@ export default async function montar(ctx) {
       if (usuario.admin && tecnicos.length === 0) {
         tarefas.push(tecnicosParaAtribuir(usuario.empresaId, { uid: usuario.uid, nome: usuario.nome, atende: sessao.empresa?.adminAtende !== false }).catch(() => []));
       }
+      const anotacoesPromessa = listarCompromissos(usuario.empresaId).catch(() => compromissos); // a Agenda não depende das anotações
       const [lista, fechados, equipe] = await Promise.all(tarefas);
+      compromissos = await anotacoesPromessa;
       if (!ctx.ativo()) return;
       servicosDoMes = lista;
       fechadosDoMes = fechados;
@@ -113,6 +119,8 @@ export default async function montar(ctx) {
     const doHistorico = fechadosDoMes.filter((s) => s.dataAgendada instanceof Date && paraISO(s.dataAgendada) <= hoje && (!filtroTecnico || servicoTemTecnico(s, filtroTecnico)));
     const grupos = agruparPorDia([...visiveis(), ...doHistorico]);
     const doDia = grupos[diaEscolhido] || [];
+    const diasAvisos = diasComCompromisso(compromissos, ano, mes);
+    const anotacoesDoDia = compromissosDoDia(compromissos, diaEscolhido);
 
     mostrar(raiz, html`
       ${topo()}
@@ -132,14 +140,16 @@ export default async function montar(ctx) {
             <button type="button" class="agenda-mes__botao agenda-mes__botao--proximo" data-acao="mes-seguinte" aria-label="Próximo mês">${icone('voltar', 22)}</button>
           </div>
           ${calendarioDoMes({
-    ano, mes, hoje, escolhido: diaEscolhido, acao: 'dia', pontos: pontosDoCalendario(), passado: (iso) => iso < hoje,
+    ano, mes, hoje, escolhido: diaEscolhido, acao: 'dia', pontos: pontosDoCalendario(), passado: (iso) => iso < hoje, aviso: (iso) => diasAvisos.has(iso),
     complemento: (iso, ponto) => `${grupos[iso] ? `, ${agruparAgendamentos(grupos[iso]).length} agendamento(s)` : ''}${ponto === 'vermelho' ? ', dia lotado' : ''}`,
   })}
+          ${compromissos.length === 0 && html`<p class="campo__ajuda agenda__dica">Segure um dia para anotar um compromisso.</p>`}
           ${usuario.admin && diaEscolhido >= hoje && botao({ texto: diaEscolhido === hoje ? 'Agendar hoje' : `Agendar em ${diaEscolhido.slice(8, 10)}/${diaEscolhido.slice(5, 7)}`, iconeNome: 'mais', acao: 'agendar-dia', bloco: true, id: 'botao-agendar' })}
         </section>
 
         <section class="pilha pilha--pequena" aria-label="Serviços do dia">
           ${tituloSecao(formatarDiaExtenso(diaEscolhido))}
+          ${anotacoesDoDia.map((a) => blocoCompromisso(a))}
           ${doDia.length === 0
     ? html`<div class="cartao">${estadoVazio({
       icone: 'agenda',
@@ -152,6 +162,49 @@ export default async function montar(ctx) {
 
     const filtro = raiz.querySelector('#form-filtro');
     if (filtro) aoEnviar(filtro, () => {});
+  }
+
+  /** Uma anotação do dia: toque no quadrado marca "feito" (risca); toque no texto edita ou exclui. */
+  function blocoCompromisso(a) {
+    return html`
+      <div class="compromisso ${a.feito ? 'compromisso--feito' : ''}">
+        <button type="button" class="compromisso__marca" data-acao="comp-feito" data-id="${a.id}" data-iso="${a.iso}" aria-pressed="${a.feito ? 'true' : 'false'}" aria-label="${a.feito ? 'Desmarcar como feito' : 'Marcar como feito'}">${a.feito ? icone('check', 18) : ''}</button>
+        <button type="button" class="compromisso__texto" data-acao="comp-editar" data-id="${a.id}" data-iso="${a.iso}">
+          <span class="compromisso__titulo">${a.hora ? `${a.hora} · ` : ''}${a.texto}</span>
+          <span class="compromisso__sub">${a.repete ? 'Todo mês · ' : ''}${a.autorNome ? `Anotado por ${a.autorNome}` : 'Compromisso'}</span>
+        </button>
+      </div>`;
+  }
+
+  /** Anotar (ou editar) um compromisso e gravar. */
+  async function anotar(iso, existente = null) {
+    const r = await abrirCompromisso({ data: existente?.data || iso, compromisso: existente });
+    if (!r || !ctx.ativo()) return;
+    try {
+      if (r.acao === 'excluir') {
+        if (!await confirmar({ titulo: 'Excluir este compromisso?', mensagem: existente.repete ? 'Ele deixa de aparecer em todos os meses.' : '', confirmar: 'Excluir', cancelar: 'Voltar', perigo: true })) return;
+        await excluirCompromisso(usuario.empresaId, existente.id);
+        toast('Compromisso excluído.', 'sucesso');
+      } else if (existente) {
+        await atualizarCompromisso(usuario.empresaId, existente.id, { texto: r.dados.texto, hora: r.dados.hora, repete: r.dados.repete });
+        toast('Compromisso salvo.', 'sucesso');
+      } else {
+        await criarCompromisso(usuario.empresaId, r.dados, { uid: usuario.uid, nome: usuario.nome });
+        toast('Compromisso anotado.', 'sucesso');
+      }
+      await carregarMes({ silencioso: true });
+    } catch (e) { mostrarErro(e); }
+  }
+
+  /** Segurar um dia: escolhe o dia e abre o menu (Anotar / Agendar). */
+  async function menuDoDia(iso) {
+    diaEscolhido = iso;
+    desenhar();
+    const opcoes = [{ id: 'anotar', rotulo: 'Anotar compromisso' }];
+    if (usuario.admin && iso >= hoje) opcoes.push({ id: 'agendar', rotulo: 'Agendar neste dia' });
+    const escolha = await escolher({ titulo: formatarDiaExtenso(iso), opcoes, cancelar: 'Voltar' });
+    if (escolha === 'anotar') anotar(iso);
+    else if (escolha === 'agendar') agendarNoDia(iso);
   }
 
   /**
@@ -221,6 +274,18 @@ export default async function montar(ctx) {
       desenhar();
     },
     'agendar-dia': () => agendarNoDia(diaEscolhido),
+    'comp-feito': async (el) => {
+      const c = compromissos.find((x) => x.id === el.dataset.id);
+      if (!c) return;
+      try { await marcarFeito(usuario.empresaId, c, el.dataset.iso); await carregarMes({ silencioso: true }); } catch (e) { mostrarErro(e); }
+    },
+    'comp-editar': (el) => {
+      const c = compromissos.find((x) => x.id === el.dataset.id);
+      if (!c) return;
+      const pode = usuario.admin || c.autorUid === usuario.uid;
+      if (!pode) { toast(`Anotado por ${c.autorNome || 'outra pessoa'}. Só ela ou o administrador edita.`, 'info'); return; }
+      anotar(el.dataset.iso, c);
+    },
     'mes-anterior': () => irParaMes(-1),
     'mes-seguinte': () => irParaMes(1),
     navegar: (el) => {
@@ -255,6 +320,27 @@ export default async function montar(ctx) {
     },
   });
 
+  // Pacote 87: segurar um dia (meio segundo, sem arrastar) abre o menu; o toque que vem depois do "segurar" é ignorado.
+  let segurando = null;
+  let segurou = false;
+  const cancelarSegurar = () => { if (segurando) { clearTimeout(segurando.timer); segurando = null; } };
+  const aoApertar = (e) => {
+    segurou = false; // um novo toque começa limpo (o "engolir" vale só para o clique logo depois de segurar)
+    const dia = e.target.closest?.('.calendario__dia[data-dia]');
+    if (!dia || dia.disabled) return;
+    cancelarSegurar();
+    segurando = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { segurou = true; segurando = null; menuDoDia(dia.dataset.dia); }, 500) };
+  };
+  const aoMover = (e) => { if (segurando && Math.hypot(e.clientX - segurando.x, e.clientY - segurando.y) > 10) cancelarSegurar(); };
+  const engolirToque = (e) => { if (segurou) { segurou = false; e.stopPropagation(); e.preventDefault(); } };
+  const semMenuDoSistema = (e) => { if (e.target.closest?.('.calendario__dia')) e.preventDefault(); };
+  raiz.addEventListener('pointerdown', aoApertar);
+  raiz.addEventListener('pointermove', aoMover);
+  raiz.addEventListener('pointerup', cancelarSegurar);
+  raiz.addEventListener('pointercancel', cancelarSegurar);
+  raiz.addEventListener('click', engolirToque, true);
+  raiz.addEventListener('contextmenu', semMenuDoSistema);
+
   // O filtro de técnico (select) muda sem enviar formulário.
   const aoMudar = (evento) => {
     if (evento.target?.name !== 'filtro') return;
@@ -270,5 +356,12 @@ export default async function montar(ctx) {
   return () => {
     desligar();
     raiz.removeEventListener('change', aoMudar);
+    cancelarSegurar();
+    raiz.removeEventListener('pointerdown', aoApertar);
+    raiz.removeEventListener('pointermove', aoMover);
+    raiz.removeEventListener('pointerup', cancelarSegurar);
+    raiz.removeEventListener('pointercancel', cancelarSegurar);
+    raiz.removeEventListener('click', engolirToque, true);
+    raiz.removeEventListener('contextmenu', semMenuDoSistema);
   };
 }

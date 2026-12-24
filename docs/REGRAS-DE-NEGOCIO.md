@@ -709,3 +709,13 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
   - marcas sem manual técnico recebido (Midea, Springer, Samsung, Hitachi) mostram o aviso e nenhum dado inventado;
   - guias de bancada: compressor (inverter e convencional), motor BLDC (3 tipos: 5 fios com controle embutido; 3 fios U/V/W; 3 fios + 5 fios Hall) e sensores NTC, cada teste com 4 blocos (o que testar, instrumento e escala, resultado esperado, o que significa), aviso de segurança e desenho ilustrativo;
   - dados em `dominio/ajuda-tecnica-dados.js`; guias em `dominio/ajuda-tecnica-guias.js`. Para acrescentar um manual: nova linha em `MARCAS` com `fonte` completa em cada dado.
+
+## Pacote 87: Reagendados e compromissos na Agenda
+
+- **Reagendados** (lista de Serviços): só os que AINDA estão reagendados (agendados). Concluído e cancelado saem do filtro e do número roxo. Novo índice `servicos (status, reagendado, dataAgendada)` em `firestore.indexes.json`.
+- **Compromissos** (`empresas/{id}/compromissos`): anotação no calendário da Agenda, com dia, hora (opcional), texto (até 140 letras) e "repetir todo mês" (mesmo dia; mês curto cai no último dia).
+  - Segurar um dia (meio segundo) abre o menu: "Anotar compromisso" (e, para o administrador em dia que não passou, "Agendar neste dia"). Toque curto continua só escolhendo o dia.
+  - O dia anotado mostra o ⚠️ no canto do número, sem esconder os pontos. A dica "Segure um dia para anotar" some depois do primeiro compromisso.
+  - Administrador e técnico anotam, e todos veem todas. Só o autor ou o administrador edita, marca como feito e exclui (regras do Firestore).
+  - "Feito" é por dia: toque no quadrado e o compromisso é riscado; a anotação que repete tem uma marca por mês.
+  - Início (administrador e técnico): uma faixa com o que falta fazer hoje e amanhã; toque abre a Agenda.

@@ -49,7 +49,8 @@ test('consulta de cada situação', () => {
   assert.deepEqual(p.ordenarPor, [['dataAgendada', 'desc']]);
   assert.equal(p.onde.length, 2, 'Pacote 84: Pendentes sem filtro de mês');
   const r = montarConsultaDaLista({ status: 'reagendado', ano: 2026, mes: 10, limite: 30 });
-  assert.deepEqual(r.onde[0], ['reagendado', '==', true]);
+  // Pacote 87 (mudança deliberada): Reagendados = só os que ainda estão agendados; concluído e cancelado saem.
+  assert.deepEqual(r.onde.slice(0, 2), [['status', '==', 'agendado'], ['reagendado', '==', true]]);
   const t = montarConsultaDaLista({ status: 'todos', ano: 2026, mes: 10, limite: 60 });
   assert.equal(t.onde.length, 2);
   assert.equal(t.limite, 60);
@@ -136,7 +137,7 @@ test('banco: concluídos, cancelados, pendentes, reagendados e todos respeitam o
   assert.deepEqual(await nomes('concluido'), ['Conc', 'ConcPend']);
   assert.deepEqual(await nomes('cancelado'), ['Pend', 'Canc']); // o mais recente primeiro; pendente também é cancelado
   assert.deepEqual(await nomes('pendente'), ['RePend', 'Pend']); // Pacote 82: cancelado e reagendado pendentes; concluído não
-  assert.deepEqual(await nomes('reagendado'), ['RePend', 'Reag', 'ConcPend']);
+  assert.deepEqual(await nomes('reagendado'), ['RePend', 'Reag']); // Pacote 87: o concluído (ConcPend) não aparece mais
   assert.deepEqual(await nomes('todos'), ['RePend', 'Reag', 'Pend', 'Canc', 'Conc', 'ConcPend']);
 });
 
