@@ -39,7 +39,7 @@ test('mensagem ao cliente leva o link e o nome da empresa', () => {
 });
 
 test('mensagem do cliente para a empresa (versão B): curta, com medidas e sem códigos internos', () => {
-  const v = validarEntradas({ tipo: 'escritorio', largura: '2,0', comprimento: '5,0', peDireito: '4,0', sol: 'tarde', acima: 'telhado-sem-forro', janelas: 'pequenas', paredes: '1', pessoas: '1', aparelhos: '1' });
+  const v = validarEntradas({ tipo: 'escritorio', largura: '2,0', comprimento: '5,0', peDireito: '4,0', sol: 'tarde', acima: 'telhado-sem-forro', janelas: 'pequenas', pessoas: '1', aparelhos: '1' });
   const r = calcular(v.entrada);
   const m = mensagemParaAEmpresa({ nomeCliente: 'Maria', entrada: v.entrada, resultado: r, resumoConferido: 'pé-direito de 4,0 m' });
   assert.match(m, /Aqui é Maria/);

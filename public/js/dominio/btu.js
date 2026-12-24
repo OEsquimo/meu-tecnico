@@ -4,7 +4,7 @@
 // ATENÇÃO: é uma REGRA PRÁTICA de mercado, não o cálculo de carga térmica da NBR 16401.
 //   * base: 600 BTU/h por m² (loja: 700) — referência popular (600 a 800);
 //   * ajuste de sol de ±10% e +600 por pessoa acima de 2 e +4.000 para cozinha — referências populares;
-//   * pé-direito, o que fica acima, janelas e paredes externas: fatores PROPOSTOS (sem consenso nas fontes);
+//   * pé-direito, o que fica acima e janelas: fatores PROPOSTOS (sem consenso nas fontes);
 //     todos ficam na tabela abaixo e aparecem na tela "Como calculamos". Para calibrar, mude só os números aqui.
 // Funções puras (sem tela, sem rede). Tudo calculado em BTU/h inteiros.
 //
@@ -41,11 +41,6 @@ export const JANELAS = [
   { valor: 'pequenas', rotulo: 'Pequenas', fator: 1.0 },
   { valor: 'grandes-cortina', rotulo: 'Grandes com cortina', fator: 1.05 },
   { valor: 'grandes-sem-protecao', rotulo: 'Grandes sem proteção', fator: 1.1 },
-];
-
-export const PAREDES = [
-  { valor: '1', rotulo: '1', fator: 1.0 },
-  { valor: '2', rotulo: '2 ou mais', fator: 1.05 },
 ];
 
 /** Pé-direito: até X metros, multiplica por `fator`. */
@@ -118,7 +113,7 @@ function achar(lista, valor) {
 // -----------------------------------------------------------------------------
 
 /**
- * @param {object} v  valores do formulário (texto): { tipo, largura, comprimento, peDireito, sol, acima, janelas, paredes, pessoas, aparelhos }
+ * @param {object} v  valores do formulário (texto): { tipo, largura, comprimento, peDireito, sol, acima, janelas, pessoas, aparelhos }
  * @returns {{ erros: object, avisos: object, entrada: object|null }}  `entrada` só vem se não houver erros.
  */
 export function validarEntradas(v = {}) {
@@ -129,7 +124,6 @@ export function validarEntradas(v = {}) {
   if (!achar(SOLS, v.sol)) erros.sol = 'Escolha quando o sol bate.';
   if (!achar(ACIMAS, v.acima)) erros.acima = 'Escolha o que fica acima do teto.';
   if (!achar(JANELAS, v.janelas)) erros.janelas = 'Escolha o tipo de janela.';
-  if (!achar(PAREDES, v.paredes)) erros.paredes = 'Escolha quantas paredes são externas.';
 
   const { lado, peDireito } = LIMITES;
   const largura = lerMedida(v.largura);
@@ -169,7 +163,7 @@ export function validarEntradas(v = {}) {
   if (Object.keys(erros).length > 0) return { erros, avisos, entrada: null };
 
   const entrada = {
-    tipo: v.tipo, sol: v.sol, acima: v.acima, janelas: v.janelas, paredes: v.paredes,
+    tipo: v.tipo, sol: v.sol, acima: v.acima, janelas: v.janelas,
     largura, comprimento, area, peDireito: pd, pessoas, aparelhos,
   };
 
@@ -217,7 +211,6 @@ export function calcular(entrada) {
   const sol = achar(SOLS, entrada.sol);
   const acima = achar(ACIMAS, entrada.acima);
   const janelas = achar(JANELAS, entrada.janelas);
-  const paredes = achar(PAREDES, entrada.paredes);
   const faixaPd = fatorPeDireito(entrada.peDireito);
 
   const area = entrada.area;
@@ -228,7 +221,6 @@ export function calcular(entrada) {
     { id: 'sol', texto: `Sol: ${sol.rotulo.toLowerCase()}`, fator: sol.fator },
     { id: 'acima', texto: `Acima do teto: ${acima.rotulo.toLowerCase()}`, fator: acima.fator },
     { id: 'janelas', texto: `Janelas: ${janelas.rotulo.toLowerCase()}`, fator: janelas.fator },
-    { id: 'paredes', texto: `Paredes externas: ${paredes.rotulo}`, fator: paredes.fator },
   ];
   const fatorTotal = fatores.reduce((t, f) => t * f.fator, 1);
   const subtotal = Math.round(base * fatorTotal);

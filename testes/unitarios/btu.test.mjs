@@ -10,7 +10,7 @@ import {
 
 const base = {
   tipo: 'sala', largura: '4,0', comprimento: '5,0', peDireito: '2,8', sol: 'tarde', acima: 'outro-andar',
-  janelas: 'grandes-cortina', paredes: '1', pessoas: '4', aparelhos: '1',
+  janelas: 'grandes-cortina', pessoas: '4', aparelhos: '1',
 };
 
 test('exemplo da tela: sala 4×5, sol da tarde, 4 pessoas, 1 aparelho → 16.353 e 18.000 BTU/h', () => {
@@ -62,7 +62,7 @@ test('"no limite": folga menor que 5% avisa', () => {
 });
 
 test('acima de 60.000: não recomenda aparelho', () => {
-  const v = validarEntradas({ ...base, tipo: 'loja', largura: '12', comprimento: '12', sol: 'dia-todo', acima: 'telhado-sem-forro', janelas: 'grandes-sem-protecao', paredes: '2', peDireito: '4', pessoas: '20', aparelhos: '10' });
+  const v = validarEntradas({ ...base, tipo: 'loja', largura: '12', comprimento: '12', sol: 'dia-todo', acima: 'telhado-sem-forro', janelas: 'grandes-sem-protecao', peDireito: '4', pessoas: '20', aparelhos: '10' });
   assert.deepEqual(v.erros, {});
   const r = calcular(v.entrada);
   assert.ok(r.total > 60000);
@@ -84,7 +84,7 @@ test('erros bloqueiam: medidas impossíveis, pé-direito fora, pessoas demais, c
   assert.ok(v.erros.peDireito && v.erros.pessoas);
   assert.equal(v.entrada, null);
   assert.ok(validarEntradas({ ...base, largura: '400' }).erros.largura);
-  for (const campo of ['largura', 'comprimento', 'peDireito', 'pessoas', 'aparelhos', 'tipo', 'sol', 'acima', 'janelas', 'paredes']) {
+  for (const campo of ['largura', 'comprimento', 'peDireito', 'pessoas', 'aparelhos', 'tipo', 'sol', 'acima', 'janelas']) {
     const vazio = validarEntradas({ ...base, [campo]: '' });
     assert.ok(vazio.erros[campo], `${campo} vazio deve dar erro`);
   }
@@ -138,7 +138,7 @@ test('mensagem para compartilhar traz a conta e o aviso de estimativa', () => {
 // Pacote 41: mensagem curta e sem termos técnicos para o cliente.
 import { mensagemCurtaParaOCliente as curta } from '../../public/js/dominio/btu.js';
 test('mensagem curta ao cliente: só a capacidade, com ❄️ e sem jargão', () => {
-  const r = calcular({ tipo: 'quarto', largura: 3, comprimento: 6, area: 18, peDireito: 2.2, sol: 'manha', acima: 'outro-andar', janelas: 'pequenas', paredes: '1', pessoas: 2, aparelhos: 1 });
+  const r = calcular({ tipo: 'quarto', largura: 3, comprimento: 6, area: 18, peDireito: 2.2, sol: 'manha', acima: 'outro-andar', janelas: 'pequenas', pessoas: 2, aparelhos: 1 });
   const t = curta(r);
   assert.match(t, /❄️ [\d.]+ BTUs ❄️/);
   assert.ok(t.includes('Valor estimado. O técnico confirma na visita.'));

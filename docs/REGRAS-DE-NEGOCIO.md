@@ -344,7 +344,7 @@ Gravações recusadas offline e com limite de 15 s (nada fica "fantasma" na fila
 
 - Fica em **Ferramentas** (`#/ferramentas/btu`), liberada para **administrador e técnico** (o "Enviar horários ao cliente" continua só do administrador). Por isso o técnico passa a ver o quadrado "Ferramentas" no Início.
 - É uma **estimativa simplificada** (regra prática de mercado), não o cálculo de carga térmica da NBR 16401. Regras em `public/js/dominio/btu.js`, com os fatores numa tabela só (para calibrar, mudar só os números):
-  - base 600 BTU/h por m² (loja 700; cozinha +4.000); fatores de pé-direito, sol, o que fica acima, janelas e paredes externas; +600 por pessoa acima de 2; +600 por aparelho ligado;
+  - base 600 BTU/h por m² (loja 700; cozinha +4.000); fatores de pé-direito, sol, o que fica acima, janelas; +600 por pessoa acima de 2; +600 por aparelho ligado;
   - base, ajuste de sol (±10%), 600 por pessoa e +4.000 da cozinha vêm de fontes populares; **os demais fatores são uma proposta a calibrar**.
 - O resultado é a **menor capacidade comercial que cobre o necessário** (7,5k, 9k, 12k, 18k, 24k, 30k, 36k, 48k, 60k). Folga menor que 5% → alerta "No limite". Acima de 60.000 BTU/h → o app **não recomenda aparelho** (manda para projeto de carga térmica).
 - Contra dado falso/absurdo: não existe campo de m² livre (área = largura × comprimento); medidas dentro de limites (lados de 1,5 a 30 m, pé-direito de 2,2 a 6 m, área até 200 m², no máximo 1 pessoa a cada 1,5 m², até 20 aparelhos); letra, zero, negativo e mais de 2 casas são recusados e **bloqueiam** o cálculo. Valor possível mas incomum (área maior que 60 m², pé-direito acima de 3,5 m, menos de 2 m² por pessoa, mais de 5 aparelhos, BTU por m² fora de 400–1.200) só calcula depois de marcar "Conferi as medidas e os números", e o resultado registra **quem conferiu, quando e o quê**.
@@ -698,3 +698,14 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - Antes de a pessoa escolher, cada situação abre como antes: Agendados, Pendentes e A receber em Tudo (Agendados: "A partir de hoje"); as demais em Mês. Depois de escolher, o período continua ao trocar de situação.
 - O filtro usa a data do agendamento; em A receber, a data da conclusão. Os números dos botões seguem o período escolhido.
 - Atrasados continua sendo um bloco de Agendados, só com os atrasados que caem no período.
+
+## Pacote 86: Ajuda técnico e BTU sem "Paredes externas"
+
+- **BTU:** a pergunta "Paredes externas" (e o fator 1,05) saiu da calculadora, da tela "Como calculamos" e dos testes.
+- **Ajuda técnico** (Ferramentas → `#/ferramentas/ajuda`, administrador e técnico, só ar-condicionado):
+  - busca: **marca obrigatória**, **modelo opcional**; depois a consulta por marca (códigos de erro, sensores a 25 °C com tabela, anotações) e a busca por código ou palavra dentro da marca;
+  - **não existe tabela universal**: cada dado é de uma marca → linha → modelo/manual, com **fonte (manual, modelo, página)** e selo **Confirmado** (escrito no manual do fabricante para aquele modelo), **Aproximado** (outra linha da mesma marca ou fonte que não é do fabricante) ou **Ilustrativo** (procedimento geral);
+  - modelo não reconhecido: "Informação técnica não confirmada para este modelo"; os dados de outras linhas aparecem como Aproximado, nunca Confirmado;
+  - marcas sem manual técnico recebido (Midea, Springer, Samsung, Hitachi) mostram o aviso e nenhum dado inventado;
+  - guias de bancada: compressor (inverter e convencional), motor BLDC (3 tipos: 5 fios com controle embutido; 3 fios U/V/W; 3 fios + 5 fios Hall) e sensores NTC, cada teste com 4 blocos (o que testar, instrumento e escala, resultado esperado, o que significa), aviso de segurança e desenho ilustrativo;
+  - dados em `dominio/ajuda-tecnica-dados.js`; guias em `dominio/ajuda-tecnica-guias.js`. Para acrescentar um manual: nova linha em `MARCAS` com `fonte` completa em cada dado.
