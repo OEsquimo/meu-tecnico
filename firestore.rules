@@ -25,6 +25,7 @@ rules_version = '2';
 //     tiposServico/{id}                 -> tipos de serviço (limpeza, instalação...)
 //     catalogo/servicos                 -> lista antiga de equipamentos e serviços (Pacote 75); no Pacote 80 vira tipos de serviço e é apagada
 //     folgas/{id}                       -> folgas, férias e licenças dos técnicos (Pacote 47)
+//     compromissos/{id}                 -> anotações no calendário da Agenda (Pacote 87)
 //     clientes/{id}                     -> clientes (nome, WhatsApp, endereços)
 //     aparelhos/{id}                    -> aparelhos de ar-condicionado
 //     servicos/{id}                     -> agendamentos e serviços feitos (SEM valores)
@@ -67,6 +68,16 @@ service cloud.firestore {
     // manualmente no console do Firebase (nenhum cliente consegue gravar nele).
     function ehDonoApp() {
       return logado() && exists(/databases/$(database)/documents/donosApp/$(request.auth.uid));
+    }
+
+    function compromissoValido(d) {
+      return d.keys().hasOnly(['data', 'hora', 'texto', 'repete', 'feitos', 'autorUid', 'autorNome', 'criadoEm', 'atualizadoEm'])
+        && d.data is string && d.data.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.hora is string && (d.hora.size() == 0 || d.hora.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$'))
+        && d.texto is string && d.texto.size() > 0 && d.texto.size() <= 140
+        && d.repete in ['', 'mensal']
+        && d.feitos is list && d.feitos.size() <= 120
+        && d.autorUid is string && d.autorNome is string && d.autorNome.size() <= 60;
     }
 
     // Membro ATIVO da empresa informada (administrador ou técnico).
@@ -853,6 +864,23 @@ service cloud.firestore {
                   && request.resource.data.excecoes is list && request.resource.data.excecoes.size() <= 400))
           && (request.resource.data.tipo == 'fixa' || (!('dias' in request.resource.data) && !('excecoes' in request.resource.data)));
         allow delete: if ehAdmin(emp);
+      }
+
+      // --- Compromissos da Agenda (Pacote 87) -------------------------------------
+      // Anotação no calendário: { data, hora, texto, repete, feitos, autorUid, autorNome }. Todo membro lê e cria (como autor);
+      // só o administrador ou o próprio autor edita, marca "feito" e apaga.
+      match /compromissos/{cid} {
+        allow read: if ehMembro(emp);
+        allow create: if ehMembro(emp)
+          && compromissoValido(request.resource.data)
+          && request.resource.data.autorUid == request.auth.uid
+          && request.resource.data.feitos.size() == 0;
+        allow update: if ehMembro(emp)
+          && (ehAdmin(emp) || resource.data.autorUid == request.auth.uid)
+          && compromissoValido(request.resource.data)
+          && request.resource.data.autorUid == resource.data.autorUid
+          && request.resource.data.criadoEm == resource.data.criadoEm;
+        allow delete: if ehMembro(emp) && (ehAdmin(emp) || resource.data.autorUid == request.auth.uid);
       }
 
       // --- Clientes -------------------------------------------------------------

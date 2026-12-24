@@ -949,3 +949,17 @@
 .svg-seta path { stroke: #0b6e99; stroke-width: 2; fill: none; stroke-dasharray: 4 3; }
 button.cartao-link { width: 100%; text-align: left; font: inherit; color: inherit; }
 button.cartao-link .item-lista__textos { display: flex; flex-direction: column; gap: 2px; }
+
+/* ---- Compromissos da Agenda (Pacote 87) ---- */
+.calendario__dia { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.calendario__aviso { position: absolute; top: 1px; right: 2px; line-height: 0; color: #b7791f; }
+.calendario__dia--selecionado .calendario__aviso { color: #ffe08a; }
+.agenda__dica { margin: 0; text-align: center; }
+.compromisso { display: flex; gap: 10px; align-items: flex-start; background: #fff8e1; border: 1px solid #f0d88a; border-left: 4px solid #e0a100; border-radius: 12px; padding: 10px 12px; }
+.compromisso__marca { flex: 0 0 auto; width: 28px; height: 28px; border: 2px solid #b7791f; border-radius: 8px; background: #fff; color: #fff; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.compromisso--feito .compromisso__marca { background: #b7791f; }
+.compromisso__texto { flex: 1 1 auto; min-width: 0; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: inherit; display: flex; flex-direction: column; gap: 2px; }
+.compromisso__titulo { font-weight: 700; overflow-wrap: anywhere; }
+.compromisso__sub { font-size: 0.85rem; color: #7a5d00; }
+.compromisso--feito .compromisso__titulo { text-decoration: line-through; opacity: 0.6; }
+.comp-repete { display: flex; gap: 8px; align-items: center; }

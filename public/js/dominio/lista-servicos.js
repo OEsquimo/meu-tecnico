@@ -135,7 +135,8 @@ export function montarConsultaDaLista({ status, ano, mes, periodo, limite }) {
   if (s === 'cancelado') onde.push(['status', '==', STATUS.CANCELADO]);
   // Pacote 82: pendente = cancelado OU já reagendado (a pendência só sai ao concluir). O índice (status, pendente, dataAgendada) serve aos dois.
   if (s === 'pendente') onde.push(['status', 'in', [STATUS.CANCELADO, STATUS.AGENDADO]], ['pendente', '==', true]);
-  if (s === 'reagendado') onde.push(['reagendado', '==', true]);
+  // Pacote 87: Reagendados = os que AINDA estão reagendados (agendados). Concluído e cancelado saem do filtro. Índice (status, reagendado, dataAgendada).
+  if (s === 'reagendado') onde.push(['status', '==', STATUS.AGENDADO], ['reagendado', '==', true]);
   // Pacote 84: Pendentes sem mês (todos os pendentes, do mais recente ao mais antigo; usa o mesmo índice de antes).
   onde.push(...datas);
   return { onde, ordenarPor: [['dataAgendada', 'desc']], limite };

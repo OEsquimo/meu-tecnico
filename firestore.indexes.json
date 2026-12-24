@@ -205,6 +205,24 @@
           "order": "DESCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "servicos",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "reagendado",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "dataAgendada",
+          "order": "DESCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": []
