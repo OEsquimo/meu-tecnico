@@ -20,6 +20,18 @@ export function ehAgora(valor) {
   return valor === AGORA;
 }
 
+/**
+ * Pacote 89: "some N ao número que já está gravado" (contadores). No Firestore vira increment(N),
+ * que soma no servidor sem ler antes (vários aparelhos ao mesmo tempo não se atropelam).
+ */
+export function somar(n = 1) {
+  return Object.freeze({ __valorEspecial: 'somar', n });
+}
+
+export function ehSomar(valor) {
+  return !!valor && typeof valor === 'object' && valor.__valorEspecial === 'somar';
+}
+
 /** Gera um identificador aleatório (20 letras/números), parecido com os do Firestore. */
 export function gerarId(tamanho = 20) {
   const alfabeto = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
