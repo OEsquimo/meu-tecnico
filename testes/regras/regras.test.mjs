@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import test, { before, after, beforeEach } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, query, where, writeBatch, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, query, where, writeBatch, serverTimestamp, Timestamp, increment } from 'firebase/firestore';
 
 const E = 'emp1'; // id da empresa de teste (= uid do admin)
 const ADMIN = 'emp1';
@@ -1686,4 +1686,42 @@ test('pacote 82: o técnico anota a observação só no serviço AGENDADO dele; 
   });
   await assertFails(updateDoc(doc(db, `empresas/${E}/servicos/s-fim`), obs()));
   await assertSucceeds(updateDoc(doc(como(ADMIN), `empresas/${E}/servicos/s-fim`), obs()));
+});
+
+// ---------------------------------------------------------------------------
+// Pacote 89 — propagandas das lojas parceiras
+// ---------------------------------------------------------------------------
+test('pacote 89: propagandas — todo logado lê, só o dono grava, qualquer logado só soma 1 nos contadores', async () => {
+  const foto = 'data:image/jpeg;base64,' + 'A'.repeat(200);
+  const dados = (extra = {}) => ({
+    nomeLoja: 'Gelo Frio', titulo: 'Tudo para refrigeração!', texto: 'Tubos de cobre, ferramentas e peças.', whatsapp: '5511912345678',
+    inicio: '2026-12-01', fim: '2026-12-31', ativa: true, imagem: foto, aberturas: 0, toques: 0,
+    criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ...extra,
+  });
+  const caminho = 'propagandas/p1';
+  await semear();
+  await assertSucceeds(setDoc(doc(como(DONO), caminho), dados()));
+  await assertSucceeds(getDoc(doc(como(ADMIN), caminho)), 'administrador lê');
+  await assertSucceeds(getDoc(doc(como(TEC), caminho)), 'técnico lê');
+  await assertFails(getDoc(doc(anonimo(), caminho)), 'sem login não lê');
+  await assertFails(setDoc(doc(como(ADMIN), 'propagandas/p2'), dados()), 'administrador comum não cadastra');
+  await assertFails(setDoc(doc(como(DONO), 'propagandas/p3'), dados({ extra: 1 })), 'campo a mais');
+  await assertFails(setDoc(doc(como(DONO), 'propagandas/p3'), dados({ whatsapp: '123' })), 'WhatsApp inválido');
+  await assertFails(setDoc(doc(como(DONO), 'propagandas/p3'), dados({ imagem: 'http://site.com/a.jpg' })), 'foto precisa ser data:image');
+  await assertFails(setDoc(doc(como(DONO), 'propagandas/p3'), dados({ texto: 'x'.repeat(161) })), 'texto grande demais');
+  await assertFails(setDoc(doc(como(DONO), 'propagandas/p3'), dados({ aberturas: 50 })), 'nasce com contadores zerados');
+  // contadores: qualquer logado soma 1 (e só 1), sem mudar mais nada
+  await assertSucceeds(updateDoc(doc(como(TEC), caminho), { aberturas: increment(1) }));
+  await assertSucceeds(updateDoc(doc(como(ADMIN), caminho), { toques: increment(1) }));
+  await assertFails(updateDoc(doc(como(TEC), caminho), { aberturas: increment(5) }), 'só soma 1');
+  await assertFails(updateDoc(doc(como(TEC), caminho), { aberturas: increment(-1) }), 'não diminui');
+  await assertFails(updateDoc(doc(como(TEC), caminho), { aberturas: increment(1), toques: increment(1) }), 'um contador por vez');
+  await assertFails(updateDoc(doc(como(TEC), caminho), { aberturas: increment(1), titulo: 'Hackeado' }), 'não muda o resto');
+  await assertFails(updateDoc(doc(como(TEC), caminho), { titulo: 'Hackeado' }), 'técnico não edita');
+  await assertFails(updateDoc(doc(anonimo(), caminho), { aberturas: increment(1) }), 'sem login não conta');
+  await assertFails(deleteDoc(doc(como(TEC), caminho)), 'técnico não apaga');
+  // dono edita sem mexer nos contadores
+  await assertSucceeds(updateDoc(doc(como(DONO), caminho), { titulo: 'Novo título', ativa: false, atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(doc(como(DONO), caminho), { aberturas: 0, atualizadoEm: serverTimestamp() }), 'dono não zera a contagem');
+  await assertSucceeds(deleteDoc(doc(como(DONO), caminho)));
 });

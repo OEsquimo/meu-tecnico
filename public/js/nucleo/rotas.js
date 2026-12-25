@@ -102,6 +102,7 @@ export const ROTAS = [
   { padrao: '/dono/pedidos', carregar: () => import('../telas/dono-pedidos.js'), acesso: 'dono', menu: 'pedidos', menuTipo: 'dono', titulo: 'Pedidos de plano' },
   { padrao: '/dono/pedidos/:id', carregar: () => import('../telas/dono-pedido.js'), acesso: 'dono', menu: 'pedidos', menuTipo: 'dono', titulo: 'Pedido de plano' },
   { padrao: '/dono/prestadores', carregar: () => import('../telas/dono-prestadores.js'), acesso: 'dono', menu: 'prestadores', menuTipo: 'dono', titulo: 'Prestadores' },
+  { padrao: '/dono/propagandas', carregar: () => import('../telas/dono-propagandas.js'), acesso: 'dono', menu: 'propagandas', menuTipo: 'dono', titulo: 'Propaganda' },
   { padrao: '/dono/oportunidades', carregar: () => import('../telas/dono-oportunidades.js'), acesso: 'dono', menu: 'prestadores', menuTipo: 'dono', titulo: 'Oportunidades' },
   { padrao: '/dono/tipos-servico', carregar: () => import('../telas/tipos-servico.js'), acesso: 'dono', menu: 'prestadores', menuTipo: 'dono', titulo: 'Tipos de serviço', extras: { escopo: 'dono' } },
   { padrao: '/dono/tipos-servico/area/:nome', carregar: () => import('../telas/tipos-servico.js'), acesso: 'dono', menu: 'prestadores', menuTipo: 'dono', titulo: 'Serviços do equipamento', extras: { escopo: 'dono' } },
@@ -203,6 +204,7 @@ export function itensDoMenu(s, tipo = 'principal') {
       { id: 'contas', rotulo: 'Contas', href: '#/dono/contas' },
       { id: 'pedidos', rotulo: 'Pedidos', href: '#/dono/pedidos' },
       { id: 'prestadores', rotulo: 'Prestadores', href: '#/dono/prestadores' },
+      { id: 'propagandas', rotulo: 'Propaganda', href: '#/dono/propagandas' },
       // Pacote 53: conta que também tem empresa (administrador e dono) volta ao app dela por aqui.
       ...(s?.papel ? [{ id: 'meu-app', rotulo: 'Meu app', href: '#/' }] : []),
     ];

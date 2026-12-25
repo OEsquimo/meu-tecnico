@@ -10,12 +10,12 @@
 //   * devolvem erros já traduzidos (ver erros.js).
 // =============================================================================
 
-import { AGORA } from './banco-comum.js';
+import { AGORA, somar } from './banco-comum.js';
 import { ErroApp } from './erros.js';
 import { iniciarProgresso, concluirProgresso } from './progresso.js';
 import { TIMEOUT_REDE_MS } from './constantes.js';
 
-export { AGORA };
+export { AGORA, somar };
 
 let adaptador = null;
 let tempoLimiteMs = TIMEOUT_REDE_MS;

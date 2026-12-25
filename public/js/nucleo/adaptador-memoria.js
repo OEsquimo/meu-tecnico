@@ -10,7 +10,7 @@
 // regras estão certas (isso exige o emulador do Firebase — ver testes/).
 // =============================================================================
 
-import { AGORA, ehAgora, ehObjetoSimples, clonar, gerarId, segmentos, OPERADORES } from './banco-comum.js';
+import { AGORA, ehAgora, ehSomar, ehObjetoSimples, clonar, gerarId, segmentos, OPERADORES } from './banco-comum.js';
 
 /** Cria um erro parecido com os do Firebase (tem .code) para testar o tratamento de erros. */
 function erroComCodigo(codigo, mensagem) {
@@ -43,14 +43,17 @@ function atendeFiltro(valorDoc, operador, valorFiltro) {
 }
 
 /** Troca AGORA pela data atual e copia tudo. */
-function resolverValores(valor, agora) {
+function resolverValores(valor, agora, anterior = null) {
+  if (ehSomar(valor)) return valor.n;
   if (ehAgora(valor)) return new Date(agora.getTime());
   if (valor instanceof Date) return new Date(valor.getTime());
   if (Array.isArray(valor)) return valor.map((x) => resolverValores(x, agora));
   if (ehObjetoSimples(valor)) {
     const saida = {};
     for (const [k, v] of Object.entries(valor)) {
-      if (v !== undefined) saida[k] = resolverValores(v, agora);
+      if (v === undefined) continue;
+      // Pacote 89: no nível de cima de um documento existente, "somar" soma ao que já está gravado
+      saida[k] = ehSomar(v) ? (Number(anterior?.[k]) || 0) + v.n : resolverValores(v, agora);
     }
     return saida;
   }
@@ -158,9 +161,9 @@ export function criarAdaptadorMemoria({ chaveArmazenamento = null } = {}) {
           copia.delete(op.caminho);
         } else if (op.tipo === 'atualizar') {
           if (!existe) throw erroComCodigo('not-found', `Documento não existe: ${op.caminho}`);
-          copia.set(op.caminho, { ...copia.get(op.caminho), ...resolverValores(op.dados, agora) });
+          copia.set(op.caminho, { ...copia.get(op.caminho), ...resolverValores(op.dados, agora, copia.get(op.caminho)) });
         } else if (op.tipo === 'mesclar') {
-          copia.set(op.caminho, { ...(copia.get(op.caminho) || {}), ...resolverValores(op.dados, agora) });
+          copia.set(op.caminho, { ...(copia.get(op.caminho) || {}), ...resolverValores(op.dados, agora, copia.get(op.caminho)) });
         } else {
           copia.set(op.caminho, resolverValores(op.dados, agora));
         }

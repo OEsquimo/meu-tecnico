@@ -8,13 +8,14 @@
 // Recebe o SDK já carregado (ver firebase.js) para ser fácil de testar.
 // =============================================================================
 
-import { ehAgora, ehObjetoSimples } from './banco-comum.js';
+import { ehAgora, ehSomar, ehObjetoSimples } from './banco-comum.js';
 
 export function criarAdaptadorFirestore(db, f) {
   /** App -> Firestore */
   function paraBanco(valor) {
     if (valor === undefined) return undefined;
     if (ehAgora(valor)) return f.serverTimestamp();
+    if (ehSomar(valor)) return f.increment(valor.n);
     if (valor instanceof Date) return f.Timestamp.fromDate(valor);
     if (Array.isArray(valor)) return valor.map((x) => {
       const convertido = paraBanco(x);
