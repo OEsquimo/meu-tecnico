@@ -42,9 +42,8 @@ export default async function montar(ctx) {
     const itens = filtrarOrcamentos(lista, filtro, termo);
     const contagem = contarPorFiltro(lista, termo);
     const areaFiltros = raiz.querySelector('[data-filtros]');
-    if (areaFiltros) areaFiltros.innerHTML = String(html`${FILTROS_DO_ORCAMENTO.map((f) => botao({
-      texto: `${f.rotulo} ${contagem[f.id]}`, pequeno: true, acao: 'filtro', dados: { filtro: f.id }, variante: f.id === filtro ? 'primario' : 'secundario',
-    }))}`);
+    // Mesmos botões de filtro da lista de Serviços (uma linha que rola, nome inteiro, sem espremer).
+    if (areaFiltros) areaFiltros.innerHTML = String(html`${FILTROS_DO_ORCAMENTO.map((f) => html`<button type="button" class="filtro-servico ${f.id === filtro ? 'filtro-servico--ativo' : ''}" data-acao="filtro" data-filtro="${f.id}" aria-pressed="${f.id === filtro}">${f.rotulo} ${contagem[f.id]}</button>`)}`);
     area.innerHTML = String(lista.length === 0
       ? estadoVazio({ icone: 'dinheiro', titulo: 'Nenhum orçamento ainda', texto: 'Toque em "Novo orçamento" para montar o primeiro. Ele pode ser enviado pelo WhatsApp ou em PDF.' })
       : itens.length === 0
@@ -57,7 +56,7 @@ export default async function montar(ctx) {
     <div class="pilha">
       ${botao({ texto: 'Novo orçamento', iconeNome: 'dinheiro', href: '#/ferramentas/orcamento/novo', bloco: true })}
       ${lista.length > 0 && html`<input class="campo__entrada" type="search" data-busca placeholder="Buscar por cliente" maxlength="60" autocomplete="off" aria-label="Buscar por cliente" />`}
-      ${lista.length > 0 && html`<div class="chips chips--linha" data-filtros></div>`}
+      ${lista.length > 0 && html`<div class="filtros-servico" role="group" aria-label="Situação dos orçamentos" data-filtros></div>`}
       <div data-lista></div>
     </div>`);
   if (lista.length > 0) {

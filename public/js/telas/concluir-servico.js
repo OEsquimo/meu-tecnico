@@ -229,7 +229,7 @@ export default async function montar(ctx) {
             </div>
           </details>` : ''}
 
-        ${botao({ texto: 'Concluir serviço', tipo: 'submit', iconeNome: 'check', bloco: true })}
+        <div class="barra-fixa">${botao({ texto: 'Concluir serviço', tipo: 'submit', iconeNome: 'check', bloco: true })}</div>
       </form>`);
 
     const form = raiz.querySelector('#form-concluir');

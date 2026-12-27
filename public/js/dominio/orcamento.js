@@ -254,7 +254,7 @@ export function linhasDeCondicoes(o) {
 }
 
 /** Texto do orçamento para o WhatsApp do cliente. */
-export function mensagemDoOrcamento(o, { empresa = '', chavePix = '' } = {}) {
+export function mensagemDoOrcamento(o, { empresa = '' } = {}) {
   const nome = String(o?.cliente?.nome ?? '').split(' ')[0] || 'tudo bem';
   const linhas = [`Olá, ${nome}! Segue o orçamento ${o.numero}${empresa ? ` da ${empresa}` : ''}.`, ''];
   if (o.equipamentoTexto) linhas.push(`🔧 ${o.equipamentoTexto}`, '');
@@ -266,7 +266,6 @@ export function mensagemDoOrcamento(o, { empresa = '', chavePix = '' } = {}) {
   if (t.descontoCentavos > 0) linhas.push(`Desconto: − ${formatarReais(t.descontoCentavos)}`);
   linhas.push('', `*Total: ${formatarReais(t.totalCentavos)}*`, '');
   for (const l of linhasDeCondicoes(o)) linhas.push(`${l.rotulo}: ${l.texto}`);
-  if (chavePix) linhas.push(`Chave Pix: ${chavePix}`);
   linhas.push('', 'Qualquer dúvida, é só responder esta mensagem.');
   return linhas.join('\n');
 }
@@ -330,12 +329,11 @@ export function situacaoParaOCliente({ validoAte = '', decisao = '' } = {}, hoje
 }
 
 /** Mensagem curta do WhatsApp quando há link (o orçamento completo está na página; o PDF vai à parte, pelo ⋮). */
-export function mensagemDoOrcamentoComLink(o, { empresa = '', chavePix = '', link = '' } = {}) {
+export function mensagemDoOrcamentoComLink(o, { empresa = '', link = '' } = {}) {
   const nome = String(o?.cliente?.nome ?? '').split(' ')[0] || 'tudo bem';
   const t = totaisDoOrcamento(o.itens, o.descontoCentavos);
   const linhas = [`Olá, ${nome}! Segue o orçamento ${o.numero}${empresa ? ` da ${empresa}` : ''}.`, '', `*Total: ${formatarReais(t.totalCentavos)}*`];
   if (o.validoAte) linhas.push(`Válido até ${formatarDataBR(o.validoAte)}.`);
   linhas.push('', 'Veja os detalhes e aprove por aqui:', link);
-  if (chavePix) linhas.push('', `Chave Pix: ${chavePix}`);
   return linhas.join('\n');
 }

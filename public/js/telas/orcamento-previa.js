@@ -52,8 +52,7 @@ export default async function montar(ctx) {
       const enviado = { ...o, validoAte, status: 'enviado' };
       // Pacote 91: manda o LINK da página do orçamento (o cliente vê, aprova ou recusa). Sem link (falha ao publicar), vai o texto completo.
       const publicado = await publicarOrcamento(enviado);
-      const chavePix = sessao.empresa?.chavePix || '';
-      const texto = publicado ? mensagemDoOrcamentoComLink(enviado, { empresa, chavePix, link: publicado.link }) : mensagemDoOrcamento(enviado, { empresa, chavePix });
+      const texto = publicado ? mensagemDoOrcamentoComLink(enviado, { empresa, link: publicado.link }) : mensagemDoOrcamento(enviado, { empresa });
       window.open(linkWhatsapp(o.cliente.whatsapp, texto), '_blank', 'noopener');
       ctx.recarregar();
     });
