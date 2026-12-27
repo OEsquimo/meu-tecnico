@@ -132,3 +132,52 @@ export async function lerLinkCurto(codigo) {
   const vencido = doc.expiraEm instanceof Date && doc.expiraEm.getTime() < Date.now();
   return { tipo: doc.tipo, empresaId: doc.empresaId || '', consulta: doc.consulta, origem: doc.origem || '', catalogo: typeof doc.catalogo === 'string' ? doc.catalogo : '', vencido };
 }
+
+
+// ---- Orçamento (Pacote 91) ---------------------------------------------------------------------------------------
+// A página pública do orçamento ("#/q/<código>") é um documento linksCurtos tipo 'orcamento': qualquer pessoa com o
+// código lê (até `expiraEm`); o cliente grava UMA decisão (aprovado/recusado) até `validade`; só o administrador atualiza o
+// conteúdo. Fica aberta 30 dias depois da validade, para o cliente ver a página "orçamento vencido".
+
+const DIAS_DEPOIS_DA_VALIDADE = 30;
+const fimDoDia = (iso) => new Date(`${iso}T23:59:59`);
+
+/**
+ * Cria (ou, se já existe `codigo`, atualiza) a página pública do orçamento. Devolve o código.
+ * @param {{empresaId:string, codigo?:string, copia:string, logo?:string, validoAte:string}} p
+ */
+export async function publicarLinkDoOrcamento({ empresaId, codigo = '', copia, logo = '', validoAte }) {
+  if (typeof copia !== 'string' || copia.length > 8000) throw new Error('Orçamento grande demais para o link.');
+  const validade = fimDoDia(validoAte);
+  const expiraEm = new Date(validade.getTime() + DIAS_DEPOIS_DA_VALIDADE * 86400000);
+  if (codigoDeLinkCurtoValido(codigo)) {
+    await gravar([operacao.atualizar(`${COLECAO}/${codigo}`, { consulta: copia, logo, validade, expiraEm })]);
+    return codigo;
+  }
+  const novo = gerarCodigoCurto();
+  await gravar([operacao.criar(`${COLECAO}/${novo}`, { tipo: 'orcamento', empresaId, consulta: copia, logo, validade, criadoEm: AGORA, expiraEm })]);
+  return novo;
+}
+
+/** Lê a página pública do orçamento: { empresaId, copia, logo, validade, decisao, decididoEm } ou null (não existe ou venceu). */
+export async function lerLinkDoOrcamento(codigo) {
+  if (!codigoDeLinkCurtoValido(codigo)) return null;
+  let doc;
+  try { doc = await ler(`${COLECAO}/${codigo}`); } catch (erro) {
+    if (ehErroDePermissao(erro)) return null;
+    throw erro;
+  }
+  if (!doc || doc.tipo !== 'orcamento' || typeof doc.consulta !== 'string') return null;
+  if (doc.expiraEm instanceof Date && doc.expiraEm.getTime() < Date.now()) return null;
+  return {
+    empresaId: doc.empresaId || '', copia: doc.consulta, logo: typeof doc.logo === 'string' ? doc.logo : '',
+    validade: doc.validade instanceof Date ? doc.validade : null, decisao: doc.decisao === 'aprovado' || doc.decisao === 'recusado' ? doc.decisao : '',
+    decididoEm: doc.decididoEm instanceof Date ? doc.decididoEm : null,
+  };
+}
+
+/** O cliente aprova ou recusa (uma vez). */
+export async function decidirNoLinkDoOrcamento(codigo, decisao) {
+  if (!codigoDeLinkCurtoValido(codigo) || !['aprovado', 'recusado'].includes(decisao)) throw new Error('Decisão inválida.');
+  await gravar([operacao.atualizar(`${COLECAO}/${codigo}`, { decisao, decididoEm: AGORA })]);
+}

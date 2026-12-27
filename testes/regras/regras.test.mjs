@@ -1770,3 +1770,57 @@ test('pacote 90: orçamentos — só o administrador da empresa lê e grava; for
   await assertFails(setDoc(doc(como(ADMIN), `empresas/${E}/orcamentoConfig/padrao`), cfg({ logo: 'data:image/jpeg;base64,' + 'A'.repeat(90001) })), 'logo grande demais');
   await assertFails(setDoc(doc(como(ADMIN), `empresas/${E}/orcamentoConfig/padrao`), cfg({ validadeDias: 0 })), 'validade mínima 1 dia');
 });
+
+// ---------------------------------------------------------------------------
+// Pacote 91 — página pública do orçamento (linksCurtos, tipo 'orcamento')
+// ---------------------------------------------------------------------------
+test('pacote 91: página pública do orçamento — administrador cria, qualquer um lê, cliente decide uma vez até a validade', async () => {
+  const pagina = (extra = {}) => ({ tipo: 'orcamento', empresaId: E, consulta: '{"v":1,"n":"ORC-261226-AB"}', logo: '', validade: dia(7), criadoEm: serverTimestamp(), expiraEm: dia(37), ...extra });
+  const caminho = 'linksCurtos/q1q1q1q1q1';
+  await assertSucceeds(setDoc(doc(como(ADMIN), caminho), pagina()));
+  await assertFails(setDoc(doc(como(TEC), 'linksCurtos/q2q2q2q2q2'), pagina()), 'técnico não cria');
+  await assertFails(setDoc(doc(anonimo(), 'linksCurtos/q3q3q3q3q3'), pagina()), 'sem login não cria');
+  await assertFails(setDoc(doc(como(OUTRO), 'linksCurtos/q4q4q4q4q4'), pagina()), 'outra empresa não cria');
+  await assertFails(setDoc(doc(como(ADMIN), 'linksCurtos/q5q5q5q5q5'), pagina({ consulta: 'x'.repeat(8001) })), 'texto grande demais');
+  await assertFails(setDoc(doc(como(ADMIN), 'linksCurtos/q6q6q6q6q6'), pagina({ expiraEm: dia(200) })), 'vale no máximo 130 dias');
+  await assertFails(setDoc(doc(como(ADMIN), 'linksCurtos/q7q7q7q7q7'), pagina({ decisao: 'aprovado' })), 'não nasce decidida');
+  await assertFails(setDoc(doc(como(ADMIN), 'linksCurtos/q8q8q8q8q8'), pagina({ logo: 'http://x.com/a.png' })), 'logo só JPEG em texto');
+  await assertFails(setDoc(doc(como(ADMIN), 'linksCurtos/q9q9q9q9q9'), pagina({ validade: 'amanhã' })), 'validade é data');
+  // leitura pública (por código), sem listar
+  await assertSucceeds(getDoc(doc(anonimo(), caminho)));
+  await assertFails(getDocs(collection(anonimo(), 'linksCurtos')));
+  // o cliente (sem login) decide UMA vez, só com decisao + decididoEm
+  await assertFails(updateDoc(doc(anonimo(), caminho), { decisao: 'talvez', decididoEm: serverTimestamp() }), 'valor inválido');
+  await assertFails(updateDoc(doc(anonimo(), caminho), { decisao: 'aprovado' }), 'precisa da hora do servidor');
+  await assertFails(updateDoc(doc(anonimo(), caminho), { decisao: 'aprovado', decididoEm: serverTimestamp(), consulta: 'outro' }), 'não muda o conteúdo');
+  await assertFails(updateDoc(doc(anonimo(), caminho), { consulta: 'outro' }), 'cliente não muda o conteúdo');
+  await assertSucceeds(updateDoc(doc(anonimo(), caminho), { decisao: 'aprovado', decididoEm: serverTimestamp() }));
+  await assertFails(updateDoc(doc(anonimo(), caminho), { decisao: 'recusado', decididoEm: serverTimestamp() }), 'só uma vez');
+  await assertFails(updateDoc(doc(como(ADMIN), caminho), { consulta: '{"v":1}', validade: dia(9), expiraEm: dia(39) }), 'decidida: nem o administrador altera');
+  // administrador atualiza o conteúdo e a validade enquanto não houve decisão
+  const outra = 'linksCurtos/r1r1r1r1r1';
+  await assertSucceeds(setDoc(doc(como(ADMIN), outra), pagina()));
+  await assertSucceeds(updateDoc(doc(como(ADMIN), outra), { consulta: '{"v":1,"n":"ORC-261226-AC"}', validade: dia(9), expiraEm: dia(39) }));
+  await assertFails(updateDoc(doc(como(TEC), outra), { consulta: 'x', validade: dia(9), expiraEm: dia(39) }), 'técnico não atualiza');
+  await assertFails(updateDoc(doc(como(OUTRO), outra), { consulta: 'x', validade: dia(9), expiraEm: dia(39) }), 'outra empresa não atualiza');
+  await assertFails(updateDoc(doc(como(ADMIN), outra), { empresaId: 'outra', validade: dia(9), expiraEm: dia(39) }), 'não troca a empresa');
+  // vencida: o cliente não decide
+  await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), 'linksCurtos/v1v1v1v1v1'), { tipo: 'orcamento', empresaId: E, consulta: '{}', validade: dia(-1), criadoEm: dia(-8), expiraEm: dia(20) }); });
+  await assertSucceeds(getDoc(doc(anonimo(), 'linksCurtos/v1v1v1v1v1')));
+  await assertFails(updateDoc(doc(anonimo(), 'linksCurtos/v1v1v1v1v1'), { decisao: 'aprovado', decididoEm: serverTimestamp() }), 'passou da validade');
+  // página que deixou de abrir
+  await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), 'linksCurtos/v2v2v2v2v2'), { tipo: 'orcamento', empresaId: E, consulta: '{}', validade: dia(-40), criadoEm: dia(-50), expiraEm: dia(-10) }); });
+  await assertFails(getDoc(doc(anonimo(), 'linksCurtos/v2v2v2v2v2')), 'depois de expiraEm não abre');
+  // os outros tipos de link continuam sem alteração
+  await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), 'linksCurtos/h2h2h2h2h2'), { tipo: 'horarios', empresaId: E, consulta: 'e=Frio', criadoEm: dia(0), expiraEm: dia(8) }); });
+  await assertFails(updateDoc(doc(anonimo(), 'linksCurtos/h2h2h2h2h2'), { decisao: 'aprovado', decididoEm: serverTimestamp() }));
+  await assertFails(updateDoc(doc(como(ADMIN), 'linksCurtos/h2h2h2h2h2'), { consulta: 'outra' }));
+
+  // orçamento do administrador aceita os campos novos
+  const orc = { numero: 'ORC-261226-AB', status: 'enviado', cliente: { id: '', nome: 'Maria', whatsapp: '5511988881234', endereco: null, referencia: '' }, equipamentoTexto: '', aparelhoId: '', aparelhosPedido: [], itens: [{ descricao: 'X', quantidade: 1, valorCentavos: 100 }], descontoCentavos: 0, totalCentavos: 100, condicoes: { validadeDias: 7, pagamento: '', prazo: '', garantia: '', observacoes: '' }, validoAte: '2027-01-02', autorizou: false, autorUid: ADMIN, criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), codigoLink: 'q1q1q1q1q1' };
+  await assertSucceeds(setDoc(doc(como(ADMIN), `empresas/${E}/orcamentos/o91`), orc));
+  await assertSucceeds(updateDoc(doc(como(ADMIN), `empresas/${E}/orcamentos/o91`), { status: 'aprovado', decididoPor: 'cliente', visto: false, decididoEm: serverTimestamp(), atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(doc(como(ADMIN), `empresas/${E}/orcamentos/o91`), { decididoPor: 'robô' }));
+  await assertFails(updateDoc(doc(como(ADMIN), `empresas/${E}/orcamentos/o91`), { visto: 'sim' }));
+  await assertFails(updateDoc(doc(como(ADMIN), `empresas/${E}/orcamentos/o91`), { codigoLink: 'longo-demais-para-ser-um-codigo' }));
+});

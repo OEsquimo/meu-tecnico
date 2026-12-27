@@ -29,6 +29,7 @@ export const ROTAS = [
   { padrao: '/horarios', carregar: () => import('../telas/horarios-cliente.js'), acesso: 'publico', permiteLogado: true, menu: null, titulo: 'Escolher dia e horário' },
   { padrao: '/h/:codigo', carregar: () => import('../telas/horarios-cliente.js'), acesso: 'publico', permiteLogado: true, menu: null, titulo: 'Escolher dia e horário' },
   { padrao: '/btu', carregar: () => import('../telas/btu.js'), acesso: 'publico', permiteLogado: true, menu: null, titulo: 'Calculadora de BTUs', extras: { cliente: true } },
+  { padrao: '/q/:codigo', carregar: () => import('../telas/orcamento-cliente.js'), acesso: 'publico', permiteLogado: true, menu: null, titulo: 'Seu orçamento' },
   { padrao: '/b/:codigo', carregar: () => import('../telas/btu.js'), acesso: 'publico', permiteLogado: true, menu: null, titulo: 'Calculadora de BTUs', extras: { cliente: true } },
   { padrao: '/m/:codigo', carregar: () => import('../telas/mapa-curto.js'), acesso: 'publico', permiteLogado: true, menu: null, titulo: 'Abrir o mapa' },
   { padrao: '/privacidade', carregar: () => import('../telas/documento-legal.js'), acesso: 'publico', permiteLogado: true, menu: null, titulo: 'Privacidade', extras: { documento: 'privacidade' } },

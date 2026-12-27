@@ -10,7 +10,7 @@ import { mostrarFalha } from './_auxiliar-admin.js';
 import { empresaId } from '../nucleo/sessao.js';
 import { formatarReais } from '../dominio/dinheiro.js';
 import { formatarDataBR } from '../dominio/datas.js';
-import { listarOrcamentos } from '../servicos/orcamentos.js';
+import { listarOrcamentos, sincronizarDecisoes } from '../servicos/orcamentos.js';
 import { FILTROS_DO_ORCAMENTO, filtrarOrcamentos, contarPorFiltro, situacaoDoOrcamento, ROTULO_DA_SITUACAO, TOM_DA_SITUACAO, resumoDosItens, milissegundos } from '../dominio/orcamento.js';
 import { acoesDoOrcamento } from './_orcamento-acoes.js';
 
@@ -18,9 +18,11 @@ export default async function montar(ctx) {
   const { raiz } = ctx;
   mostrar(raiz, html`${cabecalho({ titulo: 'Orçamento', voltarPara: '#/ferramentas' })}${esqueletos(3)}`);
   let lista;
-  try { lista = await listarOrcamentos(empresaId()); } catch (erro) { if (ctx.ativo()) mostrarFalha(raiz, erro, ctx.recarregar); return; }
+  // Pacote 91: traz o que o cliente já aprovou ou recusou pelo link
+  try { lista = await listarOrcamentos(empresaId()); lista = await sincronizarDecisoes(empresaId(), lista).catch(() => lista); } catch (erro) { if (ctx.ativo()) mostrarFalha(raiz, erro, ctx.recarregar); return; }
   if (!ctx.ativo()) return;
-  let filtro = 'aberto';
+  const pedido = ctx.consulta?.get('filtro');
+  let filtro = FILTROS_DO_ORCAMENTO.some((f) => f.id === pedido) ? pedido : 'aberto';
   let termo = '';
 
   const dataDoCartao = (o) => { const ms = milissegundos(o.atualizadoEm || o.criadoEm); return ms ? formatarDataBR(new Date(ms).toISOString().slice(0, 10)) : ''; };
