@@ -9,14 +9,14 @@ import { html, mostrar, aoClicar, comCarregando, toast, mostrarErro } from '../n
 import { cabecalho, botao, esqueletos, selo } from '../nucleo/componentes.js';
 import { mostrarFalha } from './_auxiliar-admin.js';
 import { empresaId, sessao } from '../nucleo/sessao.js';
-import { buscarOrcamento, marcarEnviado, lerConfigOrcamento } from '../servicos/orcamentos.js';
-import { formatarReais } from '../dominio/dinheiro.js';
+import { buscarOrcamento, marcarEnviado, marcarVisto, lerConfigOrcamento } from '../servicos/orcamentos.js';
 import { formatarDataBR } from '../dominio/datas.js';
-import { formatarTelefone } from '../dominio/telefone.js';
 import { linhaDoEndereco } from '../dominio/endereco.js';
 import { linkWhatsapp } from '../dominio/whatsapp.js';
 import { pedidoNaConsulta } from '../dominio/link-horarios.js';
-import { totaisDoOrcamento, linhasDeCondicoes, mensagemDoOrcamento, situacaoDoOrcamento, ROTULO_DA_SITUACAO, TOM_DA_SITUACAO, milissegundos, validarOrcamento } from '../dominio/orcamento.js';
+import { mensagemDoOrcamento, mensagemDoOrcamentoComLink, situacaoDoOrcamento, ROTULO_DA_SITUACAO, TOM_DA_SITUACAO, milissegundos, validarOrcamento } from '../dominio/orcamento.js';
+import { folhaDoOrcamento } from './_orcamento-folha.js';
+import { publicarOrcamento } from './_orcamento-link.js';
 import { acoesDoOrcamento } from './_orcamento-acoes.js';
 
 export default async function montar(ctx) {
@@ -27,10 +27,10 @@ export default async function montar(ctx) {
   try { [o, config] = await Promise.all([buscarOrcamento(empresaId(), params.id), lerConfigOrcamento(empresaId()).catch(() => ({ logo: '' }))]); } catch (erro) { if (ctx.ativo()) mostrarFalha(raiz, erro, ctx.recarregar); return; }
   if (!ctx.ativo()) return;
   if (!o) { ctx.ir('/ferramentas/orcamento', { substituir: true }); return; }
+  if (o.visto === false) marcarVisto(empresaId(), o.id).catch(() => {}); // Pacote 91: abriu o orçamento que o cliente decidiu
 
   const empresa = sessao.empresa?.nome || '';
   const s = situacaoDoOrcamento(o);
-  const t = totaisDoOrcamento(o.itens, o.descontoCentavos);
   const ms = milissegundos(o.criadoEm) || Date.now();
   const emitido = formatarDataBR(new Date(ms).toISOString().slice(0, 10));
   const endereco = o.cliente?.endereco ? linhaDoEndereco(o.cliente.endereco) : '';
@@ -38,23 +38,8 @@ export default async function montar(ctx) {
   mostrar(raiz, html`
     ${cabecalho({ titulo: 'Prévia', voltarPara: `#/ferramentas/orcamento/${o.id}`, acaoDireita: botao({ soIcone: true, iconeNome: 'mais-opcoes', variante: 'fantasma', acao: 'menu', rotulo: 'Mais opções' }) })}
     <div class="pilha">
-      <article class="orcamento-folha" aria-label="Orçamento ${o.numero}">
-        <header class="orcamento-folha__topo">
-          ${config.logo ? html`<img class="orcamento-folha__logo" src="${config.logo}" alt="Logo da empresa" />` : ''}
-          <div class="expande"><strong>${empresa}</strong></div>
-          <div class="orcamento-folha__numero"><strong>ORÇAMENTO</strong><br />${o.numero}<br /><span class="texto-suave">${emitido}</span></div>
-        </header>
-        <p class="orcamento-folha__linha"><span class="texto-suave">Cliente</span><br /><strong>${o.cliente?.nome}</strong>${o.cliente?.whatsapp ? html`<br />${formatarTelefone(o.cliente.whatsapp)}` : ''}${endereco ? html`<br />${endereco}` : ''}</p>
-        ${o.equipamentoTexto && html`<p class="orcamento-folha__linha"><span class="texto-suave">Área e equipamento</span><br />${o.equipamentoTexto}</p>`}
-        <table class="tabela orcamento-tabela">
-          <thead><tr><th>Descrição</th><th>Qtd</th><th>Valor</th><th>Total</th></tr></thead>
-          <tbody>${o.itens.map((i) => html`<tr><td>${i.descricao}</td><td>${i.quantidade}</td><td>${formatarReais(i.valorCentavos)}</td><td>${formatarReais(i.quantidade * i.valorCentavos)}</td></tr>`)}</tbody>
-        </table>
-        ${t.descontoCentavos > 0 && html`<p class="orcamento-folha__soma"><span>Desconto</span><span>− ${formatarReais(t.descontoCentavos)}</span></p>`}
-        <p class="orcamento-folha__soma orcamento-folha__soma--total"><strong>Total</strong><strong>${formatarReais(t.totalCentavos)}</strong></p>
-        <dl class="orcamento-folha__condicoes">${linhasDeCondicoes(o).map((l) => html`<dt>${l.rotulo}</dt><dd>${l.texto}</dd>`)}</dl>
-      </article>
-      <p>${selo(ROTULO_DA_SITUACAO[s], TOM_DA_SITUACAO[s])}</p>
+      ${folhaDoOrcamento(o, { empresa, logo: config.logo, emitido, mostrarContato: true, endereco })}
+      <p>${selo(ROTULO_DA_SITUACAO[s], TOM_DA_SITUACAO[s])}${o.decididoPor === 'cliente' && o.decididoEm ? html` <span class="texto-suave">pelo cliente em ${formatarDataBR(new Date(milissegundos(o.decididoEm)).toISOString().slice(0, 10))}</span>` : ''}</p>
       ${botao({ texto: 'Enviar pelo WhatsApp', iconeNome: 'whatsapp', bloco: true, acao: 'enviar' })}
       ${s === 'aprovado' && botao({ texto: 'Agendar serviço', iconeNome: 'check', bloco: true, variante: 'secundario', acao: 'agendar' })}
     </div>`);
@@ -64,7 +49,11 @@ export default async function montar(ctx) {
     if (!r.valido) { toast(r.erros.whatsapp || r.erros.itens || 'Complete o orçamento antes de enviar.', 'erro'); ctx.ir(`/ferramentas/orcamento/${o.id}`); return; }
     await comCarregando(el, async () => {
       const validoAte = await marcarEnviado(empresaId(), o);
-      const texto = mensagemDoOrcamento({ ...o, validoAte, status: 'enviado' }, { empresa, chavePix: sessao.empresa?.chavePix || '' });
+      const enviado = { ...o, validoAte, status: 'enviado' };
+      // Pacote 91: manda o LINK da página do orçamento (o cliente vê, aprova ou recusa). Sem link (falha ao publicar), vai o texto completo.
+      const publicado = await publicarOrcamento(enviado);
+      const chavePix = sessao.empresa?.chavePix || '';
+      const texto = publicado ? mensagemDoOrcamentoComLink(enviado, { empresa, chavePix, link: publicado.link }) : mensagemDoOrcamento(enviado, { empresa, chavePix });
       window.open(linkWhatsapp(o.cliente.whatsapp, texto), '_blank', 'noopener');
       ctx.recarregar();
     });

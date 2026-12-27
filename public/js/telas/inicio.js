@@ -14,6 +14,7 @@ import { html, mostrar, aoClicar, confirmar, comCarregando, toast, mostrarErro }
 import { cabecalho, botao, aviso, estadoVazio, esqueletos } from '../nucleo/componentes.js';
 import { tecnicosParaAtribuir } from '../servicos/equipe.js';
 import { listarCompromissos } from '../servicos/compromissos.js';
+import { decisoesNaoVistas } from '../servicos/orcamentos.js';
 import { pendentesDeHojeEAmanha } from '../dominio/compromissos.js';
 import { lerRascunho } from '../dominio/rascunho-cliente.js';
 import { regrasDaEmpresa } from '../dominio/expediente.js';
@@ -118,6 +119,21 @@ export default async function montar(ctx) {
     } catch { return ''; }
   }
 
+  /** Pacote 91: orçamentos que o cliente aprovou ou recusou pelo link e o administrador ainda não abriu (se falhar, some). */
+  async function faixaDeOrcamentos() {
+    try {
+      const novos = await decisoesNaoVistas(usuario.empresaId);
+      if (novos.length === 0) return '';
+      const aprovados = novos.filter((o) => o.status === 'aprovado');
+      const alvo = novos.length === 1 ? `#/ferramentas/orcamento/${novos[0].id}/previa` : '#/ferramentas/orcamento?filtro=todos';
+      const titulo = novos.length === 1
+        ? `${novos[0].cliente?.nome || 'O cliente'} ${novos[0].status === 'aprovado' ? 'aprovou' : 'recusou'} o orçamento`
+        : `${novos.length} orçamentos respondidos pelos clientes`;
+      const texto = novos.length === 1 ? `${novos[0].numero}. Toque para abrir${novos[0].status === 'aprovado' ? ' e agendar o serviço' : ''}.` : `${aprovados.length} aprovado${aprovados.length === 1 ? '' : 's'}, ${novos.length - aprovados.length} recusado${novos.length - aprovados.length === 1 ? '' : 's'}. Toque para ver.`;
+      return avisoLink(alvo, aprovados.length ? 'verde' : 'amarelo', titulo, texto);
+    } catch { return ''; }
+  }
+
   async function carregarAdmin() {
     const agora = new Date();
     const hoje = inicioDoDia(agora);
@@ -162,12 +178,13 @@ export default async function montar(ctx) {
     // Atrasados = antes de hoje OU hoje com horário que já passou.
     const totalAtrasados = atrasados.length + doDia.filter((s) => estaAtrasado(s, agora)).length;
 
-    const faixaCompromissos = await faixaDeCompromissos(agora);
+    const [faixaCompromissos, faixaOrcamentos] = await Promise.all([faixaDeCompromissos(agora), faixaDeOrcamentos()]);
     if (!ctx.ativo()) return;
     mostrar(raiz, html`
       ${topo}
       <div class="pilha">
         ${avisosDoAdmin(totalAtrasados)}
+        ${faixaOrcamentos}
         ${cartaoDoRascunho()}
         ${faixaCompromissos}
         ${blocoProximo(proximo, visitasHoje)}

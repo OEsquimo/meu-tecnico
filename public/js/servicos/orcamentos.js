@@ -5,6 +5,7 @@
 // =============================================================================
 
 import { ler, listar, gravar, operacao as op, novoId, AGORA } from '../nucleo/banco.js';
+import { lerLinkDoOrcamento } from './links-curtos.js';
 import { CONDICOES_PADRAO, gerarNumeroDoOrcamento, validadeAte, validarOrcamento } from '../dominio/orcamento.js';
 
 const caminhoO = (empresaId) => `empresas/${empresaId}/orcamentos`;
@@ -43,16 +44,57 @@ export async function salvarRascunho(empresaId, { id = null, dados, autorizou = 
 }
 
 /** Marca como enviado (ao tocar em "Enviar pelo WhatsApp"). A validade começa a contar na primeira vez que é enviado. */
-export async function marcarEnviado(empresaId, o) {
+export async function marcarEnviado(empresaId, o, { codigoLink = '' } = {}) {
   const campos = { status: 'enviado', enviadoEm: AGORA, atualizadoEm: AGORA };
+  if (codigoLink) campos.codigoLink = codigoLink;
   if (o.status !== 'enviado' || !o.validoAte) campos.validoAte = validadeAte(o.condicoes?.validadeDias);
   await gravar([op.atualizar(`${caminhoO(empresaId)}/${o.id}`, campos)]);
   return campos.validoAte || o.validoAte;
 }
 
-/** "Marcar como aprovado" / "Marcar como recusado": a resposta do cliente (por enquanto registrada pelo administrador). */
+/** Guarda o código da página pública no orçamento (a primeira vez que o link é criado). */
+export async function guardarCodigoDoLink(empresaId, id, codigoLink) {
+  await gravar([op.atualizar(`${caminhoO(empresaId)}/${id}`, { codigoLink, atualizadoEm: AGORA })]);
+}
+
+/** Marca como visto o aviso de "o cliente aprovou/recusou". */
+export async function marcarVisto(empresaId, id) {
+  await gravar([op.atualizar(`${caminhoO(empresaId)}/${id}`, { visto: true })]);
+}
+
+/**
+ * Pacote 91: olha a página pública dos orçamentos ENVIADOS e, se o cliente já aprovou ou recusou, passa o orçamento para
+ * aprovado/recusado (com `decididoPor: 'cliente'` e `visto: false`, que gera o aviso no Início). Devolve a lista já atualizada.
+ * Qualquer falha de leitura de um link é ignorada (o orçamento continua "enviado").
+ */
+export async function sincronizarDecisoes(empresaId, lista) {
+  const enviados = lista.filter((o) => o.status === 'enviado' && o.codigoLink);
+  if (enviados.length === 0) return lista;
+  const respostas = await Promise.all(enviados.map((o) => lerLinkDoOrcamento(o.codigoLink).catch(() => null)));
+  const mudou = new Map();
+  const ops = [];
+  enviados.forEach((o, i) => {
+    const r = respostas[i];
+    if (!r?.decisao) return;
+    ops.push(op.atualizar(`${caminhoO(empresaId)}/${o.id}`, { status: r.decisao, decididoEm: AGORA, decididoPor: 'cliente', visto: false, atualizadoEm: AGORA }));
+    mudou.set(o.id, { ...o, status: r.decisao, decididoPor: 'cliente', visto: false, decididoEm: r.decididoEm || new Date() });
+  });
+  if (ops.length === 0) return lista;
+  await gravar(ops).catch(() => { mudou.clear(); });
+  return lista.map((o) => mudou.get(o.id) || o);
+}
+
+/** Orçamentos que o cliente decidiu e o administrador ainda não viu (para o aviso do Início). Sincroniza antes. */
+export async function decisoesNaoVistas(empresaId) {
+  const enviados = await listar(caminhoO(empresaId), { onde: [['status', '==', 'enviado']] });
+  await sincronizarDecisoes(empresaId, enviados);
+  const naoVistos = await listar(caminhoO(empresaId), { onde: [['visto', '==', false]] });
+  return naoVistos.filter((o) => o.decididoPor === 'cliente' && (o.status === 'aprovado' || o.status === 'recusado'));
+}
+
+/** "Marcar como aprovado" / "Marcar como recusado": resposta do cliente que chegou por fora do link (por telefone, por exemplo). */
 export async function decidirOrcamento(empresaId, id, status) {
-  await gravar([op.atualizar(`${caminhoO(empresaId)}/${id}`, { status, decididoEm: AGORA, atualizadoEm: AGORA })]);
+  await gravar([op.atualizar(`${caminhoO(empresaId)}/${id}`, { status, decididoEm: AGORA, decididoPor: 'admin', atualizadoEm: AGORA })]);
 }
 
 /** Renovar validade: novo prazo contado de hoje e volta para "enviado". */

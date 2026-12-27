@@ -301,6 +301,11 @@ export function linkCurtoDeHorarios(base, codigo) {
   return `${base}#/h/${codigo}`;
 }
 
+/** Pacote 91: link curto do orçamento que o cliente abre para ver e aprovar. */
+export function linkCurtoDoOrcamento(base, codigo) {
+  return `${base}#/q/${codigo}`;
+}
+
 /** Link curto do pedido do cliente (abre o Agendar já preenchido, só para o administrador). */
 export function linkCurtoDoPedido(base, codigo) {
   return `${base}#/p/${codigo}`;

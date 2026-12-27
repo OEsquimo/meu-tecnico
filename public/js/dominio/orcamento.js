@@ -276,3 +276,66 @@ export function nomeDoPdf(o) {
   const cliente = String(o?.cliente?.nome ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30);
   return `Orcamento-${o?.numero || 'novo'}${cliente ? `-${cliente}` : ''}.pdf`;
 }
+
+
+// =============================================================================
+// PÁGINA PÚBLICA DO ORÇAMENTO (Pacote 91)
+// =============================================================================
+// O cliente abre "#/q/<código>" sem login. O que ele vê é uma CÓPIA guardada no link curto (linksCurtos, tipo 'orcamento'):
+// nome do cliente, equipamento, itens, total, condições e o WhatsApp DA EMPRESA. Nunca o telefone nem o endereço do cliente.
+// A cópia usa chaves curtas para caber no limite do link (8.000 letras).
+
+/** Limite do texto da cópia pública (o mesmo das regras do Firestore). */
+export const LIMITE_COPIA_PUBLICA = 8000;
+
+/** Texto (JSON) da cópia pública do orçamento. */
+export function copiaPublicaDoOrcamento(o, { empresa = '', telefone = '', emitidoEm = '' } = {}) {
+  const c = o.condicoes || {};
+  return JSON.stringify({
+    v: 1, n: o.numero, e: texto(empresa, 100), t: String(telefone || '').replace(/\D/g, '').slice(0, 15), c: texto(o.cliente?.nome, LIMITES.nome),
+    q: texto(o.equipamentoTexto, LIMITES.equipamento),
+    i: (o.itens || []).map((i) => [texto(i.descricao, LIMITES.descricao), i.quantidade, i.valorCentavos]),
+    d: o.descontoCentavos || 0, tt: o.totalCentavos || 0,
+    k: [texto(c.pagamento, LIMITES.condicao), texto(c.prazo, LIMITES.condicao), texto(c.garantia, LIMITES.condicao), texto(c.observacoes, LIMITES.observacoes)],
+    va: o.validoAte || '', em: emitidoEm || '',
+  });
+}
+
+/** Lê a cópia pública (vem da internet: confere tudo). Devolve um objeto no formato do orçamento, ou null se estiver estragada. */
+export function orcamentoDaCopiaPublica(json) {
+  let d;
+  try { d = JSON.parse(json); } catch { return null; }
+  if (!d || d.v !== 1 || typeof d.n !== 'string' || !/^ORC-\d{6}-[A-Z]{2}$/.test(d.n) || !Array.isArray(d.i) || d.i.length > LIMITES.itens) return null;
+  const inteiro = (n, max) => (Number.isInteger(n) && n >= 0 && n <= max ? n : null);
+  const itens = [];
+  for (const x of d.i) {
+    if (!Array.isArray(x)) return null;
+    const quantidade = inteiro(x[1], LIMITES.quantidadeMaxima); const valorCentavos = inteiro(x[2], LIMITES.valorMaximoCentavos);
+    if (quantidade === null || valorCentavos === null) return null;
+    itens.push({ descricao: texto(x[0], LIMITES.descricao), quantidade, valorCentavos });
+  }
+  const k = Array.isArray(d.k) ? d.k : [];
+  return {
+    numero: d.n, empresa: texto(d.e, 100), telefone: String(d.t ?? '').replace(/\D/g, '').slice(0, 15), cliente: { nome: texto(d.c, LIMITES.nome) },
+    equipamentoTexto: texto(d.q, LIMITES.equipamento), itens, descontoCentavos: inteiro(d.d, LIMITES.valorMaximoCentavos) ?? 0, totalCentavos: inteiro(d.tt, LIMITES.valorMaximoCentavos) ?? 0,
+    condicoes: { pagamento: texto(k[0], LIMITES.condicao), prazo: texto(k[1], LIMITES.condicao), garantia: texto(k[2], LIMITES.condicao), observacoes: texto(k[3], LIMITES.observacoes) },
+    validoAte: ehISOValido(d.va) ? d.va : '', emitidoEm: ehISOValido(d.em) ? d.em : '',
+  };
+}
+
+/** Situação que o cliente vê: 'aberto' | 'aprovado' | 'recusado' | 'vencido' (decidido vale mais que vencido). */
+export function situacaoParaOCliente({ validoAte = '', decisao = '' } = {}, hoje = hojeISO()) {
+  if (decisao === 'aprovado' || decisao === 'recusado') return decisao;
+  return validoAte && validoAte < hoje ? 'vencido' : 'aberto';
+}
+
+/** Mensagem curta do WhatsApp quando há link (o orçamento completo está na página; o PDF vai à parte, pelo ⋮). */
+export function mensagemDoOrcamentoComLink(o, { empresa = '', chavePix = '', link = '' } = {}) {
+  const nome = String(o?.cliente?.nome ?? '').split(' ')[0] || 'tudo bem';
+  const t = totaisDoOrcamento(o.itens, o.descontoCentavos);
+  const linhas = [`Olá, ${nome}! Segue o orçamento ${o.numero}${empresa ? ` da ${empresa}` : ''}.`, '', `*Total: ${formatarReais(t.totalCentavos)}*`];
+  if (o.validoAte) linhas.push(`Válido até ${formatarDataBR(o.validoAte)}.`);
+  linhas.push('', 'Veja os detalhes e aprove por aqui:', link);
+  if (chavePix) linhas.push('', `Chave Pix: ${chavePix}`);
+  return linhas.join('\n');
+}

@@ -9,6 +9,7 @@ import { empresaId, sessao } from '../nucleo/sessao.js';
 import { duplicarOrcamento, excluirOrcamento, renovarOrcamento, decidirOrcamento } from '../servicos/orcamentos.js';
 import { situacaoDoOrcamento } from '../dominio/orcamento.js';
 import { compartilharPdfDoOrcamento } from './_orcamento-pdf.js';
+import { publicarOrcamento } from './_orcamento-link.js';
 
 /**
  * Abre o menu do orçamento. `aoMudar` é chamado depois de qualquer mudança (a tela se redesenha);
@@ -36,7 +37,8 @@ export async function acoesDoOrcamento(o, { ctx, aoMudar, aoExcluir = null, comL
       toast('Cópia criada como rascunho.', 'sucesso');
       ctx.ir(`/ferramentas/orcamento/${id}`);
     } else if (escolha === 'renovar') {
-      await renovarOrcamento(empresaId(), o);
+      const validoAte = await renovarOrcamento(empresaId(), o);
+      if (o.codigoLink) await publicarOrcamento({ ...o, validoAte, status: 'enviado' }); // a mesma página passa a valer até a nova data
       toast('Validade renovada.', 'sucesso');
       aoMudar();
     } else if (escolha === 'aprovado' || escolha === 'recusado') {
