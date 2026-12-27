@@ -1,0 +1,278 @@
+// =============================================================================
+// ORÇAMENTO (Pacote 90) — funções puras (sem tela, sem banco), testadas em testes/unitarios/pacote90.test.mjs
+// =============================================================================
+// O administrador monta um orçamento organizado (cliente, área e equipamento, itens, desconto e condições), vê a prévia e
+// envia pelo WhatsApp (texto) ou em PDF. Dinheiro sempre em CENTAVOS. Sem login do cliente: nesta etapa o orçamento é só
+// do administrador; "aprovado/recusado" é marcado por ele depois da resposta do cliente.
+//
+// Documento guardado em empresas/{id}/orcamentos/{oid}:
+//   numero, status ('rascunho'|'enviado'|'aprovado'|'recusado'), cliente { id, nome, whatsapp, endereco, referencia },
+//   equipamentoTexto (a linha "Área e equipamento"), aparelhoId, aparelhosPedido (para o Agendar), itens [{ descricao,
+//   quantidade, valorCentavos }], descontoCentavos, totalCentavos, condicoes { validadeDias, pagamento, prazo, garantia,
+//   observacoes }, validoAte (AAAA-MM-DD), criadoEm, atualizadoEm, enviadoEm, decididoEm, autorUid.
+// "Vencido" não é gravado: é um orçamento ENVIADO cuja validade passou (situacaoDoOrcamento).
+// =============================================================================
+
+import { formatarReais } from './dinheiro.js';
+import { hojeISO, somarDias, ehISOValido, formatarDataBR } from './datas.js';
+import { normalizarWhatsappBR } from './telefone.js';
+import { linhaDoEndereco } from './endereco.js';
+import { limparAparelhosDoPedido } from './link-horarios.js';
+import { equipamentoDoAparelho, resumoDoAparelho } from './aparelhos.js';
+import { precoDoServico, ehAr, EQUIPAMENTO_AR } from './catalogo-servicos.js';
+
+export const STATUS_DO_ORCAMENTO = ['rascunho', 'enviado', 'aprovado', 'recusado'];
+export const CONDICOES_PADRAO = Object.freeze({ validadeDias: 7, pagamento: 'A combinar', prazo: 'A combinar', garantia: '' });
+export const LIMITES = Object.freeze({
+  nome: 100, equipamento: 140, descricao: 100, quantidadeMaxima: 999, valorMaximoCentavos: 100000000, itens: 40,
+  condicao: 140, observacoes: 300, validadeMaxDias: 90,
+});
+/** Tamanho máximo da logo guardada (texto "data:image/jpeg;base64,..."). */
+export const LIMITE_LOGO = 90000;
+
+const LETRAS = 'ABCDEFGHJKMNPQRSTUVWXYZ'; // sem I, L, O (confundem com 1 e 0)
+const dois = (n) => String(n).padStart(2, '0');
+
+/** "ORC-261226-A7": data (aammdd) + 2 letras sorteadas. Não depende de contador, então dois administradores nunca repetem na hora. */
+export function gerarNumeroDoOrcamento(agora = new Date(), sorteio = Math.random) {
+  const sufixo = Array.from({ length: 2 }, () => LETRAS[Math.floor(sorteio() * LETRAS.length) % LETRAS.length]).join('');
+  return `ORC-${String(agora.getFullYear()).slice(2)}${dois(agora.getMonth() + 1)}${dois(agora.getDate())}-${sufixo}`;
+}
+
+const texto = (t, max) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+
+/** Subtotal, desconto (nunca maior que o subtotal) e total, em centavos. */
+export function totaisDoOrcamento(itens, descontoCentavos = 0) {
+  const subtotalCentavos = (Array.isArray(itens) ? itens : []).reduce((t, i) => t + (Number.isInteger(i?.quantidade) && Number.isInteger(i?.valorCentavos) ? i.quantidade * i.valorCentavos : 0), 0);
+  const desconto = Number.isInteger(descontoCentavos) && descontoCentavos > 0 ? Math.min(descontoCentavos, subtotalCentavos) : 0;
+  return { subtotalCentavos, descontoCentavos: desconto, totalCentavos: subtotalCentavos - desconto };
+}
+
+/** Dia (AAAA-MM-DD) até o qual o orçamento vale, contando de hoje. */
+export const validadeAte = (dias, hoje = hojeISO()) => somarDias(hoje, Math.max(1, Math.min(LIMITES.validadeMaxDias, Number(dias) || CONDICOES_PADRAO.validadeDias)));
+
+function limparItens(lista) {
+  const itens = [];
+  for (const i of Array.isArray(lista) ? lista : []) {
+    const descricao = texto(i?.descricao, LIMITES.descricao);
+    if (!descricao) continue;
+    const quantidade = Number(i?.quantidade);
+    const valor = Number(i?.valorCentavos);
+    itens.push({
+      descricao,
+      quantidade: Number.isInteger(quantidade) && quantidade >= 1 && quantidade <= LIMITES.quantidadeMaxima ? quantidade : 1,
+      valorCentavos: Number.isInteger(valor) && valor >= 0 && valor <= LIMITES.valorMaximoCentavos ? valor : 0,
+    });
+  }
+  return itens.slice(0, LIMITES.itens);
+}
+
+function limparCondicoes(c = {}) {
+  const dias = Number(c.validadeDias);
+  return {
+    validadeDias: Number.isInteger(dias) && dias >= 1 && dias <= LIMITES.validadeMaxDias ? dias : CONDICOES_PADRAO.validadeDias,
+    pagamento: texto(c.pagamento, LIMITES.condicao),
+    prazo: texto(c.prazo, LIMITES.condicao),
+    garantia: texto(c.garantia, LIMITES.condicao),
+    observacoes: String(c.observacoes ?? '').replace(/[ \t]+/g, ' ').trim().slice(0, LIMITES.observacoes),
+  };
+}
+
+function limparCliente(c = {}) {
+  const e = c.endereco && typeof c.endereco === 'object' ? c.endereco : null;
+  const endereco = e ? Object.fromEntries(['rua', 'numero', 'complemento', 'bairro', 'cidade', 'uf'].map((k) => [k, texto(e[k], 120)])) : null;
+  return {
+    id: texto(c.id, 60),
+    nome: texto(c.nome, LIMITES.nome),
+    whatsapp: normalizarWhatsappBR(c.whatsapp ?? '') || '',
+    endereco: endereco && linhaDoEndereco(endereco) ? endereco : null,
+    referencia: texto(c.referencia, 120),
+  };
+}
+
+/**
+ * Confere e limpa o que o administrador preencheu. `paraEnviar` exige WhatsApp válido, pelo menos um item e todos os valores
+ * maiores que zero; o rascunho só exige o nome do cliente.
+ * Devolve { valido, erros: { chave: mensagem }, dados }.
+ */
+export function validarOrcamento(entrada, { paraEnviar = false } = {}) {
+  const erros = {};
+  const cliente = limparCliente(entrada?.cliente);
+  if (cliente.nome.length < 2) erros.nome = 'Escolha o cliente ou digite o nome.';
+  if (entrada?.cliente?.whatsapp && !cliente.whatsapp) erros.whatsapp = 'WhatsApp inválido. Digite com DDD, por exemplo (11) 91234-5678.';
+  const itens = limparItens(entrada?.itens);
+  const desconto = Number(entrada?.descontoCentavos);
+  const totais = totaisDoOrcamento(itens, Number.isInteger(desconto) ? desconto : 0);
+  if (Number.isInteger(desconto) && desconto > totais.subtotalCentavos && itens.length > 0) erros.desconto = 'O desconto não pode ser maior que o total dos itens.';
+  if (paraEnviar) {
+    if (!cliente.whatsapp && !erros.whatsapp) erros.whatsapp = 'Digite o WhatsApp do cliente para enviar.';
+    if (itens.length === 0) erros.itens = 'Adicione pelo menos um item.';
+    else if (itens.some((i) => i.valorCentavos <= 0)) erros.itens = 'Preencha o valor de todos os itens.';
+  }
+  const aparelhosPedido = limparAparelhosDoPedido(entrada?.aparelhosPedido);
+  const dados = {
+    cliente,
+    equipamentoTexto: texto(entrada?.equipamentoTexto, LIMITES.equipamento),
+    aparelhoId: texto(entrada?.aparelhoId, 60),
+    aparelhosPedido,
+    itens,
+    descontoCentavos: totais.descontoCentavos,
+    totalCentavos: totais.totalCentavos,
+    condicoes: limparCondicoes(entrada?.condicoes),
+  };
+  return { valido: Object.keys(erros).length === 0, erros, dados };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Situação, filtros e lista
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** 'rascunho' | 'enviado' | 'aprovado' | 'recusado' | 'vencido' (enviado com a validade vencida). */
+export function situacaoDoOrcamento(o, hoje = hojeISO()) {
+  const status = STATUS_DO_ORCAMENTO.includes(o?.status) ? o.status : 'rascunho';
+  if (status === 'enviado' && ehISOValido(o?.validoAte) && o.validoAte < hoje) return 'vencido';
+  return status;
+}
+
+export const ROTULO_DA_SITUACAO = { rascunho: 'Rascunho', enviado: 'Enviado', aprovado: 'Aprovado', recusado: 'Recusado', vencido: 'Vencido' };
+export const TOM_DA_SITUACAO = { rascunho: '', enviado: 'azul', aprovado: 'verde', recusado: 'vermelho', vencido: 'vermelho' };
+
+export const FILTROS_DO_ORCAMENTO = [
+  { id: 'aberto', rotulo: 'Em aberto', tom: 'azul', situacoes: ['rascunho', 'enviado'] },
+  { id: 'aprovados', rotulo: 'Aprovados', tom: 'verde', situacoes: ['aprovado'] },
+  { id: 'perdidos', rotulo: 'Perdidos', tom: 'vermelho', situacoes: ['recusado', 'vencido'] },
+  { id: 'todos', rotulo: 'Todos', tom: '', situacoes: null },
+];
+
+const semAcento = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/** Milissegundos de um carimbo (Date, Timestamp do Firestore ou número); 0 se não der. */
+export function milissegundos(v) {
+  if (!v) return 0;
+  if (typeof v.toMillis === 'function') return v.toMillis();
+  if (v instanceof Date) return v.getTime();
+  return Number.isFinite(v) ? v : 0;
+}
+
+export function filtrarOrcamentos(lista, filtro = 'aberto', termo = '', hoje = hojeISO()) {
+  const f = FILTROS_DO_ORCAMENTO.find((x) => x.id === filtro) || FILTROS_DO_ORCAMENTO[0];
+  const busca = semAcento(termo).trim();
+  return (lista || [])
+    .filter((o) => !f.situacoes || f.situacoes.includes(situacaoDoOrcamento(o, hoje)))
+    .filter((o) => !busca || semAcento(o.cliente?.nome).includes(busca) || semAcento(o.numero).includes(busca))
+    .sort((a, b) => milissegundos(b.atualizadoEm || b.criadoEm) - milissegundos(a.atualizadoEm || a.criadoEm));
+}
+
+export function contarPorFiltro(lista, termo = '', hoje = hojeISO()) {
+  return Object.fromEntries(FILTROS_DO_ORCAMENTO.map((f) => [f.id, filtrarOrcamentos(lista, f.id, termo, hoje).length]));
+}
+
+/** "Instalação de split · +2 itens" — resumo curto dos itens para o cartão da lista. */
+export function resumoDosItens(itens) {
+  const lista = Array.isArray(itens) ? itens : [];
+  if (lista.length === 0) return 'Sem itens';
+  return lista.length === 1 ? lista[0].descricao : `${lista[0].descricao} + ${lista.length - 1} ${lista.length === 2 ? 'item' : 'itens'}`;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Área e equipamento
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** "Ar condicionado · Split 12.000 BTUs · Sala" — a linha do orçamento a partir do aparelho cadastrado. */
+export function equipamentoTextoDoAparelho(a) {
+  if (!a) return '';
+  const equipamento = equipamentoDoAparelho(a) || EQUIPAMENTO_AR;
+  const resumo = resumoDoAparelho(a);
+  return resumo.startsWith(equipamento) ? resumo : [equipamento, resumo].filter(Boolean).join(' · ');
+}
+
+/** Aparelho do orçamento no formato do pedido do cliente, para o Agendar (equipamento, BTUs e os serviços que existem nos tipos). */
+export function aparelhoDoOrcamento({ aparelho = null, equipamento = '', btus = null, nomesDeServico = [] }) {
+  const nome = equipamento || (aparelho ? equipamentoDoAparelho(aparelho) || EQUIPAMENTO_AR : '');
+  if (!nome || nomesDeServico.length === 0) return [];
+  const capacidade = ehAr(nome) ? (btus ?? aparelho?.btus ?? null) : null;
+  return limparAparelhosDoPedido([{ equipamento: nome, btus: capacidade, dificuldade: '', servicos: nomesDeServico, outros: '' }]);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Orçamento a partir do pedido do cliente (caminho 2)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * Rascunho já preenchido com o pedido do cliente: cliente, endereço, "Área e equipamento" e um item por serviço pedido,
+ * com o preço de "Tipos de serviço" (catálogo). Serviço sem preço fica com valor 0 para o administrador preencher.
+ * Nada é cadastrado: o cliente só entra em Clientes quando o orçamento é aprovado e agendado.
+ */
+export function orcamentoDoPedidoDoCliente(pedido, catalogo) {
+  const aparelhos = limparAparelhosDoPedido(pedido?.aparelhos);
+  const varios = aparelhos.length > 1;
+  const itens = [];
+  aparelhos.forEach((a, i) => {
+    for (const servico of a.servicos) {
+      if (servico === 'Outros') { itens.push({ descricao: texto(`${varios ? `Aparelho ${i + 1} · ` : ''}${a.outros || 'Outros serviços'}`, LIMITES.descricao), quantidade: 1, valorCentavos: 0 }); continue; }
+      const preco = precoDoServico(catalogo, a.equipamento, servico);
+      itens.push({ descricao: texto(`${varios ? `Aparelho ${i + 1} · ` : ''}${servico}`, LIMITES.descricao), quantidade: 1, valorCentavos: Number.isInteger(preco) ? preco : 0 });
+    }
+  });
+  const equipamentoTexto = aparelhos.map((a) => [a.equipamento, ehAr(a.equipamento) && a.btus ? `${new Intl.NumberFormat('pt-BR').format(a.btus)} BTUs` : ''].filter(Boolean).join(' · ')).join(' + ');
+  return {
+    cliente: { id: '', nome: pedido?.nome || '', whatsapp: pedido?.whatsapp || '', endereco: pedido?.endereco || null, referencia: pedido?.referencia || '' },
+    equipamentoTexto,
+    aparelhoId: '',
+    aparelhosPedido: aparelhos,
+    itens,
+    descontoCentavos: 0,
+    condicoes: { ...CONDICOES_PADRAO },
+    autorizou: pedido?.autorizou === true,
+  };
+}
+
+/** Serviços do pedido do orçamento que podem ir ao Agendar: os itens cujo nome é um tipo de serviço ativo (os outros são material). */
+export function nomesDeServicoDosItens(itens, tiposAtivos) {
+  const nomes = [];
+  for (const i of itens || []) {
+    const t = (tiposAtivos || []).find((x) => semAcento(x.nome) === semAcento(String(i.descricao).replace(/^Aparelho \d+ · /, '')));
+    if (t && !nomes.includes(t.nome)) nomes.push(t.nome);
+  }
+  return nomes;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Mensagem do WhatsApp e linhas da prévia
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** Linhas de condições que têm texto, na ordem da prévia: [{ rotulo, texto }]. */
+export function linhasDeCondicoes(o) {
+  const c = o?.condicoes || {};
+  return [
+    o?.validoAte ? { rotulo: 'Validade', texto: `até ${formatarDataBR(o.validoAte)}` } : null,
+    c.pagamento ? { rotulo: 'Pagamento', texto: c.pagamento } : null,
+    c.prazo ? { rotulo: 'Prazo', texto: c.prazo } : null,
+    c.garantia ? { rotulo: 'Garantia', texto: c.garantia } : null,
+    c.observacoes ? { rotulo: 'Observações', texto: c.observacoes } : null,
+  ].filter(Boolean);
+}
+
+/** Texto do orçamento para o WhatsApp do cliente. */
+export function mensagemDoOrcamento(o, { empresa = '', chavePix = '' } = {}) {
+  const nome = String(o?.cliente?.nome ?? '').split(' ')[0] || 'tudo bem';
+  const linhas = [`Olá, ${nome}! Segue o orçamento ${o.numero}${empresa ? ` da ${empresa}` : ''}.`, ''];
+  if (o.equipamentoTexto) linhas.push(`🔧 ${o.equipamentoTexto}`, '');
+  for (const i of o.itens || []) {
+    const detalhe = i.quantidade > 1 ? ` (${i.quantidade} × ${formatarReais(i.valorCentavos)})` : '';
+    linhas.push(`• ${i.descricao}${detalhe}: ${formatarReais(i.quantidade * i.valorCentavos)}`);
+  }
+  const t = totaisDoOrcamento(o.itens, o.descontoCentavos);
+  if (t.descontoCentavos > 0) linhas.push(`Desconto: − ${formatarReais(t.descontoCentavos)}`);
+  linhas.push('', `*Total: ${formatarReais(t.totalCentavos)}*`, '');
+  for (const l of linhasDeCondicoes(o)) linhas.push(`${l.rotulo}: ${l.texto}`);
+  if (chavePix) linhas.push(`Chave Pix: ${chavePix}`);
+  linhas.push('', 'Qualquer dúvida, é só responder esta mensagem.');
+  return linhas.join('\n');
+}
+
+/** Nome do arquivo do PDF: "Orcamento-ORC-261226-A7-Maria-Souza.pdf". */
+export function nomeDoPdf(o) {
+  const cliente = String(o?.cliente?.nome ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30);
+  return `Orcamento-${o?.numero || 'novo'}${cliente ? `-${cliente}` : ''}.pdf`;
+}

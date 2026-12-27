@@ -19,7 +19,7 @@ import { mostrarPropaganda } from './propaganda-abertura.js';
 const TOM = { 'no-ar': 'verde', agendada: 'azul', encerrada: '', desativada: '' };
 
 /** Lê a foto escolhida e devolve um texto "data:image/jpeg;base64,..." pequeno o bastante para o cadastro. */
-export async function reduzirFoto(arquivo) {
+export async function reduzirFoto(arquivo, { lado: ladoInicial = 900, limite = LIMITE_IMAGEM - 2000 } = {}) {
   // Lê como "data:" (a política de segurança do app não deixa abrir imagem "blob:").
   const url = await new Promise((resolver, rejeitar) => {
     const leitor = new FileReader();
@@ -34,7 +34,7 @@ export async function reduzirFoto(arquivo) {
       i.onerror = () => rejeitar(new Error('foto-invalida'));
       i.src = url;
     });
-    let lado = 900;
+    let lado = ladoInicial;
     for (let tentativa = 0; tentativa < 6; tentativa += 1) {
       const escala = Math.min(1, lado / Math.max(img.naturalWidth, img.naturalHeight));
       const tela = document.createElement('canvas');
@@ -46,7 +46,7 @@ export async function reduzirFoto(arquivo) {
       c.drawImage(img, 0, 0, tela.width, tela.height);
       for (const qualidade of [0.82, 0.7, 0.58, 0.46]) {
         const texto = tela.toDataURL('image/jpeg', qualidade);
-        if (texto.length <= LIMITE_IMAGEM - 2000) return texto;
+        if (texto.length <= limite) return texto;
       }
       lado = Math.round(lado * 0.75);
     }

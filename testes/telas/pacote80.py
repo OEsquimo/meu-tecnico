@@ -7,7 +7,7 @@ Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote80.py
 """
 import re
 from playwright.sync_api import sync_playwright
-from _local import cliente_marcar, cliente_seguir, cliente_quando
+from _local import cliente_agendar, cliente_marcar, cliente_seguir, cliente_quando
 
 BASE = "http://localhost:5173/?demo=1&curtos=1"
 falhas = []
@@ -80,7 +80,7 @@ with sync_playwright() as p:
         pag.fill("input[name=telefone]", "81983259341"); pag.click("#form-whatsapp [type=submit]"); pag.wait_for_timeout(1500)
     pag.wait_for_selector("#mensagem-previa")
     codigo = re.search(r"#/h/([a-z0-9]{10})", pag.inner_text("#mensagem-previa")).group(1)
-    pag.goto(BASE + f"#/h/{codigo}"); pag.wait_for_selector("#area-aparelhos"); pag.wait_for_timeout(500)
+    pag.goto(BASE + f"#/h/{codigo}"); cliente_agendar(pag); pag.wait_for_timeout(500)
     cliente_marcar(pag, "Ar condicionado", ("Limpeza",), indice=0, btus="12000")
     sv = [pag.locator('input[name="servico-0"]').nth(i).get_attribute("value") for i in range(pag.locator('input[name="servico-0"]').count())]
     ok("Instalação" not in sv and "Limpeza" in sv, f"serviço desativado não aparece para o cliente ({sv})")

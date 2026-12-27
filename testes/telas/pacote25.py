@@ -9,7 +9,7 @@ Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote25.py
 import re
 import urllib.parse
 from playwright.sync_api import sync_playwright
-from _local import cliente_marcar, cliente_enviar, cliente_seguir, cliente_quando
+from _local import cliente_agendar, cliente_marcar, cliente_enviar, cliente_seguir, cliente_quando
 
 BASE = "http://localhost:5173/?demo=1&curtos=1"
 falhas = []
@@ -46,7 +46,7 @@ with sync_playwright() as p:
     ok("#/horarios?" not in msg and len(msg) < 400, f"a mensagem não tem mais o link comprido ({len(msg)} letras)")
     codigo = achado.group(1)
     ir(f"/h/{codigo}")
-    pag.wait_for_selector("#area-aparelhos"); pag.wait_for_timeout(400)
+    cliente_agendar(pag); pag.wait_for_timeout(400)
     ok("Qual equipamento?" in pag.inner_text("body"), "o cliente abre pelo link curto e vê os aparelhos e serviços")
     cliente_marcar(pag, "Ar condicionado", ("Limpeza",), btus="12000")
     cliente_seguir(pag)

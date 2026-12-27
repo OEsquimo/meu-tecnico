@@ -6,7 +6,7 @@ Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote13.py
 import re
 import urllib.parse
 from playwright.sync_api import sync_playwright
-from _local import cliente_marcar, cliente_enviar
+from _local import cliente_agendar, cliente_marcar, cliente_enviar
 
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
@@ -78,6 +78,7 @@ with sync_playwright() as p:
     # ---------------- O cliente abre o link (sem login) ----------------
     ctx_cli, cli = nova()
     cli.goto(link); cli.wait_for_selector(".folha", timeout=8000); cli.wait_for_timeout(500)
+    cliente_agendar(cli)
     ok("não está configurado" not in cli.inner_text("body"), "o link abre a página do cliente (não a tela de 'não configurado')")
     t = texto(cli)
     ok("Agende seu atendimento" in t and "Qual equipamento?" in t and "Aparelho 1" in t, "página do cliente em passos: título, 'Qual equipamento?' e Aparelho 1")
@@ -122,7 +123,7 @@ with sync_playwright() as p:
     link_app = re.search(r"https?://\S+#/agendar\?\S+", zap).group(0)
     ok("?demo=1#/agendar" in link_app, "o botão 'Técnico: abrir no app' também mantém o ?demo=1")
     cli.click("[data-acao=mudar]"); cli.wait_for_timeout(800)
-    ok("Qual equipamento?" in texto(cli), "'Mudar o dia ou o horário' volta ao começo")
+    ok("O que você precisa?" in texto(cli), "'Mudar o dia ou o horário' volta ao começo")
 
     # ---------------- Links com problema ----------------
     cli.goto(BASE + "#/horarios"); cli.wait_for_selector(".pagina-cliente"); cli.reload(); cli.wait_for_selector(".pagina-cliente")

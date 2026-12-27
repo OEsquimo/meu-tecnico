@@ -10,7 +10,7 @@ import re
 import urllib.parse
 from playwright.sync_api import sync_playwright
 from _quando import escolher_quando
-from _local import cliente_marcar, cliente_enviar, cliente_seguir, cliente_quando
+from _local import cliente_agendar, cliente_marcar, cliente_enviar, cliente_seguir, cliente_quando
 
 BASE = "http://localhost:5173/?demo=1"
 falhas = []
@@ -44,7 +44,7 @@ with sync_playwright() as p:
     ctx2.route("**/reverse?**", lambda r: r.fulfill(status=200, content_type="application/json", body='{"lat":"-8.05","lon":"-34.9","address":{"road":"Rua das Flores","suburb":"Boa Viagem","city":"Recife","ISO3166-2-lvl4":"BR-PE"}}'))
     cli = ctx2.new_page()
     cli.on("pageerror", lambda e: erros.append(str(e)))
-    cli.goto(link); cli.wait_for_selector("#area-aparelhos"); cli.wait_for_timeout(500)
+    cli.goto(link); cliente_agendar(cli); cli.wait_for_timeout(500)
     cliente_marcar(cli)
     cliente_seguir(cli); cliente_quando(cli)
     ok(cli.locator("button:has-text('Usar minha localização')").count() == 1, "a página tem o botão 'Usar minha localização'")
@@ -55,7 +55,7 @@ with sync_playwright() as p:
     cli.click("dialog[open] [data-escolha=nao]"); cli.wait_for_timeout(400)
     ok(cli.locator("button:has-text('Usar minha localização')").count() == 0, "respondeu Não: o botão some")
     ok(cli.locator("input[name=rua]").is_visible(), "o endereço continua para preencher à mão")
-    cli.reload(); cli.wait_for_selector("#area-aparelhos")
+    cli.reload(); cliente_agendar(cli)
     cliente_marcar(cli)
     cliente_seguir(cli); cliente_quando(cli)
     # Sim: preenche pelo GPS (o número fica para o cliente)

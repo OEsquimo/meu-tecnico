@@ -32,6 +32,7 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     pag = b.new_page(viewport={"width": 360, "height": 740})
     pag.goto(f"{BASE}#/horarios?{consulta()}"); pag.wait_for_selector(".folha"); pag.wait_for_timeout(500)
+    pag.click("[data-acao=finalidade][data-valor=agendar]"); pag.wait_for_selector("#area-aparelhos"); pag.wait_for_timeout(300)  # Pacote 90: primeiro passo "O que você precisa?"
     topo = lambda: pag.inner_text(".folha__passo")
     ok(topo() == "1 de 5" and "Aparelho 1" in pag.inner_text(".folha__aparelho"), "A) começa em '1 de 5' com 'Aparelho 1' embaixo")
     pag.locator('input[name="equipamento-0"][value="Geladeira"]').click(); pag.wait_for_timeout(400)

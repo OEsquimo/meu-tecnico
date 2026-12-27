@@ -107,9 +107,18 @@ def opcoes_menu_servico(pag, indice=0):
     return opcoes_do_menu(pag, pag.locator("[data-acao=menu-servico]").nth(indice))
 
 
+def cliente_agendar(pag):
+    """Pacote 90: o formulário do cliente começa em "O que você precisa?". Escolhe "Quero agendar um serviço" (se a pergunta aparece)."""
+    pag.wait_for_selector("[data-acao=finalidade], #area-aparelhos")
+    if pag.locator("[data-acao=finalidade][data-valor=agendar]").count():
+        pag.click("[data-acao=finalidade][data-valor=agendar]"); pag.wait_for_selector("#area-aparelhos"); pag.wait_for_timeout(200)
+
+
 def cliente_marcar(pag, equipamento="Ar condicionado", servicos=("Limpeza",), indice=0, btus="", outros="", equip_outro="", dificuldade=""):
     """Página do cliente (Pacote 78, em passos): preenche o aparelho `indice` — passo 1 (equipamento e, no ar condicionado, BTUs)
     e passo 2 (serviços e dificuldade) — e PARA no passo de serviços ("Continuar" e "+ Outro aparelho" ficam por conta do teste)."""
+    if indice == 0:
+        cliente_agendar(pag)
     pag.locator(f'input[name="equipamento-{indice}"][value="{equipamento}"]').click(); pag.wait_for_timeout(250)  # click (não check): fora o ar, a tela já avança
     if equipamento == "Outro":
         pag.fill(f'input[name="equipamentoOutro-{indice}"]', equip_outro)

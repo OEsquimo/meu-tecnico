@@ -11,7 +11,7 @@ Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote75.py
 import re
 import urllib.parse
 from playwright.sync_api import sync_playwright
-from _local import cliente_marcar, cliente_enviar, cliente_seguir, cliente_quando
+from _local import cliente_agendar, cliente_marcar, cliente_enviar, cliente_seguir, cliente_quando
 
 BASE = "http://localhost:5173/?demo=1&curtos=1"
 falhas = []
@@ -102,7 +102,7 @@ with sync_playwright() as p:
     pag.wait_for_selector("#mensagem-previa")
     codigo = re.search(r"#/h/([a-z0-9]{10})", pag.inner_text("#mensagem-previa")).group(1)
     cli = pag  # o link curto mora no banco de demonstração desta página (como no pacote 25)
-    cli.goto(BASE + f"#/h/{codigo}"); cli.wait_for_selector("#area-aparelhos"); cli.wait_for_timeout(500)
+    cli.goto(BASE + f"#/h/{codigo}"); cliente_agendar(cli); cli.wait_for_timeout(500)
     t = cli.inner_text("body")
     ok("Agende seu atendimento" in t and "Qual equipamento?" in t and "Aparelho 1" in t and "Aparelho 2" not in t, "título 'Agende seu atendimento'; começa com um aparelho só (Aparelho 1)")
     nomes = [cli.locator('input[name="equipamento-0"]').nth(i).get_attribute("value") for i in range(cli.locator('input[name="equipamento-0"]').count())]
