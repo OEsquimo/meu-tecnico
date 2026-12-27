@@ -1204,6 +1204,21 @@ body.com-barra-servico .conteudo { padding-bottom: 88px; }
 body.com-barra-servico .barra-adicionar { bottom: 68px; }
 body.com-barra-servico .barra-adicionar__espaco { height: 140px; }
 
+/* Barra do botão principal de formulário (Pacote 92): fica colada no rodapé enquanto a tela rola. */
+.barra-fixa {
+  position: sticky;
+  bottom: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  margin: 12px -16px 0;
+  background: var(--cor-cartao);
+  border-top: 1px solid var(--cor-borda-campo);
+}
+body.com-barra-servico .barra-fixa { bottom: 68px; }
+
 /* Lista de dados empilhada: nome do campo em cima, valor na largura toda (telas com texto longo, como Prestadores) */
 .dados--empilhados {
   grid-template-columns: minmax(0, 1fr);

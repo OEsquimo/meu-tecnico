@@ -116,7 +116,7 @@ export default async function montar({ raiz, params, consulta, sessao, ir, volta
         })}
         ${campoTextoLongo({ nome: 'observacoes', rotulo: 'Observações', valor: observacoes, opcional: true, maximo: 350, placeholder: 'Ex.: instalado em 2022, gás R410A...' })}
       </section>
-      ${botao({ texto: editando ? 'Salvar alterações' : 'Cadastrar aparelho', tipo: 'submit', bloco: true })}
+      <div class="barra-fixa">${botao({ texto: editando ? 'Salvar alterações' : 'Cadastrar aparelho', tipo: 'submit', bloco: true })}</div>
       ${editando && administrador && botao({ texto: 'Excluir aparelho', variante: 'perigo', iconeNome: 'lixeira', acao: 'excluir', bloco: true })}
     </form>`);
 

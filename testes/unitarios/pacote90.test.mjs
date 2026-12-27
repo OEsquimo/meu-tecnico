@@ -67,7 +67,7 @@ test('resumo e validade', () => {
   assert.equal(validadeAte(7, '2026-12-26'), '2027-01-02');
 });
 
-test('mensagem do WhatsApp traz itens, total, condições e Pix', () => {
+test('mensagem do WhatsApp traz itens, total e condições (sem Pix)', () => {
   const o = { numero: 'ORC-261226-AB', validoAte: '2027-01-02', ...validarOrcamento(ENTRADA).dados };
   const m = mensagemDoOrcamento(o, { empresa: 'Frio Bom', chavePix: 'pix@frio.com' });
   assert.match(m, /Olá, Maria!/);
@@ -75,7 +75,7 @@ test('mensagem do WhatsApp traz itens, total, condições e Pix', () => {
   assert.match(m, /Instalação: R\$\s450,00/);
   assert.match(m, /Total: R\$\s500,00/);
   assert.match(m, /Validade: até 02\/01\/2027/);
-  assert.match(m, /Chave Pix: pix@frio.com/);
+  assert.ok(!/Chave Pix/.test(m), 'Pacote 92: o Pix não vai no orçamento (só na cobrança, depois do serviço)');
   assert.equal(linhasDeCondicoes({ condicoes: {}, validoAte: '' }).length, 0);
   assert.equal(nomeDoPdf(o), 'Orcamento-ORC-261226-AB-Maria-Souza.pdf');
 });

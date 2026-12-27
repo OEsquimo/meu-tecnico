@@ -189,7 +189,7 @@ export default async function montar({ raiz, params, consulta, sessao, ir, volta
         ${campoTextoLongo({ nome: 'observacoes', rotulo: 'Observações', valor: cliente?.observacoes ?? rascunho?.observacoes ?? (pedido?.referencia ? `Referência: ${pedido.referencia}` : ''), opcional: true, maximo: 1000, placeholder: 'Ex.: portão azul, cachorro bravo, horário preferido...' })}
       </section>
 
-      ${botao({ texto: editando ? 'Salvar alterações' : 'Cadastrar cliente', tipo: 'submit', bloco: true })}
+      <div class="barra-fixa">${botao({ texto: editando ? 'Salvar alterações' : 'Cadastrar cliente', tipo: 'submit', bloco: true })}</div>
     </form>`);
 
   const form = raiz.querySelector('#form-cliente');

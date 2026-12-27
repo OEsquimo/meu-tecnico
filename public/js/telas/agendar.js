@@ -409,7 +409,7 @@ export default async function montar(ctx) {
         <div id="area-quando"></div>
         <div id="area-obs-agendamento"></div>
         <div id="area-pendencias" class="pilha pilha--pequena"></div>
-        ${botao({ texto: editando ? 'Salvar alterações' : 'Agendar', tipo: 'submit', bloco: true, id: 'botao-salvar' })}
+        <div class="barra-fixa">${botao({ texto: editando ? 'Salvar alterações' : 'Agendar', tipo: 'submit', bloco: true, id: 'botao-salvar' })}</div>
       </form>`);
     desenharPedido();
     desenharCliente();

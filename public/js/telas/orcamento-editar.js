@@ -151,7 +151,7 @@ export default async function montar(ctx) {
         <section class="pilha pilha--pequena">
           <h2 class="titulo-secao">Área e equipamento <span class="campo__opcional">(opcional)</span></h2>
           ${(st.eq || st.equipamentoTexto) && html`<p class="orcamento-equip">${st.eq?.texto || st.equipamentoTexto}</p>`}
-          <div class="chips chips--linha">
+          <div class="chips">
             ${chips}
             ${botao({ texto: '+ Novo equipamento', pequeno: true, variante: 'secundario', acao: 'novo-equipamento' })}
             ${(st.eq || st.equipamentoTexto || outrosAparelhosDoPedido) && botao({ texto: 'Limpar', pequeno: true, variante: 'fantasma', acao: 'limpar-equipamento' })}
@@ -174,7 +174,7 @@ export default async function montar(ctx) {
           <button type="button" class="cartao orcamento-cliente" data-acao="condicoes"><span class="texto-suave">${resumoCondicoes}</span><span class="orcamento-trocar">Editar</span></button>
         </section>
       </div>
-      <div class="orcamento-barra">${botao({ texto: 'Ver prévia', bloco: true, acao: 'previa' })}</div>`);
+      <div class="barra-fixa">${botao({ texto: 'Ver prévia', bloco: true, acao: 'previa' })}</div>`);
   }
 
   // ---- Cliente -----------------------------------------------------------------------------------------------

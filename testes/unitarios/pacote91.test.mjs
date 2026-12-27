@@ -61,7 +61,7 @@ test('mensagem curta com link', () => {
   assert.match(m, /\*Total: R\$\s450,00\*/);
   assert.match(m, /Válido até 02\/01\/2027/);
   assert.match(m, /https:\/\/x\.com\/app\/#\/q\/abc1234567/);
-  assert.match(m, /Chave Pix: pix@frio.com/);
+  assert.ok(!/Pix/.test(m), 'Pacote 92: o serviço é pago depois de feito; a chave Pix vai só na cobrança');
   assert.ok(!m.includes('Instalação'), 'os itens ficam na página, não na mensagem');
 });
 
