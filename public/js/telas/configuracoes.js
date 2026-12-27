@@ -14,6 +14,9 @@ import { salvarConfiguracoes } from '../servicos/empresas.js';
 import { validarConfiguracoes } from '../dominio/validacoes.js';
 import { montarMensagem } from '../dominio/whatsapp.js';
 import { montarCobranca, modeloDaEmpresa, MODELOS_COBRANCA, TONS_COBRANCA, TOM_COBRANCA_PADRAO, COBRANCA_MAX_LETRAS, PIX_MAX_LETRAS } from '../dominio/cobranca.js';
+import { lerConfigOrcamento, salvarConfigOrcamento } from '../servicos/orcamentos.js';
+import { reduzirFoto } from './dono-propagandas.js';
+import { LIMITE_LOGO, CONDICOES_PADRAO } from '../dominio/orcamento.js';
 import { MENSAGEM_WHATSAPP_PADRAO } from '../nucleo/constantes.js';
 import { modeloDaMensagemDeRetorno } from '../dominio/retornos.js';
 import { MODELOS_DE_AVISO, CAMPO_DO_AVISO, modeloDoAviso, montarAviso, AVISO_MAX_LETRAS } from '../dominio/aviso-cliente.js';
@@ -22,6 +25,8 @@ const ROTULOS_DO_AVISO = { agendado: 'Aviso de agendamento', cancelado: 'Aviso d
 
 export default async function montar({ raiz, sessao, ir }) {
   const e = sessao.empresa;
+  const orc = await lerConfigOrcamento(empresaId()).catch(() => ({ ...CONDICOES_PADRAO, logo: '' }));
+  let logo = orc.logo || '';
 
   mostrar(raiz, html`
     ${cabecalho({ titulo: 'Configurações', voltarPara: '#/administrativa' })}
@@ -67,6 +72,18 @@ export default async function montar({ raiz, sessao, ir }) {
           <div class="mensagem-previa" id="previa-${tipo}" aria-live="polite"></div>
           ${botao({ texto: 'Restaurar texto original', variante: 'fantasma', acao: 'padrao-aviso', pequeno: true, dados: { tipo } })}
         </div>`)}
+      <h2 class="titulo-secao">Orçamento</h2>
+      <p class="texto-suave">Logo e textos que já vêm preenchidos em todo orçamento novo. A chave Pix de cima aparece no envio pelo WhatsApp.</p>
+      <div class="pilha pilha--pequena" data-campo="logo">
+        <span class="campo__rotulo">Logo da empresa <span class="campo__opcional">(opcional)</span></span>
+        <div data-previa-logo></div>
+        <input type="file" accept="image/*" data-arquivo-logo hidden />
+        <div class="chips chips--linha">${botao({ texto: 'Escolher logo', pequeno: true, variante: 'secundario', acao: 'escolher-logo' })}${botao({ texto: 'Remover', pequeno: true, variante: 'fantasma', acao: 'remover-logo' })}</div>
+      </div>
+      ${campoTexto({ nome: 'orcValidadeDias', rotulo: 'Validade do orçamento (dias)', tipo: 'number', modo: 'numeric', valor: orc.validadeDias, minimo: 1, passo: 1 })}
+      ${campoTexto({ nome: 'orcPagamento', rotulo: 'Pagamento', valor: orc.pagamento, maximo: 140, opcional: true })}
+      ${campoTexto({ nome: 'orcPrazo', rotulo: 'Prazo de execução', valor: orc.prazo, maximo: 140, opcional: true })}
+      ${campoTexto({ nome: 'orcGarantia', rotulo: 'Garantia', valor: orc.garantia, maximo: 140, opcional: true })}
       ${interruptor({
         nome: 'permiteTecnicoCliente',
         titulo: 'Técnicos podem cadastrar clientes',
@@ -127,7 +144,23 @@ export default async function montar({ raiz, sessao, ir }) {
     atualizarPreviaDoAviso(tipo);
   }
 
+  const desenharLogo = () => {
+    raiz.querySelector('[data-previa-logo]').innerHTML = String(logo ? html`<img class="orcamento-logo-previa" src="${logo}" alt="Logo escolhida" />` : html`<p class="texto-suave">Sem logo.</p>`);
+  };
+  desenharLogo();
+  raiz.querySelector('[data-arquivo-logo]').addEventListener('change', async (ev) => {
+    const arquivo = ev.target.files?.[0];
+    ev.target.value = '';
+    if (!arquivo) return;
+    try {
+      logo = await reduzirFoto(arquivo, { lado: 400, limite: LIMITE_LOGO - 2000 });
+      desenharLogo();
+    } catch { mostrarErrosNosCampos(form, { logo: 'Não consegui usar essa imagem. Escolha outra.' }); }
+  });
+
   aoClicar(raiz, {
+    'escolher-logo': () => raiz.querySelector('[data-arquivo-logo]').click(),
+    'remover-logo': () => { logo = ''; desenharLogo(); },
     'padrao-aviso': (el) => {
       const tipo = el.dataset.tipo;
       form.elements[CAMPO_DO_AVISO[tipo]].value = MODELOS_DE_AVISO[tipo];
@@ -152,7 +185,10 @@ export default async function montar({ raiz, sessao, ir }) {
     }
     await comCarregando(form.querySelector('[type="submit"]'), async () => {
       try {
+        const dias = Number(form.elements.orcValidadeDias.value);
+        if (!Number.isInteger(dias) || dias < 1 || dias > 90) { mostrarErrosNosCampos(form, { orcValidadeDias: 'Use de 1 a 90 dias.' }); return; }
         await salvarConfiguracoes(empresaId(), r.dados);
+        await salvarConfigOrcamento(empresaId(), { validadeDias: dias, pagamento: form.elements.orcPagamento.value.trim().slice(0, 140), prazo: form.elements.orcPrazo.value.trim().slice(0, 140), garantia: form.elements.orcGarantia.value.trim().slice(0, 140), logo });
         await recarregarEmpresa(); // a sessão passa a usar os novos valores
         toast('Configurações salvas.', 'sucesso');
         ir('/administrativa');

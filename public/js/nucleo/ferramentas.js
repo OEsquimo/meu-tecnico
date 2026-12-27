@@ -25,6 +25,14 @@ export const FERRAMENTAS = [
     acesso: 'admin',
   },
   {
+    id: 'orcamento',
+    titulo: 'Orçamento',
+    sub: 'Monte um orçamento organizado e envie pelo WhatsApp ou em PDF.',
+    icone: 'dinheiro',
+    href: '#/ferramentas/orcamento',
+    acesso: 'admin',
+  },
+  {
     id: 'btu',
     titulo: 'Calculadora de BTUs',
     sub: 'Qual ar-condicionado serve para o ambiente.',

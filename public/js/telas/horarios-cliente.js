@@ -110,7 +110,7 @@ export default async function montar(ctx) {
     aoMontar: () => { desenharCalendario(); desenharHorarios(); },
   };
   const passos = criarPassos({
-    raiz, catalogo, modoDono, pedeAparelhos, quando, temConferir: true,
+    raiz, catalogo, modoDono, pedeAparelhos, quando, temConferir: true, pedeFinalidade: !modoDono && pedeAparelhos,
     marca: `${link.empresa || 'Agendamento'} · ${modoDono ? 'Peça seu atendimento' : 'Agende seu atendimento'}`,
     desenharConferir: ({ aparelhos, r }) => desenharConfirmar({ aparelhos, r }),
     aoSair: () => desenharInicio(),
@@ -167,9 +167,10 @@ export default async function montar(ctx) {
   /** Quarto passo: o cliente confere o resumo e marca "Autorizo o uso dos meus dados" (Pacote 75). */
   function desenharConfirmar({ aparelhos, r }) {
     const { nome: nomeCliente, whatsapp: whatsappCliente, endereco, referencia } = r.dados;
+    const orc = ehOrcamento();
     const autorizo = modoDono
       ? 'Autorizo o Meu Técnico a compartilhar meus dados de contato com prestadores interessados, depois que eles liberarem o contato.'
-      : `Autorizo ${link.empresa} a usar meus dados para agendar o atendimento.`;
+      : `Autorizo ${link.empresa} a usar meus dados para ${orc ? 'preparar o orçamento' : 'agendar o atendimento'}.`;
     mostrar(raiz, passos.molduraDaConferencia({
       titulo: 'Confirme seu pedido',
       corpo: html`
@@ -179,17 +180,17 @@ export default async function montar(ctx) {
     sub: a.dificuldade ? `Dificuldade: ${ACESSOS[a.dificuldade]}` : '',
     editar: { para: 'passo-servico', aparelho: i, rotulo: nomeSugeridoDoAparelho(i) },
   }))}
-        ${!modoDono && resumoBloco({ titulo: 'Quando', texto: `${formatarDiaExtenso(dia)} às ${hora}`, editar: { para: 'passo-dia' } })}
+        ${!modoDono && !orc && resumoBloco({ titulo: 'Quando', texto: `${formatarDiaExtenso(dia)} às ${hora}`, editar: { para: 'passo-dia' } })}
         ${resumoBloco({
     titulo: 'Seus dados',
     texto: `${nomeCliente} · ${formatarTelefone(whatsappCliente)}`,
     sub: `${linhaDoEndereco(endereco)}${referencia ? ` · Ref.: ${referencia}` : ''}`,
     editar: { para: 'passo-dados' },
   })}
-        ${!modoDono && orcamentoHtml(aparelhos)}
+        ${!modoDono && !orc && orcamentoHtml(aparelhos)}
         <label class="marcar marcar--autorizo"><input type="checkbox" id="autorizo" /><span class="marcar__texto">${autorizo}</span></label>
         <p class="campo__ajuda">Depois de enviar, você toca no botão do WhatsApp para mandar o resumo ${modoDono ? 'ao Meu Técnico' : 'à empresa'}.</p>`,
-      rodape: botao({ texto: 'Enviar pedido', bloco: true, acao: 'enviar-pedido', id: 'botao-enviar-pedido', desabilitado: true }),
+      rodape: botao({ texto: orc ? 'Enviar pedido de orçamento' : 'Enviar pedido', bloco: true, acao: 'enviar-pedido', id: 'botao-enviar-pedido', desabilitado: true }),
     }));
     window.scrollTo(0, 0);
     const caixa = raiz.querySelector('#autorizo');
@@ -197,6 +198,9 @@ export default async function montar(ctx) {
     caixa.addEventListener('change', () => { enviarBtn.disabled = !caixa.checked; });
     pedidoConfirmando = { aparelhos, r };
   }
+
+  /** Pacote 90: o cliente escolheu "Quero um orçamento" (sem dia e horário). */
+  const ehOrcamento = () => !modoDono && passos.finalidade() === 'orcamento';
 
   /** Orçamento estimado (Pacote 80): só o cliente vê; o preço de cada serviço em cada aparelho; sem preço = "a combinar". */
   function orcamentoHtml(aparelhos) {
@@ -217,22 +221,23 @@ export default async function montar(ctx) {
     const { aparelhos, r } = pedidoConfirmando;
     const servicos = servicosDosAparelhos(aparelhos);
     const base = enderecoBaseDoApp(window.location.href);
+    const orc = ehOrcamento();
     let linkApp = '';
     await comCarregando(el, async () => {
       // Link curto do pedido (guardado no banco, só o administrador lê); se não der, vai o comprido.
-      linkApp = await linkDoPedidoParaEnviar(base, { origem: codigoCurto, empresaId: empresaDoLink, data: dia, hora, nome: r.dados.nome, whatsapp: r.dados.whatsapp, endereco: r.dados.endereco, referencia: r.dados.referencia, servicos, aparelhos, autorizou: true, dono: modoDono });
+      linkApp = await linkDoPedidoParaEnviar(base, { origem: codigoCurto, empresaId: empresaDoLink, data: orc ? '' : dia, hora: orc ? '' : hora, nome: r.dados.nome, whatsapp: r.dados.whatsapp, endereco: r.dados.endereco, referencia: r.dados.referencia, servicos, aparelhos, autorizou: true, dono: modoDono, orcamento: orc });
     });
-    const mensagem = mensagemDoPedido({ empresa: link.empresa, data: dia, hora, nome: r.dados.nome, whatsapp: r.dados.whatsapp, endereco: r.dados.endereco, referencia: r.dados.referencia, servico: link.servico, servicos, aparelhos, autorizou: true, dono: modoDono, linkApp });
-    desenharQuaseLa({ nome: r.dados.nome, whatsappCliente: r.dados.whatsapp, endereco: r.dados.endereco, referencia: r.dados.referencia, servicos, aparelhos, mensagem });
+    const mensagem = mensagemDoPedido({ empresa: link.empresa, data: orc ? '' : dia, hora: orc ? '' : hora, nome: r.dados.nome, whatsapp: r.dados.whatsapp, endereco: r.dados.endereco, referencia: r.dados.referencia, servico: link.servico, servicos, aparelhos, autorizou: true, dono: modoDono, orcamento: orc, linkApp });
+    desenharQuaseLa({ orc, nome: r.dados.nome, whatsappCliente: r.dados.whatsapp, endereco: r.dados.endereco, referencia: r.dados.referencia, servicos, aparelhos, mensagem });
   }
 
-  function desenharQuaseLa({ nome: nomeCliente, whatsappCliente, endereco, referencia, servicos = [], aparelhos = [], mensagem }) {
+  function desenharQuaseLa({ orc = false, nome: nomeCliente, whatsappCliente, endereco, referencia, servicos = [], aparelhos = [], mensagem }) {
     mostrar(raiz, html`
       <div class="pagina-cliente">
         ${marca(link.empresa)}
         <h1 class="pagina-cliente__titulo" id="titulo-da-tela" tabindex="-1">Quase lá!</h1>
         <section class="cartao pilha pilha--pequena" aria-label="Seu pedido">
-          ${!modoDono && html`<div class="resumo-pedido__linha">${icone('agenda', 20)}<span>${formatarDiaExtenso(dia)} às ${hora}</span></div>`}
+          ${!modoDono && !orc && html`<div class="resumo-pedido__linha">${icone('agenda', 20)}<span>${formatarDiaExtenso(dia)} às ${hora}</span></div>`}
           <div class="resumo-pedido__linha">${icone('clientes', 20)}<span>${nomeCliente}</span></div>
           ${whatsappCliente && html`<div class="resumo-pedido__linha">${icone('whatsapp', 20)}<span>${formatarTelefone(whatsappCliente)}</span></div>`}
           ${endereco && html`<div class="resumo-pedido__linha">${icone('local', 20)}<span>${linhaDoEndereco(endereco)}${referencia ? ` · Ref.: ${referencia}` : ''}</span></div>`}
@@ -241,9 +246,9 @@ export default async function montar(ctx) {
             ${aparelhos.map((a) => html`<div class="resumo-pedido__linha">${icone('aparelho', 20)}<span>${textoDoAparelhoDoPedido(a)}</span></div>`)}`
             : servicos.length > 0 && html`<div class="resumo-pedido__linha">${icone('ferramenta', 20)}<span>${servicos.join(', ')}</span></div>`}
         </section>
-        ${aviso({ titulo: 'Falta só um toque', texto: `Toque no botão abaixo e, no WhatsApp, aperte Enviar. É assim que ${modoDono ? 'o Meu Técnico recebe' : 'o técnico recebe'} o seu pedido${modoDono ? '' : ' e confirma o horário com você'}.` })}
+        ${aviso({ titulo: 'Falta só um toque', texto: `Toque no botão abaixo e, no WhatsApp, aperte Enviar. É assim que ${modoDono ? 'o Meu Técnico recebe' : 'o técnico recebe'} o seu pedido${modoDono ? '' : orc ? ' e responde com o orçamento pelo WhatsApp' : ' e confirma o horário com você'}.` })}
         ${botao({ texto: 'Enviar no WhatsApp', variante: 'whatsapp', iconeNome: 'whatsapp', bloco: true, externo: true, href: linkWhatsapp(link.whatsapp, mensagem), id: 'enviar-pedido' })}
-        ${botao({ texto: modoDono ? 'Mudar o pedido' : 'Mudar o dia ou o horário', variante: 'fantasma', bloco: true, acao: 'mudar' })}
+        ${botao({ texto: modoDono || orc ? 'Mudar o pedido' : 'Mudar o dia ou o horário', variante: 'fantasma', bloco: true, acao: 'mudar' })}
       </div>`);
     window.scrollTo(0, 0);
   }

@@ -1725,3 +1725,48 @@ test('pacote 89: propagandas — todo logado lê, só o dono grava, qualquer log
   await assertFails(updateDoc(doc(como(DONO), caminho), { aberturas: 0, atualizadoEm: serverTimestamp() }), 'dono não zera a contagem');
   await assertSucceeds(deleteDoc(doc(como(DONO), caminho)));
 });
+
+// ---------------------------------------------------------------------------
+// Pacote 90 — orçamentos (só o administrador) e logo/textos padrão
+// ---------------------------------------------------------------------------
+test('pacote 90: orçamentos — só o administrador da empresa lê e grava; formato conferido; logo só JPEG pequeno', async () => {
+  const orc = (extra = {}) => ({
+    numero: 'ORC-261226-AB', status: 'rascunho', cliente: { id: '', nome: 'Maria Souza', whatsapp: '5511988881234', endereco: null, referencia: '' },
+    equipamentoTexto: 'Ar condicionado · 12.000 BTUs', aparelhoId: '', aparelhosPedido: [],
+    itens: [{ descricao: 'Instalação', quantidade: 1, valorCentavos: 45000 }], descontoCentavos: 0, totalCentavos: 45000,
+    condicoes: { validadeDias: 7, pagamento: 'A combinar', prazo: 'A combinar', garantia: '', observacoes: '' },
+    validoAte: '', autorizou: false, autorUid: ADMIN, criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ...extra,
+  });
+  await semear();
+  const caminho = `empresas/${E}/orcamentos/o1`;
+  await assertSucceeds(setDoc(doc(como(ADMIN), caminho), orc()));
+  await assertSucceeds(getDoc(doc(como(ADMIN), caminho)), 'administrador lê');
+  await assertFails(getDoc(doc(como(TEC), caminho)), 'técnico não lê');
+  await assertFails(getDoc(doc(como(OUTRO), caminho)), 'outra empresa não lê');
+  await assertFails(getDoc(doc(anonimo(), caminho)), 'sem login não lê');
+  await assertFails(setDoc(doc(como(TEC), `empresas/${E}/orcamentos/o2`), orc({ autorUid: TEC })), 'técnico não cria');
+  await assertFails(setDoc(doc(como(OUTRO), `empresas/${E}/orcamentos/o2`), orc({ autorUid: OUTRO })), 'outra empresa não cria');
+  await assertFails(setDoc(doc(como(ADMIN), `empresas/${E}/orcamentos/o2`), orc({ extra: 1 })), 'campo a mais');
+  await assertFails(setDoc(doc(como(ADMIN), `empresas/${E}/orcamentos/o2`), orc({ status: 'pago' })), 'status inválido');
+  await assertFails(setDoc(doc(como(ADMIN), `empresas/${E}/orcamentos/o2`), orc({ numero: 'ORC-1' })), 'número inválido');
+  await assertFails(setDoc(doc(como(ADMIN), `empresas/${E}/orcamentos/o2`), orc({ totalCentavos: -5 })), 'total negativo');
+  await assertFails(setDoc(doc(como(ADMIN), `empresas/${E}/orcamentos/o2`), orc({ itens: Array.from({ length: 41 }, () => ({ descricao: 'x', quantidade: 1, valorCentavos: 1 })) })), 'itens demais');
+  await assertFails(setDoc(doc(como(ADMIN), `empresas/${E}/orcamentos/o2`), orc({ autorUid: 'outro' })), 'autor precisa ser quem grava');
+  // editar e marcar enviado; o número e a data de criação não mudam
+  await assertSucceeds(updateDoc(doc(como(ADMIN), caminho), { status: 'enviado', validoAte: '2027-01-02', enviadoEm: serverTimestamp(), atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(doc(como(ADMIN), caminho), { numero: 'ORC-261226-ZZ', atualizadoEm: serverTimestamp() }), 'número fixo');
+  await assertFails(updateDoc(doc(como(TEC), caminho), { status: 'aprovado' }), 'técnico não edita');
+  await assertSucceeds(deleteDoc(doc(como(ADMIN), caminho)));
+
+  // logo e textos padrão
+  const cfg = (extra = {}) => ({ validadeDias: 7, pagamento: 'Pix', prazo: '3 dias', garantia: '90 dias', logo: '', atualizadoEm: serverTimestamp(), ...extra });
+  const logo = 'data:image/jpeg;base64,' + 'A'.repeat(500);
+  await assertSucceeds(setDoc(doc(como(ADMIN), `empresas/${E}/orcamentoConfig/padrao`), cfg({ logo })));
+  await assertSucceeds(getDoc(doc(como(ADMIN), `empresas/${E}/orcamentoConfig/padrao`)));
+  await assertFails(getDoc(doc(como(TEC), `empresas/${E}/orcamentoConfig/padrao`)), 'técnico não lê');
+  await assertFails(setDoc(doc(como(TEC), `empresas/${E}/orcamentoConfig/padrao`), cfg()), 'técnico não grava');
+  await assertFails(setDoc(doc(como(ADMIN), `empresas/${E}/orcamentoConfig/outro`), cfg()), 'só o documento "padrao"');
+  await assertFails(setDoc(doc(como(ADMIN), `empresas/${E}/orcamentoConfig/padrao`), cfg({ logo: 'http://site.com/a.png' })), 'logo precisa ser JPEG em texto');
+  await assertFails(setDoc(doc(como(ADMIN), `empresas/${E}/orcamentoConfig/padrao`), cfg({ logo: 'data:image/jpeg;base64,' + 'A'.repeat(90001) })), 'logo grande demais');
+  await assertFails(setDoc(doc(como(ADMIN), `empresas/${E}/orcamentoConfig/padrao`), cfg({ validadeDias: 0 })), 'validade mínima 1 dia');
+});

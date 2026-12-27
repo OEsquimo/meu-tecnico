@@ -312,9 +312,10 @@ export function linkCurtoDoMapa(base, codigo) {
 }
 
 /** Só a parte do pedido que vai depois de "#/agendar?" (é o que o link curto do pedido guarda no banco). */
-export function consultaDoPedido({ data = '', hora = '', nome, whatsapp, endereco = null, referencia = '', servicos = [], aparelhos = [], autorizou = false, dono = false }) {
+export function consultaDoPedido({ data = '', hora = '', nome, whatsapp, endereco = null, referencia = '', servicos = [], aparelhos = [], autorizou = false, dono = false, orcamento = false }) {
   // Pedido do formulário do dono (Pacote 75): não tem dia nem horário; abre a nova oportunidade em vez do Agendar.
-  const base = dono ? new URLSearchParams({ pedido: '1', dono: '1' }) : new URLSearchParams({ data, hora, pedido: '1' });
+  // Pedido de orçamento (Pacote 90): também sem dia e horário; abre o orçamento já preenchido.
+  const base = dono ? new URLSearchParams({ pedido: '1', dono: '1' }) : orcamento ? new URLSearchParams({ pedido: '1', orc: '1' }) : new URLSearchParams({ data, hora, pedido: '1' });
   return pedidoNaConsulta(base, { nome, whatsapp, endereco, referencia, servicos, aparelhos, autorizou }).toString();
 }
 
@@ -429,7 +430,7 @@ export function pedidoNaConsulta(consulta, pedido) {
 
 /** Endereço que abre o Agendar já preenchido com o pedido do cliente (só o administrador consegue usar). */
 export function linkDoPedidoNoApp(base, dados) {
-  return `${base}#/${dados.dono ? 'dono/oportunidades/nova' : 'agendar'}?${consultaDoPedido(dados)}`;
+  return `${base}#/${dados.dono ? 'dono/oportunidades/nova' : dados.orcamento ? 'ferramentas/orcamento/novo' : 'agendar'}?${consultaDoPedido(dados)}`;
 }
 
 /** Link do mapa com o ponto exato (só quando o endereço veio da localização). */
@@ -439,10 +440,10 @@ export function linkDoMapaDoPonto(endereco) {
 }
 
 /** Mensagem que o cliente manda ao administrador. */
-export function mensagemDoPedido({ empresa, data, hora, nome, whatsapp = '', endereco = null, referencia = '', servico = '', servicos = [], aparelhos = [], autorizou = false, dono = false, linkApp }) {
+export function mensagemDoPedido({ empresa, data, hora, nome, whatsapp = '', endereco = null, referencia = '', servico = '', servicos = [], aparelhos = [], autorizou = false, dono = false, orcamento = false, linkApp }) {
   const linhas = dono
     ? ['Olá! Quero pedir um atendimento pelo Meu Técnico.', '', `👤 ${nome}`]
-    : [`Olá! Quero marcar um horário com a ${empresa}.`, '', `📅 ${formatarDiaExtenso(data)} às ${hora}`, `👤 ${nome}`];
+    : orcamento ? [`Olá! Quero um orçamento com a ${empresa}.`, '', `👤 ${nome}`] : [`Olá! Quero marcar um horário com a ${empresa}.`, '', `📅 ${formatarDiaExtenso(data)} às ${hora}`, `👤 ${nome}`];
   if (whatsapp) linhas.push(`📱 ${formatarTelefone(whatsapp)}`);
   const pedidos = limparServicos(servicos);
   const porAparelho = limparAparelhosDoPedido(aparelhos);
@@ -453,7 +454,7 @@ export function mensagemDoPedido({ empresa, data, hora, nome, whatsapp = '', end
   if (linkDoMapaDoPonto(endereco)) linhas.push(`🗺️ ${linkDoMapaDoPonto(endereco)}`);
   if (servico && pedidos.length === 0 && porAparelho.length === 0) linhas.push(`🔧 ${servico}`);
   if (autorizou) linhas.push('✅ Autorizou o uso dos dados para o atendimento');
-  linhas.push('', dono ? 'Obrigado!' : 'Aguardo a confirmação. Obrigado!', '', dono ? '— Dono: abrir no app' : '— Técnico: abrir no app', '', linkApp);
+  linhas.push('', dono ? 'Obrigado!' : orcamento ? 'Aguardo o orçamento. Obrigado!' : 'Aguardo a confirmação. Obrigado!', '', dono ? '— Dono: abrir no app' : '— Técnico: abrir no app', '', linkApp);
   return linhas.join('\n');
 }
 
@@ -464,9 +465,11 @@ export function mensagemDoPedido({ empresa, data, hora, nome, whatsapp = '', end
 export function lerPedidoDaConsulta(consulta) {
   if (!consulta || consulta.get('pedido') !== '1') return null;
   const dono = consulta.get('dono') === '1'; // pedido do formulário do dono: sem dia nem horário
-  const data = dono ? '' : consulta.get('data') ?? '';
-  const hora = dono ? '' : consulta.get('hora') ?? '';
-  if (!dono && (!ehISOValido(data) || !ehHoraValida(hora))) return null;
+  const orcamento = !dono && consulta.get('orc') === '1'; // Pacote 90: pedido de orçamento, também sem dia nem horário
+  const semDia = dono || orcamento;
+  const data = semDia ? '' : consulta.get('data') ?? '';
+  const hora = semDia ? '' : consulta.get('hora') ?? '';
+  if (!semDia && (!ehISOValido(data) || !ehHoraValida(hora))) return null;
   const nome = String(consulta.get('nome') ?? '').trim().replace(/\s+/g, ' ').slice(0, 100);
   const whatsapp = normalizarWhatsappBR(consulta.get('whatsapp') ?? '') || '';
   const q = (chave, max) => String(consulta.get(chave) ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
@@ -486,5 +489,6 @@ export function lerPedidoDaConsulta(consulta) {
     ...(aparelhos.length > 0 ? { aparelhos } : {}),
     ...(consulta.get('aut') === '1' ? { autorizou: true } : {}),
     ...(dono ? { dono: true } : {}),
+    ...(orcamento ? { orcamento: true } : {}),
   };
 }

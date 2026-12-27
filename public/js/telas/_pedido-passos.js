@@ -72,18 +72,22 @@ export function moldura({ topo, progresso, titulo, corpo, rodape, formulario = f
  * @param {Function} cfg.aoSair () => void  (depois de confirmar "Sair do pedido?")
  */
 export function criarPassos(cfg) {
-  const { raiz, catalogo, modoDono, marca, pedeAparelhos, quando = null, temConferir = true, rotuloFinal = 'Próximo', mensagemSair = 'Se sair, você perde o que preencheu.' } = cfg;
+  const { raiz, catalogo, modoDono, marca, pedeAparelhos, quando: quandoDoPedido = null, pedeFinalidade = false, temConferir = true, rotuloFinal = 'Próximo', mensagemSair = 'Se sair, você perde o que preencheu.' } = cfg;
   const equipamentos = nomesDosEquipamentos(catalogo);
   let blocos = cfg.blocos?.length ? cfg.blocos.map((b) => ({ ...novoBloco(), ...b, servicos: [...(b.servicos || [])] })) : [novoBloco()];
   let valores = { ...(cfg.valores || {}) };
   let coordenadas = cfg.coordenadas || null; // só vale se o endereço veio do GPS e a rua e a cidade não foram mexidas depois
   let origemGps = null;
   let semGps = false;
-  let passo = { t: pedeAparelhos ? 'eq' : (quando ? 'qd' : 'dd'), i: 0 };
+  // Pacote 90: primeiro passo "O que você precisa?" (agendar ou orçamento). Orçamento não tem "Dia e horário".
+  let finalidade = cfg.finalidade || (pedeFinalidade ? '' : 'agendar');
+  const quandoAtivo = () => (finalidade === 'orcamento' ? null : quandoDoPedido);
+  const quando = new Proxy({}, { get: (_, k) => quandoDoPedido?.[k] });
+  let passo = { t: pedeFinalidade && !finalidade ? 'fn' : (pedeAparelhos ? 'eq' : (quandoDoPedido ? 'qd' : 'dd')), i: 0 };
   let editando = false; // veio de "Editar" na conferência: ao terminar volta direto para ela
 
   // ------------------------------------------------------------------ sequência e contador
-  const geral = () => [...(quando ? [{ t: 'qd', rotulo: quando.rotulo }] : []), { t: 'dd', rotulo: 'Seus dados' }, ...(temConferir ? [{ t: 'cf', rotulo: 'Conferir' }] : [])];
+  const geral = () => [...(quandoAtivo() ? [{ t: 'qd', rotulo: quando.rotulo }] : []), { t: 'dd', rotulo: 'Seus dados' }, ...(temConferir ? [{ t: 'cf', rotulo: 'Conferir' }] : [])];
   function sequencia() {
     const lista = [];
     if (pedeAparelhos) blocos.forEach((_, i) => { lista.push({ t: 'eq', i }, { t: 'sv', i }); });
@@ -93,6 +97,7 @@ export function criarPassos(cfg) {
   const mesmo = (a, b) => a.t === b.t && (a.i || 0) === (b.i || 0);
   /** Contador corrido: "3 de 5". O total cresce quando o cliente adiciona outro aparelho (+2 passos). */
   function rotuloDoPasso(p) {
+    if (p.t === 'fn') return '';
     const lista = sequencia();
     const k = lista.findIndex((x) => mesmo(x, p));
     return `${Math.max(k, 0) + 1} de ${lista.length}`;
@@ -100,12 +105,13 @@ export function criarPassos(cfg) {
   /** Linha pequena sob a barra nos passos de aparelho: "Aparelho 2". */
   const aparelhoDoPasso = (p) => (p.t === 'eq' || p.t === 'sv' ? `Aparelho ${p.i + 1}` : '');
   function progresso(p) {
+    if (p.t === 'fn') return 0;
     const lista = sequencia();
     const k = lista.findIndex((x) => mesmo(x, p));
     return ((Math.max(k, 0) + 1) / lista.length) * 100;
   }
   function anterior() {
-    const lista = sequencia();
+    const lista = pedeFinalidade ? [{ t: 'fn', i: 0 }, ...sequencia()] : sequencia(); // o passo "O que você precisa?" não entra na contagem, mas dá para voltar a ele
     const k = lista.findIndex((x) => mesmo(x, passo));
     return k > 0 ? lista[k - 1] : null;
   }
@@ -133,6 +139,7 @@ export function criarPassos(cfg) {
     return Object.values(r.erros).find((e) => typeof e === 'string' && e) || 'Confira os dados';
   }
   function faltaAgora() {
+    if (passo.t === 'fn') return finalidade ? '' : 'Escolha uma opção para continuar';
     if (passo.t === 'eq') return faltaNoEquipamento(bloco());
     if (passo.t === 'sv') return faltaNosServicos(bloco());
     if (passo.t === 'qd') return quando.valido() ? '' : quando.dica;
@@ -202,6 +209,17 @@ export function criarPassos(cfg) {
     };
   }
 
+  function telaFinalidade() {
+    return {
+      titulo: 'O que você precisa?',
+      corpo: html`<div class="pilha">
+        ${botao({ texto: 'Quero agendar um serviço', bloco: true, acao: 'finalidade', dados: { valor: 'agendar' } })}
+        ${botao({ texto: 'Quero um orçamento', bloco: true, variante: 'secundario', acao: 'finalidade', dados: { valor: 'orcamento' } })}
+      </div>`,
+      semBotao: true,
+    };
+  }
+
   function telaQuando() {
     return { titulo: quando.titulo, corpo: quando.corpo(), proximoTexto: 'Próximo' };
   }
@@ -230,11 +248,11 @@ export function criarPassos(cfg) {
 
   /** Desenha o passo atual. */
   function desenhar() {
-    const tela = { eq: telaEquipamento, sv: telaServicos, qd: telaQuando, dd: telaDados }[passo.t]();
+    const tela = { fn: telaFinalidade, eq: telaEquipamento, sv: telaServicos, qd: telaQuando, dd: telaDados }[passo.t]();
     const rodape = html`<p class="folha__dica" data-dica role="status"></p>
       ${passo.t === 'eq' && passo.i > 0 && botao({ texto: 'Remover este aparelho', variante: 'fantasma', bloco: true, acao: 'remover-aparelho', dados: { bloco: passo.i } })}
       ${tela.secundario || ''}
-      ${tela.enviar
+      ${tela.semBotao ? '' : tela.enviar
     ? html`<button class="botao botao--bloco" type="submit" data-avancar disabled>${tela.proximoTexto}</button>`
     : html`<button class="botao botao--bloco" type="button" data-acao="passo-avancar" data-avancar disabled>${tela.proximoTexto}</button>`}`;
     mostrar(raiz, moldura({
@@ -400,6 +418,7 @@ export function criarPassos(cfg) {
       if (a) ir(a);
     },
     'passo-fechar': () => sair(),
+    finalidade: (el) => { finalidade = el.dataset.valor; ir({ t: pedeAparelhos ? 'eq' : (quandoAtivo() ? 'qd' : 'dd'), i: 0 }); },
     'mais-aparelho': () => {
       if (faltaAgora()) return;
       blocos.push(novoBloco());
@@ -429,6 +448,7 @@ export function criarPassos(cfg) {
     molduraDaConferencia(opcoes) {
       return moldura({ topo: rotuloDoPasso({ t: 'cf', i: 0 }), progresso: 100, voltar: true, marca, ...opcoes });
     },
+    finalidade: () => finalidade || 'agendar',
     estado: () => ({ blocos, valores, coordenadas }),
   };
 }

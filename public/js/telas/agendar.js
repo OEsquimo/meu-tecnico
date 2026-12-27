@@ -294,8 +294,8 @@ export default async function montar(ctx) {
     const pedido = lerPedidoDaConsulta(consulta);
     if (pedido) {
       pedidoDoCliente = pedido;
-      estado.data = pedido.data;
-      estado.hora = pedido.hora;
+      // Pacote 90: orçamento aprovado não traz dia nem hora; o administrador escolhe em "Quando".
+      if (!pedido.orcamento) { estado.data = pedido.data; estado.hora = pedido.hora; }
       buscaInicial = pedido.nome;
       if (!estado.cliente && pedido.whatsapp) {
         estado.cliente = todosClientes.find((c) => normalizarWhatsappBR(c.whatsapp) === pedido.whatsapp) || null;
@@ -308,7 +308,7 @@ export default async function montar(ctx) {
    * vazia para a pessoa escolher outra. Dia, nome e WhatsApp do pedido continuam.
    */
   function conferirPedidoDoCliente() {
-    if (!pedidoDoCliente || editando) return;
+    if (!pedidoDoCliente || editando || pedidoDoCliente.orcamento) return;
     const inicio = inicioDoEstado(estado);
     const livre = inicio && inicio.getTime() > Date.now() && tecnicosLivresParaAgendamento(contexto()).length > 0;
     if (livre) return;
@@ -324,7 +324,7 @@ export default async function montar(ctx) {
       return `#/cliente/novo?${q.toString()}`;
     }
     if (!pedidoDoCliente) return '#/cliente/novo';
-    const q = pedidoNaConsulta(new URLSearchParams({ pedido: '1', data: pedidoDoCliente.data, hora: pedidoDoCliente.hora }), pedidoDoCliente);
+    const q = pedidoNaConsulta(pedidoDoCliente.orcamento ? new URLSearchParams({ pedido: '1', orc: '1' }) : new URLSearchParams({ pedido: '1', data: pedidoDoCliente.data, hora: pedidoDoCliente.hora }), pedidoDoCliente);
     return `#/cliente/novo?${q.toString()}`;
   }
 
@@ -482,7 +482,7 @@ export default async function montar(ctx) {
     // Pacote 25: tocar no aviso preenche o agendamento (cliente, serviços pedidos sem aparelho). Dia, hora e endereço já vêm.
     mostrar(area, html`
       <div class="pilha pilha--pequena" data-acao="usar-pedido" role="button" tabindex="0" aria-label="Preencher o agendamento com o pedido do cliente">
-        ${aviso({ tom: 'verde', titulo: 'Pedido do cliente', texto: html`${p.nome || 'Cliente'} pediu ${formatarDiaExtenso(p.data)} às ${p.hora}.${p.whatsapp ? html` WhatsApp: ${formatarTelefone(p.whatsapp)}.` : ''}${p.aparelhos?.length ? html` Aparelhos: ${p.aparelhos.map(textoDoAparelhoDoPedido).join(' · ')}.` : p.servicos?.length ? html` Serviços pedidos: ${p.servicos.join(', ')}.` : ''}${p.endereco ? html` Endereço: ${linhaDoEndereco(p.endereco)}.` : ''}${p.referencia ? html` Referência: ${p.referencia}.` : ''}` })}
+        ${aviso({ tom: 'verde', titulo: p.orcamento ? 'Orçamento aprovado' : 'Pedido do cliente', texto: html`${p.nome || 'Cliente'} ${p.orcamento ? 'aprovou o orçamento. Escolha o dia e o horário.' : html`pediu ${formatarDiaExtenso(p.data)} às ${p.hora}.`}${p.whatsapp ? html` WhatsApp: ${formatarTelefone(p.whatsapp)}.` : ''}${p.aparelhos?.length ? html` Aparelhos: ${p.aparelhos.map(textoDoAparelhoDoPedido).join(' · ')}.` : p.servicos?.length ? html` Serviços pedidos: ${p.servicos.join(', ')}.` : ''}${p.endereco ? html` Endereço: ${linhaDoEndereco(p.endereco)}.` : ''}${p.referencia ? html` Referência: ${p.referencia}.` : ''}` })}
         ${botao({ texto: 'Preencher o agendamento com o pedido', iconeNome: 'check', bloco: true, acao: 'usar-pedido' })}
       </div>
       ${botao({ texto: 'Editar pedido', variante: 'secundario', bloco: true, acao: 'editar-pedido' })}

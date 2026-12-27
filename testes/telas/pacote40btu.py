@@ -60,7 +60,7 @@ with sync_playwright() as p:
     ir, texto, pilula, preencher, exemplo = montar_helpers(pag)
     entrar(pag, "demo@meutecnico.app")
     ir("/ferramentas")
-    ok(pag.locator("a.ferramenta").count() == 5 and "Calculadora de BTUs" in texto(), "Ferramentas do administrador: Enviar horários + 3 calculadoras + Ajuda técnico (Pacote 86)")
+    ok(pag.locator("a.ferramenta").count() == 6 and "Calculadora de BTUs" in texto(), "Ferramentas do administrador: Enviar horários + Orçamento (Pacote 90) + 3 calculadoras + Ajuda técnico (Pacote 86)")
     ok("Enviar horários ao cliente" in pag.locator("a.ferramenta").first.inner_text(), "a lista mantém 'Enviar horários' primeiro")
     pag.locator("a.ferramenta:has-text('Calculadora de BTUs')").click(); pag.wait_for_timeout(900)
     ok(pag.url.endswith("#/ferramentas/btu"), "abre a calculadora")
