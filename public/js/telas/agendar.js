@@ -30,6 +30,7 @@ import { tiposDoEquipamento, opcoesDeServico } from '../dominio/catalogo-servico
 import { html, mostrar, aoClicar, aoEnviar, lerCampos, mostrarErrosNosCampos, limparErrosGerais, comCarregando, esperarDigitar, toast, escolher, confirmar, levarAte, mostrarErro } from '../nucleo/ui.js';
 import { cabecalho, botao, aviso, avatar, estadoVazio, esqueletos, campoTextoLongo, campoPilulas, selo } from '../nucleo/componentes.js';
 import { criarTipo } from '../servicos/tiposServico.js';
+import { marcarVisto } from '../servicos/orcamentos.js';
 import { sessao, tiposAtivos } from '../nucleo/sessao.js';
 import { menorDuracaoDosTipos, escolherTecnicoEquilibrado } from '../dominio/disponibilidade.js';
 import { mesVizinho } from '../dominio/agenda.js';
@@ -1192,6 +1193,8 @@ export default async function montar(ctx) {
         }
         throw erro;
       }
+      // Pacote 96: serviço agendado a partir de um orçamento → o aviso "cliente aprovou" do Início some (reusa o campo `visto`).
+      if (consulta.get('oid') && /^[\w-]{1,40}$/.test(consulta.get('oid'))) { try { await marcarVisto(usuario.empresaId, consulta.get('oid')); } catch { /* o aviso fica; não atrapalha o agendamento */ } }
       descartarRascunho();
       diaDeVolta.iso = '';
       // A linha aberta na URL pode ter sido removida da edição: vai para uma linha que existe.

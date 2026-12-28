@@ -16,7 +16,7 @@ export function folhaDoOrcamento(o, { empresa, logo = '', emitido, mostrarContat
   const t = totaisDoOrcamento(o.itens, o.descontoCentavos);
   const grupos = gruposDoOrcamento(o);
   const varios = grupos.length > 1; // vários equipamentos: um título e um subtotal para cada um
-  const linhaDoItem = (i) => html`<tr><td>${i.descricao}</td><td>${i.quantidade}</td><td>${formatarReais(i.valorCentavos)}</td><td>${formatarReais(i.quantidade * i.valorCentavos)}</td></tr>`;
+  const linhaDoItem = (i) => html`<tr><td>${i.descricao}</td><td>${i.quantidade}</td><td>${formatarReais(i.quantidade * i.valorCentavos)}</td></tr>`;
   return html`
     <article class="orcamento-folha" aria-label="Orçamento ${o.numero}">
       <header class="orcamento-folha__topo">
@@ -29,7 +29,7 @@ export function folhaDoOrcamento(o, { empresa, logo = '', emitido, mostrarContat
       ${grupos.map((g) => html`
         ${varios && html`<p class="orcamento-folha__linha orcamento-folha__equipamento"><strong>${g.texto || 'Serviços'}</strong></p>`}
         <table class="tabela orcamento-tabela">
-          <thead><tr><th>Serviço</th><th>Qtd</th><th>Valor</th><th>Total</th></tr></thead>
+          <thead><tr><th>Serviço</th><th>Qtd</th><th>Valor</th></tr></thead>
           <tbody>${g.itens.map(linhaDoItem)}</tbody>
         </table>
         ${varios && html`<p class="orcamento-folha__soma"><span>Subtotal</span><strong>${formatarReais(g.subtotalCentavos)}</strong></p>`}`)}

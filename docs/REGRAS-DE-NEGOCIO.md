@@ -783,3 +783,8 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Problema:** o administrador (logado) abriu um link público (por exemplo, o orçamento que ele mesmo enviou) direto no app instalado. O histórico tinha uma entrada só: o "voltar" do celular fechava o app e, ao reabrir, o celular devolvia à mesma página (as páginas públicas são exceção da regra "o app sempre abre no Início").
 - **Regra:** se a pessoa está **logada**, a rota é pública com `permiteLogado` e o histórico tem 1 entrada, o roteador coloca o Início "por baixo" da página (`precisaDeVoltaParaOInicio`). "Voltar" leva ao Início, e a reabertura seguinte já abre no Início. **Visitante** (o cliente que abriu o link) não muda: para ele a página pública continua sendo o app inteiro.
 - **Limite:** só vale para quem está logado no app; o cliente que abre o link no navegador mantém o comportamento normal do navegador.
+
+## Pacote 96 — Orçamento: tabela sem "Total" e aviso dispensável
+
+- Tabela do orçamento (página do cliente, prévia e PDF): colunas **Serviço, Qtd, Valor**. O **Valor** da linha já é a soma (quantidade × valor unitário); não há coluna "Total" por linha. Subtotal por equipamento e total geral continuam.
+- Aviso verde/amarelo "o cliente aprovou/recusou o orçamento" (Início): tem um **×** que o dispensa (marca como visto; o orçamento continua na lista com o status). Também some ao salvar um agendamento criado a partir do orçamento (o Agendar recebe `oid` e marca `visto`). Sem mudança nas regras do Firestore.

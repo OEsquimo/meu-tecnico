@@ -156,8 +156,7 @@ export function gerarPdfDoOrcamento(o, { empresa = '', telefone = '', logo = '',
     retangulo(MARGEM, y - 6, larguraUtil, 22, COR.fundo);
     texto('Serviço', MARGEM + 6, y, { negrito: true, tamanho: 9.5 });
     texto('Qtd', colQtd, y, { negrito: true, tamanho: 9.5, direita: true });
-    texto('Valor', colValor, y, { negrito: true, tamanho: 9.5, direita: true });
-    texto('Total', direita - 6, y, { negrito: true, tamanho: 9.5, direita: true });
+    texto('Valor', direita - 6, y, { negrito: true, tamanho: 9.5, direita: true });
     y -= 24;
   };
   cabecalhoTabela();
@@ -173,7 +172,6 @@ export function gerarPdfDoOrcamento(o, { empresa = '', telefone = '', logo = '',
       if (y - linhas.length * 13 < MARGEM + 40) { novaPagina(); cabecalhoTabela(); }
       linhas.forEach((l, k) => texto(l, MARGEM + 6, y - k * 13, { tamanho: 10 }));
       texto(String(i.quantidade), colQtd, y, { tamanho: 10, direita: true });
-      texto(formatarReais(i.valorCentavos), colValor, y, { tamanho: 10, direita: true });
       texto(formatarReais(i.quantidade * i.valorCentavos), direita - 6, y, { tamanho: 10, direita: true });
       y -= linhas.length * 13 + 4;
       linha(MARGEM, y + 2, direita, y + 2, [0.85, 0.89, 0.92], 0.5);
