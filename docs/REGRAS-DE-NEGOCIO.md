@@ -777,3 +777,9 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Textos:** "Adicionar item" virou "+ Serviço"; "Itens" virou "Serviços" (título e mensagens de erro); a lista mostra "Troca de compressor + 1 serviço".
 - **Regras do Firestore:** `orcamentoValido` aceita `equipamentos` (lista de até 5). Precisa de `regras` depois do deploy.
 - **Pacote 94 (correção):** a tabela da prévia/página do cliente herdava `min-width: 520px` da tabela comum e alargava a tela do celular (página cortada para a direita). Agora `.orcamento-tabela` tem largura mínima 0 e o nome do serviço quebra de linha. O teste de tela confere que a prévia e a página do cliente cabem na largura de 360px.
+
+## Pacote 95 — "Voltar" não fecha o app em página pública
+
+- **Problema:** o administrador (logado) abriu um link público (por exemplo, o orçamento que ele mesmo enviou) direto no app instalado. O histórico tinha uma entrada só: o "voltar" do celular fechava o app e, ao reabrir, o celular devolvia à mesma página (as páginas públicas são exceção da regra "o app sempre abre no Início").
+- **Regra:** se a pessoa está **logada**, a rota é pública com `permiteLogado` e o histórico tem 1 entrada, o roteador coloca o Início "por baixo" da página (`precisaDeVoltaParaOInicio`). "Voltar" leva ao Início, e a reabertura seguinte já abre no Início. **Visitante** (o cliente que abriu o link) não muda: para ele a página pública continua sendo o app inteiro.
+- **Limite:** só vale para quem está logado no app; o cliente que abre o link no navegador mantém o comportamento normal do navegador.
