@@ -150,6 +150,14 @@ async function navegar() {
     return;
   }
 
+  // Pacote 95: administrador que abriu um link público (orçamento, horários...) logo ao abrir o app: o "voltar" do celular
+  // não pode fechar o app, e ao reabrir ele deve cair no Início, não nessa página.
+  if (!voltaGarantida && precisaDeVoltaParaOInicio({ rota, caminho, logado: Boolean(sessao.usuario), tamanhoHistorico: history.length })) {
+    voltaGarantida = true;
+    const atual = location.hash;
+    history.replaceState(null, '', '#/');
+    history.pushState(null, '', atual);
+  }
   desenharMenu(rota);
   document.title = `${rota.titulo} · ${NOME_APP}`;
   mostrar(elementos.raiz, esqueletos(3));
@@ -194,6 +202,17 @@ export function enderecoDeAbertura(caminho, consulta, rota) {
   if (rota?.acesso === 'publico') return null;
   if (consulta && [...consulta.keys()].length > 0) return null;
   return '/';
+}
+
+let voltaGarantida = false;
+
+/**
+ * Pacote 95: o app foi aberto direto numa página pública (histórico com 1 entrada só) por quem está logado — o "voltar" do
+ * celular fecharia o app, e reabrir devolveria à mesma página. Então se coloca o Início "por baixo" da página.
+ * Visitante (o cliente do link) não muda: para ele a página pública é o app inteiro.
+ */
+export function precisaDeVoltaParaOInicio({ rota, caminho, logado, tamanhoHistorico }) {
+  return Boolean(logado) && caminho !== '/' && rota?.acesso === 'publico' && rota.permiteLogado === true && tamanhoHistorico <= 1;
 }
 
 export function iniciarRoteador({ raiz, menu }) {
