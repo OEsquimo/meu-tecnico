@@ -58,13 +58,11 @@ with sync_playwright() as p:
     pag.click("[data-acao=cliente]"); pag.wait_for_selector("[data-novo]"); pag.click("[data-novo]")
     pag.wait_for_selector("input[name=nome]"); pag.fill("input[name=nome]", "Bruna"); pag.fill("input[name=whatsapp]", "11912345678")
     pag.click("dialog [type=submit]"); pag.wait_for_timeout(400)
-    pag.click("[data-acao=adicionar-item]"); pag.wait_for_selector("[data-escolha=__outro]"); pag.click("[data-escolha=__outro]")
+    pag.click("[data-acao=adicionar-equipamento]"); pag.wait_for_selector("select[name=equipamento]"); pag.click("dialog [type=submit]"); pag.wait_for_selector("[data-escolha=__outro]"); pag.wait_for_timeout(300); pag.click("[data-escolha=__outro]")
     pag.wait_for_selector("input[name=descricao]"); pag.fill("input[name=descricao]", "Troca de compressor"); pag.fill("input[name=valor]", "670")
     pag.click("dialog [type=submit]"); pag.wait_for_timeout(400)
-    pag.evaluate("""() => { const c = document.querySelector('.chips'); for (const t of ['Ar condicionado split', 'Ar condicionado janela', 'Câmara fria', 'Geladeira', 'Máquina de lavar roupa', 'Bebedouro industrial', 'Outro equipamento']) { const b = document.createElement('button'); b.className = 'botao botao--secundario botao--pequeno'; b.type = 'button'; b.textContent = t; c.prepend(b); } }""")
-    ch = pag.evaluate("""() => { const b = [...document.querySelectorAll('.chips .botao, .chips .chip')]; return { n: b.length, cortado: b.filter(x => x.scrollWidth > x.clientWidth + 1).length,
-      largura: document.documentElement.scrollWidth, janela: window.innerWidth }; }""")
-    ok(ch["n"] > 0 and ch["cortado"] == 0, f"editor: os botões de equipamento mostram o nome inteiro ({ch['n']} botões, com nomes longos)")
+    # Pacote 93: o editor não tem mais a fileira de botões de equipamento; só confere que a tela cabe na janela.
+    ch = pag.evaluate("() => ({ largura: document.documentElement.scrollWidth, janela: window.innerWidth })")
     ok(ch["largura"] <= ch["janela"], f"editor: a tela não passa da largura da janela ({ch['largura']} x {ch['janela']})")
     pag.click("[data-acao=previa]"); pag.wait_for_selector(".orcamento-folha"); pag.wait_for_timeout(400)
     print("Mensagem do orçamento sem Pix")

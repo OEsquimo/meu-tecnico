@@ -85,7 +85,7 @@ service cloud.firestore {
 
     // Orçamento (Pacote 90): só o administrador lê e grava. Dinheiro em centavos; listas e textos com tamanho máximo.
     function orcamentoValido(d) {
-      return d.keys().hasOnly(['numero', 'status', 'cliente', 'equipamentoTexto', 'aparelhoId', 'aparelhosPedido', 'itens', 'descontoCentavos', 'totalCentavos', 'condicoes', 'validoAte', 'autorizou', 'autorUid', 'criadoEm', 'atualizadoEm', 'enviadoEm', 'decididoEm', 'codigoLink', 'decididoPor', 'visto'])
+      return d.keys().hasOnly(['numero', 'status', 'cliente', 'equipamentoTexto', 'aparelhoId', 'aparelhosPedido', 'equipamentos', 'itens', 'descontoCentavos', 'totalCentavos', 'condicoes', 'validoAte', 'autorizou', 'autorUid', 'criadoEm', 'atualizadoEm', 'enviadoEm', 'decididoEm', 'codigoLink', 'decididoPor', 'visto'])
         && d.numero is string && d.numero.matches('^ORC-[0-9]{6}-[A-Z]{2}$')
         && d.status in ['rascunho', 'enviado', 'aprovado', 'recusado']
         && d.cliente is map && d.cliente.nome is string && d.cliente.nome.size() >= 2 && d.cliente.nome.size() <= 100
@@ -94,6 +94,7 @@ service cloud.firestore {
         && d.aparelhoId is string && d.aparelhoId.size() <= 60
         && d.aparelhosPedido is list && d.aparelhosPedido.size() <= 5
         && d.itens is list && d.itens.size() <= 40
+        && (!('equipamentos' in d) || (d.equipamentos is list && d.equipamentos.size() <= 5))
         && d.descontoCentavos is int && d.descontoCentavos >= 0 && d.descontoCentavos <= 100000000
         && d.totalCentavos is int && d.totalCentavos >= 0 && d.totalCentavos <= 100000000
         && d.condicoes is map && d.condicoes.pagamento is string && d.condicoes.pagamento.size() <= 140

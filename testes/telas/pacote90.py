@@ -48,7 +48,7 @@ with sync_playwright() as p:
     pag.fill("input[name=nome]", "Maria Souza"); pag.fill("input[name=whatsapp]", "11912345678")
     pag.click("dialog [type=submit]"); pag.wait_for_timeout(500)
     ok(pag.locator("text=Maria Souza").count() >= 1, "cliente novo escolhido")
-    pag.click("[data-acao=adicionar-item]"); pag.wait_for_selector("[data-escolha]")
+    pag.click("[data-acao=adicionar-equipamento]"); pag.wait_for_selector("select[name=equipamento]"); pag.click("dialog [type=submit]"); pag.wait_for_selector("[data-escolha=__outro]"); pag.wait_for_timeout(300)
     pag.click("[data-escolha=__outro]"); pag.wait_for_selector("input[name=descricao]")
     pag.fill("input[name=descricao]", "Cano de cobre"); pag.fill("input[name=quantidade]", "3"); pag.fill("input[name=valor]", "20")
     pag.click("dialog [type=submit]"); pag.wait_for_timeout(500)
@@ -57,10 +57,8 @@ with sync_playwright() as p:
     pag.fill("input[name=desconto]", "10"); pag.click("dialog [type=submit]"); pag.wait_for_timeout(400)
     ok("R$\u00a050,00" in pag.inner_text("[data-total]"), "total = R$ 50,00")
 
-    print("Equipamento 'Não sei'")
-    pag.click("[data-acao=novo-equipamento]"); pag.wait_for_selector("select[name=equipamento]")
-    pag.click("dialog [type=submit]"); pag.wait_for_timeout(400)
-    ok("Ar condicionado" in pag.inner_text(".orcamento-equip"), "equipamento sem BTUs aceito (Não sei)")
+    print("Equipamento 'Não sei' (Pacote 93: o equipamento vem antes do serviço)")
+    ok("Ar condicionado" in pag.inner_text(".orcamento-equip-cartao"), "equipamento sem BTUs aceito (Não sei)")
 
     print("Prévia e WhatsApp")
     pag.click("[data-acao=previa]"); pag.wait_for_selector(".orcamento-folha"); pag.wait_for_timeout(500)

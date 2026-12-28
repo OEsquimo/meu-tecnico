@@ -1,13 +1,13 @@
 // =============================================================================
 // TELA: Novo orçamento / Editar orçamento (tela única) — Pacote 90
 // =============================================================================
-// Cliente, "Área e equipamento" (opcional), itens, desconto e condições na mesma tela. Tudo que se edita abre numa folha
+// Cliente, equipamentos (cada um com seus serviços e subtotal), desconto e condições na mesma tela. Tudo que se edita abre numa folha
 // pequena; cada mudança já grava o rascunho (não existe botão "salvar rascunho"). Embaixo: "Ver prévia".
 // Caminho 2: vem de um pedido de orçamento do cliente (?pedido=1&orc=1&...) e abre já preenchido. Nada é cadastrado
 // aqui: o cliente e o aparelho só entram em Clientes quando o orçamento é aprovado e agendado.
 // =============================================================================
 
-import { html, mostrar, aoClicar, aoEnviar, criarJanela, lerCampos, mostrarErrosNosCampos, limparErrosGerais, toast, mostrarErro, comCarregando, escolher } from '../nucleo/ui.js';
+import { html, mostrar, aoClicar, aoEnviar, criarJanela, lerCampos, mostrarErrosNosCampos, limparErrosGerais, toast, mostrarErro, comCarregando, escolher, confirmar } from '../nucleo/ui.js';
 import { cabecalho, botao, campoTexto, campoTextoLongo, campoSelecao, esqueletos, aviso } from '../nucleo/componentes.js';
 import { mostrarFalha } from './_auxiliar-admin.js';
 import { empresaId, sessao, tiposAtivos } from '../nucleo/sessao.js';
@@ -22,7 +22,7 @@ import { formatarBtus } from '../dominio/aparelhos.js';
 import { lerPedidoDaConsulta } from '../dominio/link-horarios.js';
 import { catalogoDosTipos, precoDoServico, nomesDosEquipamentos, tiposDoEquipamento, equipamentoDoTipo, ehAr, EQUIPAMENTO_AR } from '../dominio/catalogo-servicos.js';
 import {
-  validarOrcamento, totaisDoOrcamento, equipamentoTextoDoAparelho, aparelhoDoOrcamento, orcamentoDoPedidoDoCliente, nomesDeServicoDosItens, LIMITES,
+  validarOrcamento, totaisDoOrcamento, equipamentoTextoDoAparelho, orcamentoDoPedidoDoCliente, comEquipamentos, gruposDoOrcamento, aparelhosPedidoDosGrupos, LIMITES,
 } from '../dominio/orcamento.js';
 import { linhaDoEndereco } from '../dominio/endereco.js';
 
@@ -73,35 +73,28 @@ export default async function montar(ctx) {
   const padroes = { validadeDias: config.validadeDias, pagamento: config.pagamento, prazo: config.prazo, garantia: config.garantia, observacoes: '' };
   const pedido = !existente ? lerPedidoDaConsulta(consulta) : null;
   const doPedido = pedido?.orcamento ? pedido : null;
+  const migrado = existente ? comEquipamentos(existente) : null;
   const base = existente
-    ? { cliente: existente.cliente, equipamentoTexto: existente.equipamentoTexto, aparelhoId: existente.aparelhoId, aparelhosPedido: existente.aparelhosPedido || [], itens: existente.itens || [], descontoCentavos: existente.descontoCentavos || 0, condicoes: { ...padroes, ...existente.condicoes }, autorizou: existente.autorizou === true }
+    ? { cliente: existente.cliente, equipamentos: migrado.equipamentos, aparelhosPedido: existente.aparelhosPedido || [], itens: migrado.itens, descontoCentavos: existente.descontoCentavos || 0, condicoes: { ...padroes, ...existente.condicoes }, autorizou: existente.autorizou === true }
     : doPedido
       ? { ...orcamentoDoPedidoDoCliente(doPedido, catalogo), condicoes: { ...padroes } }
-      : { cliente: { id: '', nome: '', whatsapp: '', endereco: null, referencia: '' }, equipamentoTexto: '', aparelhoId: '', aparelhosPedido: [], itens: [], descontoCentavos: 0, condicoes: { ...padroes }, autorizou: false };
+      : { cliente: { id: '', nome: '', whatsapp: '', endereco: null, referencia: '' }, equipamentos: [], aparelhosPedido: [], itens: [], descontoCentavos: 0, condicoes: { ...padroes }, autorizou: false };
   // Orçamento novo de cliente já cadastrado (?cliente=ID) começa com o cliente escolhido.
-  const st = { id: existente?.id || null, ...base, eq: null /* { aparelho, equipamento, btus } quando escolhido nesta tela */ };
+  const st = { id: existente?.id || null, ...base };
   let aparelhosDoCliente = [];
 
   async function carregarAparelhos() {
     aparelhosDoCliente = st.cliente.id ? await listarAparelhosDoCliente(empresa, st.cliente.id).catch(() => []) : [];
-    // Um aparelho só: já vem escolhido (se nada foi escolhido ainda)
-    if (aparelhosDoCliente.length === 1 && !st.equipamentoTexto && !st.eq) escolherAparelho(aparelhosDoCliente[0], false);
+    // Um aparelho só: já vem como o primeiro equipamento (se ainda não há nenhum).
+    if (aparelhosDoCliente.length === 1 && st.equipamentos.length === 0) st.equipamentos.push(equipamentoDoAparelho(aparelhosDoCliente[0]));
   }
 
-  function equipamentoAtual() {
-    if (st.eq?.equipamento) return st.eq.equipamento;
-    return st.aparelhosPedido?.[0]?.equipamento || '';
-  }
+  const equipamentoDoAparelho = (a) => ({ texto: equipamentoTextoDoAparelho(a), aparelhoId: a.id, equipamento: equipamentoTextoDoAparelho(a).split(' · ')[0] || EQUIPAMENTO_AR, btus: a.btus ?? null });
 
   function dadosParaSalvar() {
-    let { equipamentoTexto, aparelhoId, aparelhosPedido } = st;
-    const nomes = nomesDeServicoDosItens(st.itens, tiposAtivos());
-    if (st.eq) {
-      equipamentoTexto = st.eq.texto;
-      aparelhoId = st.eq.aparelho?.id || '';
-      aparelhosPedido = aparelhoDoOrcamento({ aparelho: st.eq.aparelho, equipamento: st.eq.equipamento, btus: st.eq.btus, nomesDeServico: nomes });
-    }
-    return { cliente: st.cliente, equipamentoTexto, aparelhoId, aparelhosPedido, itens: st.itens, descontoCentavos: st.descontoCentavos, condicoes: st.condicoes };
+    // Um aparelho do pedido por equipamento (para o Agendar), guardando a dificuldade que veio do pedido do cliente.
+    const aparelhosPedido = aparelhosPedidoDosGrupos({ equipamentos: st.equipamentos, itens: st.itens }, tiposAtivos()).map((a, n) => ({ ...a, dificuldade: st.aparelhosPedido?.[n]?.equipamento === a.equipamento ? st.aparelhosPedido[n].dificuldade || '' : '' }));
+    return { cliente: st.cliente, equipamentos: st.equipamentos, aparelhosPedido: aparelhosPedido.length > 0 ? aparelhosPedido : st.aparelhosPedido, itens: st.itens, descontoCentavos: st.descontoCentavos, condicoes: st.condicoes };
   }
 
   // Grava o rascunho a cada mudança, uma gravação por vez (para não criar dois documentos).
@@ -115,12 +108,6 @@ export default async function montar(ctx) {
     return fila;
   }
 
-  function escolherAparelho(a, desenhando = true) {
-    st.eq = { aparelho: a, equipamento: a ? (equipamentoTextoDoAparelho(a).split(' · ')[0] || EQUIPAMENTO_AR) : '', btus: a?.btus ?? null, texto: equipamentoTextoDoAparelho(a) };
-    st.equipamentoTexto = st.eq.texto; st.aparelhoId = a?.id || '';
-    if (desenhando) desenhar();
-  }
-
   // ---------------------------------------------------------------------------------------------------------------
   function linhaDoItem(i, n) {
     const semValor = i.valorCentavos <= 0;
@@ -130,10 +117,19 @@ export default async function montar(ctx) {
     </button>`;
   }
 
+  /** Um cartão por equipamento: título e ⋮, os serviços dele, "+ Serviço" e o subtotal. */
+  function cartaoDoEquipamento(g, n) {
+    const subtotal = totaisDoOrcamento(g.itens, 0).subtotalCentavos;
+    return html`<div class="cartao orcamento-equip-cartao">
+      <div class="orcamento-equip-cartao__topo"><strong>${g.texto || 'Serviços'}</strong>${botao({ soIcone: true, iconeNome: 'mais-opcoes', variante: 'fantasma', acao: 'menu-equipamento', dados: { g: n }, rotulo: 'Mais opções do equipamento' })}</div>
+      ${g.itens.length > 0 && html`<div class="orcamento-itens">${g.itens.map((i) => linhaDoItem(i, st.itens.indexOf(i)))}</div>`}
+      <div class="orcamento-equip-cartao__rodape">${botao({ texto: '+ Serviço', pequeno: true, variante: 'secundario', acao: 'adicionar-servico', dados: { g: n } })}<span><span class="texto-suave">Subtotal</span> <strong>${formatarReais(subtotal)}</strong></span></div>
+    </div>`;
+  }
+
   function desenhar() {
     const t = totaisDoOrcamento(st.itens, st.descontoCentavos);
-    const chips = aparelhosDoCliente.map((a) => botao({ texto: equipamentoTextoDoAparelho(a), pequeno: true, acao: 'aparelho', dados: { id: a.id }, variante: st.eq?.aparelho?.id === a.id || (!st.eq && st.aparelhoId === a.id) ? 'primario' : 'secundario' }));
-    const outrosAparelhosDoPedido = !st.eq && st.aparelhosPedido.length > 0 && !st.aparelhoId;
+    const grupos = gruposDoOrcamento({ equipamentos: st.equipamentos, itens: st.itens });
     const c = st.condicoes;
     const resumoCondicoes = [`Validade ${c.validadeDias} ${c.validadeDias === 1 ? 'dia' : 'dias'}`, c.pagamento, c.prazo && `Prazo: ${c.prazo}`, c.garantia && `Garantia: ${c.garantia}`].filter(Boolean).join(' · ');
     mostrar(raiz, html`
@@ -149,19 +145,9 @@ export default async function montar(ctx) {
         </section>
 
         <section class="pilha pilha--pequena">
-          <h2 class="titulo-secao">Área e equipamento <span class="campo__opcional">(opcional)</span></h2>
-          ${(st.eq || st.equipamentoTexto) && html`<p class="orcamento-equip">${st.eq?.texto || st.equipamentoTexto}</p>`}
-          <div class="chips">
-            ${chips}
-            ${botao({ texto: '+ Novo equipamento', pequeno: true, variante: 'secundario', acao: 'novo-equipamento' })}
-            ${(st.eq || st.equipamentoTexto || outrosAparelhosDoPedido) && botao({ texto: 'Limpar', pequeno: true, variante: 'fantasma', acao: 'limpar-equipamento' })}
-          </div>
-        </section>
-
-        <section class="pilha pilha--pequena">
-          <h2 class="titulo-secao">Itens</h2>
-          ${st.itens.length > 0 && html`<div class="orcamento-itens">${st.itens.map(linhaDoItem)}</div>`}
-          ${botao({ texto: '+ Adicionar item', variante: 'secundario', bloco: true, acao: 'adicionar-item' })}
+          <h2 class="titulo-secao">Equipamentos e serviços</h2>
+          ${grupos.map(cartaoDoEquipamento)}
+          ${st.equipamentos.length < LIMITES.equipamentos && botao({ texto: '+ Adicionar equipamento', variante: 'secundario', bloco: true, acao: 'adicionar-equipamento' })}
         </section>
 
         <section class="pilha pilha--pequena orcamento-totais">
@@ -204,7 +190,7 @@ export default async function montar(ctx) {
       if (!x) return;
       const e0 = Array.isArray(x.enderecos) ? x.enderecos[0] : null;
       st.cliente = { id: x.id, nome: x.nome, whatsapp: x.whatsapp || '', endereco: e0 && linhaDoEndereco(e0) ? e0 : null, referencia: e0?.referencia || '' };
-      st.eq = null; st.equipamentoTexto = ''; st.aparelhoId = ''; st.aparelhosPedido = [];
+      st.equipamentos = st.equipamentos.map((e) => ({ ...e, aparelhoId: '' }));
       janela.close();
       await carregarAparelhos();
       desenhar(); gravar();
@@ -229,21 +215,21 @@ export default async function montar(ctx) {
         if (Object.keys(erros).length) return { erros };
         st.cliente = { ...r.dados.cliente, endereco: st.cliente.id ? null : st.cliente.endereco, referencia: st.cliente.id ? '' : st.cliente.referencia };
         aparelhosDoCliente = [];
-        st.eq = null;
+        st.equipamentos = st.equipamentos.map((e) => ({ ...e, aparelhoId: '' }));
         desenhar(); gravar();
         return undefined;
       },
     });
   }
 
-  // ---- Área e equipamento ---------------------------------------------------------------------------------
-  function abrirNovoEquipamento() {
+  // ---- Equipamentos ---------------------------------------------------------------------------------------
+  /** Formulário do equipamento novo (tipo, BTUs ou detalhe). `aoUsar(equipamento)` recebe { texto, aparelhoId:'', equipamento, btus }. */
+  function abrirNovoEquipamento(aoUsar) {
     const nomes = nomesDosEquipamentos(catalogo);
     const lista = nomes.length ? nomes : [EQUIPAMENTO_AR];
-    const atual = st.eq?.equipamento || equipamentoAtual() || lista[0];
     folha({
       titulo: 'Equipamento',
-      corpo: html`${campoSelecao({ nome: 'equipamento', rotulo: 'Equipamento', opcoes: lista.map((n) => ({ valor: n, rotulo: n })), valor: atual })}
+      corpo: html`${campoSelecao({ nome: 'equipamento', rotulo: 'Equipamento', opcoes: lista.map((n) => ({ valor: n, rotulo: n })), valor: lista[0] })}
         <div data-bloco-btus>${campoSelecao({ nome: 'btus', rotulo: 'BTUs', opcoes: [{ valor: 'nao-sei', rotulo: 'Não sei' }, ...BTUS_COMUNS.map((b) => ({ valor: b, rotulo: formatarBtus(b) }))], valor: 'nao-sei' })}</div>
         <div data-bloco-detalhe>${campoTexto({ nome: 'detalhe', rotulo: 'Detalhe', opcional: true, maximo: 60, placeholder: 'Ex.: Geladeira Brastemp, sala' })}</div>`,
       texto: 'Usar',
@@ -260,24 +246,56 @@ export default async function montar(ctx) {
         const ar = ehAr(d.equipamento);
         const btus = ar && d.btus && d.btus !== 'nao-sei' ? Number(d.btus) : null;
         const detalhe = ar ? '' : String(d.detalhe || '').slice(0, 60);
-        const texto = [d.equipamento, btus ? formatarBtus(btus) : '', detalhe].filter(Boolean).join(' · ');
-        st.eq = { aparelho: null, equipamento: d.equipamento, btus, texto };
-        st.equipamentoTexto = texto; st.aparelhoId = '';
-        desenhar(); gravar();
+        aoUsar({ texto: [d.equipamento, btus ? formatarBtus(btus) : '', detalhe].filter(Boolean).join(' · '), aparelhoId: '', equipamento: d.equipamento, btus });
         return undefined;
       },
     });
   }
 
+  /** Escolhe o equipamento (um aparelho do cliente que ainda não está no orçamento, ou um novo) e entrega a `aoEscolher`. */
+  async function escolherEquipamento(titulo, aoEscolher, { trocando = -1 } = {}) {
+    const usados = new Set(st.equipamentos.filter((_, n) => n !== trocando).map((e) => e.aparelhoId).filter(Boolean));
+    const disponiveis = aparelhosDoCliente.filter((a) => !usados.has(a.id));
+    if (disponiveis.length === 0) { abrirNovoEquipamento(aoEscolher); return; }
+    const escolha = await escolher({ titulo, opcoes: [...disponiveis.map((a) => ({ id: a.id, rotulo: equipamentoTextoDoAparelho(a) })), { id: '__novo', rotulo: '+ Outro equipamento (novo)' }] });
+    if (!escolha) return;
+    if (escolha === '__novo') { abrirNovoEquipamento(aoEscolher); return; }
+    const a = disponiveis.find((x) => x.id === escolha);
+    if (a) aoEscolher(equipamentoDoAparelho(a));
+  }
+
+  function adicionarEquipamento() {
+    if (st.equipamentos.length >= LIMITES.equipamentos) { toast(`No máximo ${LIMITES.equipamentos} equipamentos por orçamento.`, 'erro'); return; }
+    escolherEquipamento('Adicionar equipamento', (e) => {
+      st.equipamentos.push(e); desenhar(); gravar();
+      adicionarServico(st.equipamentos.length - 1); // já oferece os serviços do equipamento
+    });
+  }
+
+  async function menuDoEquipamento(g) {
+    const e = st.equipamentos[g];
+    if (!e) return;
+    const acao = await escolher({ titulo: e.texto, opcoes: [{ id: 'trocar', rotulo: 'Trocar equipamento' }, { id: 'remover', rotulo: 'Remover equipamento e seus serviços' }] });
+    if (acao === 'trocar') {
+      escolherEquipamento('Trocar equipamento', (novo) => { st.equipamentos[g] = novo; desenhar(); gravar(); }, { trocando: g });
+    } else if (acao === 'remover') {
+      const qtd = st.itens.filter((i) => i.g === g).length;
+      if (qtd > 0 && !(await confirmar({ titulo: 'Remover equipamento?', mensagem: `Os ${qtd} ${qtd === 1 ? 'serviço' : 'serviços'} dele também saem do orçamento.`, confirmar: 'Remover', perigo: true }))) return;
+      st.equipamentos.splice(g, 1);
+      st.itens = st.itens.filter((i) => i.g !== g).map((i) => ({ ...i, g: i.g > g ? i.g - 1 : i.g }));
+      desenhar(); gravar();
+    }
+  }
+
   // ---- Itens -----------------------------------------------------------------------------------------------
-  function abrirItem(n = null) {
+  function abrirItem(n = null, g = 0) {
     const i = n === null ? null : st.itens[n];
     folha({
-      titulo: i ? 'Item' : 'Material ou outro item',
+      titulo: i ? 'Serviço' : 'Outro serviço ou material',
       corpo: html`${campoTexto({ nome: 'descricao', rotulo: 'Descrição', valor: i?.descricao || '', maximo: LIMITES.descricao, autocompletar: 'off' })}
         ${campoTexto({ nome: 'quantidade', rotulo: 'Quantidade', tipo: 'number', modo: 'numeric', valor: i?.quantidade ?? 1, minimo: 1, passo: 1 })}
         ${campoTexto({ nome: 'valor', rotulo: 'Valor de cada (R$)', modo: 'decimal', valor: i && i.valorCentavos > 0 ? centavosParaCampo(i.valorCentavos) : '', placeholder: '0,00', ajuda: i ? 'Vale só para este orçamento.' : '' })}`,
-      extra: i ? botao({ texto: 'Remover item', variante: 'perigo', bloco: true, acao: 'remover-item' }) : '',
+      extra: i ? botao({ texto: 'Remover serviço', variante: 'perigo', bloco: true, acao: 'remover-item' }) : '',
       aoAbrir: (janela) => {
         janela.addEventListener('click', (e) => {
           if (!e.target.closest('[data-acao="remover-item"]')) return;
@@ -288,32 +306,35 @@ export default async function montar(ctx) {
         const valor = d.valor === '' ? 0 : reaisParaCentavos(d.valor);
         const quantidade = Number(d.quantidade);
         const erros = {};
-        if (!d.descricao) erros.descricao = 'Escreva o que é o item.';
+        if (!d.descricao) erros.descricao = 'Escreva o que é o serviço.';
         if (valor === null || valor > LIMITES.valorMaximoCentavos) erros.valor = 'Valor inválido. Use por exemplo 150 ou 150,50.';
         if (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > LIMITES.quantidadeMaxima) erros.quantidade = 'Use uma quantidade inteira de 1 a 999.';
         if (Object.keys(erros).length) return { erros };
-        const novo = { descricao: d.descricao, quantidade, valorCentavos: valor };
-        if (n === null) { if (st.itens.length >= LIMITES.itens) return { erros: { descricao: `No máximo ${LIMITES.itens} itens.` } }; st.itens.push(novo); } else st.itens[n] = novo;
+        const novo = { descricao: d.descricao, quantidade, valorCentavos: valor, g: i ? i.g : g };
+        if (n === null) { if (st.itens.length >= LIMITES.itens) return { erros: { descricao: `No máximo ${LIMITES.itens} serviços.` } }; st.itens.push(novo); } else st.itens[n] = novo;
         desenhar(); gravar();
         return undefined;
       },
     });
   }
 
-  async function adicionarItem() {
-    const eq = equipamentoAtual();
-    const tipos = (eq ? tiposDoEquipamento(tiposAtivos(), eq) : tiposAtivos());
+  /** Serviços do tipo do equipamento (com o preço de "Tipos de serviço"), ou um serviço digitado, dentro do equipamento `g`. */
+  async function adicionarServico(g) {
+    const e = st.equipamentos[g];
+    if (!e) return;
+    const tipos = e.equipamento ? tiposDoEquipamento(tiposAtivos(), e.equipamento) : tiposAtivos();
     const opcoes = tipos.map((t) => {
       const preco = precoDoServico(catalogo, equipamentoDoTipo(t), t.nome);
       return { id: t.id, rotulo: `${t.nome}${Number.isInteger(preco) ? ` · ${formatarReais(preco)}` : ''}` };
     });
-    const escolha = await escolher({ titulo: eq ? `Serviços · ${eq}` : 'Adicionar item', opcoes: [...opcoes, { id: '__outro', rotulo: 'Material ou outro item (digitar)' }] });
+    const escolha = await escolher({ titulo: `Serviço para ${e.texto}`, opcoes: [...opcoes, { id: '__outro', rotulo: '+ Outro serviço (digitar)' }] });
     if (!escolha) return;
-    if (escolha === '__outro') { abrirItem(null); return; }
+    if (escolha === '__outro') { abrirItem(null, g); return; }
     const t = tipos.find((x) => x.id === escolha);
     if (!t) return;
+    if (st.itens.length >= LIMITES.itens) { toast(`No máximo ${LIMITES.itens} serviços por orçamento.`, 'erro'); return; }
     const preco = precoDoServico(catalogo, equipamentoDoTipo(t), t.nome);
-    st.itens.push({ descricao: t.nome, quantidade: 1, valorCentavos: Number.isInteger(preco) ? preco : 0 });
+    st.itens.push({ descricao: t.nome, quantidade: 1, valorCentavos: Number.isInteger(preco) ? preco : 0, g });
     desenhar(); gravar();
     if (!Number.isInteger(preco) || preco <= 0) abrirItem(st.itens.length - 1);
   }
@@ -326,7 +347,7 @@ export default async function montar(ctx) {
       aoSalvar: async (d) => {
         const v = d.desconto === '' ? 0 : reaisParaCentavos(d.desconto);
         if (v === null) return { erros: { desconto: 'Valor inválido. Use por exemplo 50 ou 50,50.' } };
-        if (v > totaisDoOrcamento(st.itens, 0).subtotalCentavos) return { erros: { desconto: 'O desconto não pode ser maior que o total dos itens.' } };
+        if (v > totaisDoOrcamento(st.itens, 0).subtotalCentavos) return { erros: { desconto: 'O desconto não pode ser maior que o total dos serviços.' } };
         st.descontoCentavos = v; desenhar(); gravar();
         return undefined;
       },
@@ -355,7 +376,7 @@ export default async function montar(ctx) {
   async function verPrevia(el) {
     const r = validarOrcamento(dadosParaSalvar());
     if (r.erros.nome) { toast('Escolha o cliente primeiro.', 'erro'); return; }
-    if (r.dados.itens.length === 0) { toast('Adicione pelo menos um item.', 'erro'); return; }
+    if (r.dados.itens.length === 0) { toast('Adicione pelo menos um serviço.', 'erro'); return; }
     if (r.erros.desconto) { toast(r.erros.desconto, 'erro'); return; }
     await comCarregando(el, async () => {
       await gravar();
@@ -375,10 +396,9 @@ export default async function montar(ctx) {
 
   aoClicar(raiz, {
     cliente: () => abrirCliente(),
-    aparelho: (el) => escolherAparelho(aparelhosDoCliente.find((a) => a.id === el.dataset.id)),
-    'novo-equipamento': () => abrirNovoEquipamento(),
-    'limpar-equipamento': () => { st.eq = null; st.equipamentoTexto = ''; st.aparelhoId = ''; st.aparelhosPedido = []; desenhar(); gravar(); },
-    'adicionar-item': () => adicionarItem(),
+    'adicionar-equipamento': () => adicionarEquipamento(),
+    'menu-equipamento': (el) => menuDoEquipamento(Number(el.dataset.g)),
+    'adicionar-servico': (el) => adicionarServico(Number(el.dataset.g)),
     item: (el) => abrirItem(Number(el.dataset.n)),
     desconto: () => abrirDesconto(),
     condicoes: () => abrirCondicoes(),
