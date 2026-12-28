@@ -37,7 +37,7 @@ def equipamento_novo(pag, tipo):
 
 with sync_playwright() as p:
     nav = p.chromium.launch()
-    ctx = nav.new_context(viewport={"width": 390, "height": 844}); ctx.add_init_script(path="testes/telas/sem-aviso.js")
+    ctx = nav.new_context(viewport={"width": 360, "height": 740}); ctx.add_init_script(path="testes/telas/sem-aviso.js")
     pag = ctx.new_page()
     pag.on("pageerror", lambda e: erros.append(str(e)))
     pag.goto(BASE + "#/entrar"); pag.wait_for_selector("#form-entrar")
@@ -76,6 +76,7 @@ with sync_playwright() as p:
     print("Prévia e link")
     pag.click("[data-acao=previa]"); pag.wait_for_selector(".orcamento-folha"); pag.wait_for_timeout(500)
     f = pag.inner_text(".orcamento-folha")
+    ok(pag.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "prévia: a folha cabe na largura do celular (sem rolar para o lado)")
     ok(f.count("Subtotal") == 2 and "R$\u00a0430,00" in f and "R$\u00a0670,00" in f and "R$\u00a01.100,00" in f, "prévia: título, subtotal de cada equipamento e total")
     pag.evaluate("window.open = (u) => { window.__aberto = u; return null; }")
     pag.click("[data-acao=enviar]"); pag.wait_for_timeout(1500)
@@ -84,6 +85,7 @@ with sync_playwright() as p:
     ok(m is not None, "a mensagem leva o link do orçamento")
     ir(pag, f"#/q/{m.group(1)}"); pag.wait_for_selector(".orcamento-folha"); pag.wait_for_timeout(500)
     t = pag.inner_text("body")
+    ok(pag.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "página do cliente: a folha cabe na largura do celular")
     ok(t.count("Subtotal") == 2 and "Limpeza completa" in t and "Instalação de split" in t, "página do cliente mostra os dois equipamentos com subtotais")
     ok("83259341" not in t and "(81)" not in t, "página do cliente sem telefone do cliente")
 
