@@ -776,3 +776,4 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Do pedido do cliente:** cada aparelho pedido vira um equipamento com os serviços escolhidos (sem o prefixo "Aparelho 1 ·" nos serviços). **Agendar:** um aparelho por equipamento, com os serviços dele que existem nos tipos de serviço (e a dificuldade do pedido, se houve).
 - **Textos:** "Adicionar item" virou "+ Serviço"; "Itens" virou "Serviços" (título e mensagens de erro); a lista mostra "Troca de compressor + 1 serviço".
 - **Regras do Firestore:** `orcamentoValido` aceita `equipamentos` (lista de até 5). Precisa de `regras` depois do deploy.
+- **Pacote 94 (correção):** a tabela da prévia/página do cliente herdava `min-width: 520px` da tabela comum e alargava a tela do celular (página cortada para a direita). Agora `.orcamento-tabela` tem largura mínima 0 e o nome do serviço quebra de linha. O teste de tela confere que a prévia e a página do cliente cabem na largura de 360px.
