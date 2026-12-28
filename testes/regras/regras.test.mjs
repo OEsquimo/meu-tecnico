@@ -1823,4 +1823,9 @@ test('pacote 91: página pública do orçamento — administrador cria, qualquer
   await assertFails(updateDoc(doc(como(ADMIN), `empresas/${E}/orcamentos/o91`), { decididoPor: 'robô' }));
   await assertFails(updateDoc(doc(como(ADMIN), `empresas/${E}/orcamentos/o91`), { visto: 'sim' }));
   await assertFails(updateDoc(doc(como(ADMIN), `empresas/${E}/orcamentos/o91`), { codigoLink: 'longo-demais-para-ser-um-codigo' }));
+  // Pacote 93: vários equipamentos (lista de até 5)
+  const eq = (n) => Array.from({ length: n }, (_, k) => ({ texto: `Equipamento ${k}`, aparelhoId: '', equipamento: 'Geladeira', btus: null }));
+  await assertSucceeds(updateDoc(doc(como(ADMIN), `empresas/${E}/orcamentos/o91`), { equipamentos: eq(2), itens: [{ descricao: 'X', quantidade: 1, valorCentavos: 100, g: 1 }] }));
+  await assertFails(updateDoc(doc(como(ADMIN), `empresas/${E}/orcamentos/o91`), { equipamentos: eq(6) }), 'no máximo 5 equipamentos');
+  await assertFails(updateDoc(doc(como(ADMIN), `empresas/${E}/orcamentos/o91`), { equipamentos: 'um' }), 'equipamentos precisa ser lista');
 });

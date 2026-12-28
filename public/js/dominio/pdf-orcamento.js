@@ -10,7 +10,7 @@ import { formatarReais } from './dinheiro.js';
 import { formatarDataBR } from './datas.js';
 import { formatarTelefone } from './telefone.js';
 import { linhaDoEndereco } from './endereco.js';
-import { totaisDoOrcamento, linhasDeCondicoes, milissegundos } from './orcamento.js';
+import { totaisDoOrcamento, linhasDeCondicoes, milissegundos, gruposDoOrcamento } from './orcamento.js';
 
 const A4 = { l: 595, a: 842 };
 const MARGEM = 42;
@@ -144,7 +144,9 @@ export function gerarPdfDoOrcamento(o, { empresa = '', telefone = '', logo = '',
   const cli = o.cliente || {};
   bloco('Cliente', [cli.nome, cli.whatsapp ? formatarTelefone(cli.whatsapp) : ''].filter(Boolean).join(' · '));
   bloco('Endereço', cli.endereco ? linhaDoEndereco(cli.endereco) : '');
-  bloco('Área e equipamento', o.equipamentoTexto);
+  const grupos = gruposDoOrcamento(o);
+  const varios = grupos.length > 1; // vários equipamentos: um título e um subtotal para cada um
+  if (!varios) bloco('Área e equipamento', grupos[0]?.texto || '');
   y -= 10;
 
   // ---- Tabela de itens ----
@@ -152,23 +154,37 @@ export function gerarPdfDoOrcamento(o, { empresa = '', telefone = '', logo = '',
   const colValor = MARGEM + larguraUtil * 0.8;
   const cabecalhoTabela = () => {
     retangulo(MARGEM, y - 6, larguraUtil, 22, COR.fundo);
-    texto('Item', MARGEM + 6, y, { negrito: true, tamanho: 9.5 });
+    texto('Serviço', MARGEM + 6, y, { negrito: true, tamanho: 9.5 });
     texto('Qtd', colQtd, y, { negrito: true, tamanho: 9.5, direita: true });
     texto('Valor', colValor, y, { negrito: true, tamanho: 9.5, direita: true });
     texto('Total', direita - 6, y, { negrito: true, tamanho: 9.5, direita: true });
     y -= 24;
   };
   cabecalhoTabela();
-  for (const i of o.itens || []) {
-    const linhas = quebrarTexto(i.descricao, colQtd - MARGEM - 40, 10);
-    if (y - linhas.length * 13 < MARGEM + 40) { novaPagina(); cabecalhoTabela(); }
-    linhas.forEach((l, k) => texto(l, MARGEM + 6, y - k * 13, { tamanho: 10 }));
-    texto(String(i.quantidade), colQtd, y, { tamanho: 10, direita: true });
-    texto(formatarReais(i.valorCentavos), colValor, y, { tamanho: 10, direita: true });
-    texto(formatarReais(i.quantidade * i.valorCentavos), direita - 6, y, { tamanho: 10, direita: true });
-    y -= linhas.length * 13 + 4;
-    linha(MARGEM, y + 2, direita, y + 2, [0.85, 0.89, 0.92], 0.5);
-    y -= 12;
+  for (const g of grupos) {
+    if (varios) {
+      const titulo = quebrarTexto(g.texto || 'Serviços', larguraUtil - 12, 10.5);
+      if (y - titulo.length * 14 < MARGEM + 60) { novaPagina(); cabecalhoTabela(); }
+      titulo.forEach((l, k) => texto(l, MARGEM + 6, y - k * 14, { tamanho: 10.5, negrito: true, cor: COR.principal }));
+      y -= titulo.length * 14 + 4;
+    }
+    for (const i of g.itens) {
+      const linhas = quebrarTexto(i.descricao, colQtd - MARGEM - 40, 10);
+      if (y - linhas.length * 13 < MARGEM + 40) { novaPagina(); cabecalhoTabela(); }
+      linhas.forEach((l, k) => texto(l, MARGEM + 6, y - k * 13, { tamanho: 10 }));
+      texto(String(i.quantidade), colQtd, y, { tamanho: 10, direita: true });
+      texto(formatarReais(i.valorCentavos), colValor, y, { tamanho: 10, direita: true });
+      texto(formatarReais(i.quantidade * i.valorCentavos), direita - 6, y, { tamanho: 10, direita: true });
+      y -= linhas.length * 13 + 4;
+      linha(MARGEM, y + 2, direita, y + 2, [0.85, 0.89, 0.92], 0.5);
+      y -= 12;
+    }
+    if (varios) {
+      garantir(24);
+      texto('Subtotal', colValor, y, { tamanho: 10, direita: true, cor: COR.suave });
+      texto(formatarReais(g.subtotalCentavos), direita - 6, y, { tamanho: 10, negrito: true, direita: true });
+      y -= 22;
+    }
   }
 
   // ---- Totais ----

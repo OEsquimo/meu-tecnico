@@ -7,8 +7,9 @@
 //
 // Documento guardado em empresas/{id}/orcamentos/{oid}:
 //   numero, status ('rascunho'|'enviado'|'aprovado'|'recusado'), cliente { id, nome, whatsapp, endereco, referencia },
-//   equipamentoTexto (a linha "Área e equipamento"), aparelhoId, aparelhosPedido (para o Agendar), itens [{ descricao,
-//   quantidade, valorCentavos }], descontoCentavos, totalCentavos, condicoes { validadeDias, pagamento, prazo, garantia,
+//   equipamentos [{ texto, aparelhoId, equipamento, btus }] (Pacote 93: até 5; cada um com seus serviços), itens [{ descricao,
+//   quantidade, valorCentavos, g }] (g = posição do equipamento da lista acima; sem equipamentos = orçamento antigo, um grupo só),
+//   equipamentoTexto (os textos dos equipamentos juntos, para a lista), aparelhoId (o do primeiro), aparelhosPedido (para o Agendar), descontoCentavos, totalCentavos, condicoes { validadeDias, pagamento, prazo, garantia,
 //   observacoes }, validoAte (AAAA-MM-DD), criadoEm, atualizadoEm, enviadoEm, decididoEm, autorUid.
 // "Vencido" não é gravado: é um orçamento ENVIADO cuja validade passou (situacaoDoOrcamento).
 // =============================================================================
@@ -24,7 +25,7 @@ import { precoDoServico, ehAr, EQUIPAMENTO_AR } from './catalogo-servicos.js';
 export const STATUS_DO_ORCAMENTO = ['rascunho', 'enviado', 'aprovado', 'recusado'];
 export const CONDICOES_PADRAO = Object.freeze({ validadeDias: 7, pagamento: 'A combinar', prazo: 'A combinar', garantia: '' });
 export const LIMITES = Object.freeze({
-  nome: 100, equipamento: 140, descricao: 100, quantidadeMaxima: 999, valorMaximoCentavos: 100000000, itens: 40,
+  nome: 100, equipamento: 140, descricao: 100, quantidadeMaxima: 999, valorMaximoCentavos: 100000000, itens: 40, equipamentos: 5,
   condicao: 140, observacoes: 300, validadeMaxDias: 90,
 });
 /** Tamanho máximo da logo guardada (texto "data:image/jpeg;base64,..."). */
@@ -51,20 +52,67 @@ export function totaisDoOrcamento(itens, descontoCentavos = 0) {
 /** Dia (AAAA-MM-DD) até o qual o orçamento vale, contando de hoje. */
 export const validadeAte = (dias, hoje = hojeISO()) => somarDias(hoje, Math.max(1, Math.min(LIMITES.validadeMaxDias, Number(dias) || CONDICOES_PADRAO.validadeDias)));
 
-function limparItens(lista) {
+function limparItens(lista, grupos = 0) {
   const itens = [];
   for (const i of Array.isArray(lista) ? lista : []) {
     const descricao = texto(i?.descricao, LIMITES.descricao);
     if (!descricao) continue;
     const quantidade = Number(i?.quantidade);
     const valor = Number(i?.valorCentavos);
-    itens.push({
+    const item = {
       descricao,
       quantidade: Number.isInteger(quantidade) && quantidade >= 1 && quantidade <= LIMITES.quantidadeMaxima ? quantidade : 1,
       valorCentavos: Number.isInteger(valor) && valor >= 0 && valor <= LIMITES.valorMaximoCentavos ? valor : 0,
-    });
+    };
+    if (grupos > 0) item.g = Number.isInteger(i?.g) && i.g >= 0 && i.g < grupos ? i.g : 0;
+    itens.push(item);
   }
   return itens.slice(0, LIMITES.itens);
+}
+
+/** Equipamentos do orçamento (Pacote 93): texto (o título do cartão), aparelho cadastrado (se for), nome do equipamento e BTUs. */
+function limparEquipamentos(lista) {
+  return (Array.isArray(lista) ? lista : []).slice(0, LIMITES.equipamentos).map((e) => {
+    const btus = Number(e?.btus);
+    return {
+      texto: texto(e?.texto, LIMITES.equipamento) || 'Equipamento',
+      aparelhoId: texto(e?.aparelhoId, 60),
+      equipamento: texto(e?.equipamento, 60),
+      btus: Number.isInteger(btus) && btus > 0 && btus <= 1000000 ? btus : null,
+    };
+  });
+}
+
+/**
+ * Os equipamentos do orçamento, cada um com seus serviços e o subtotal: [{ texto, aparelhoId, equipamento, btus, itens, subtotalCentavos }].
+ * Orçamento antigo (sem `equipamentos`): um grupo só, com o texto "Área e equipamento" de antes (ou sem título).
+ */
+export function gruposDoOrcamento(o) {
+  const itens = Array.isArray(o?.itens) ? o.itens : [];
+  const base = Array.isArray(o?.equipamentos) && o.equipamentos.length > 0
+    ? o.equipamentos
+    : (itens.length > 0 || o?.equipamentoTexto ? [{ texto: o?.equipamentoTexto || '', aparelhoId: o?.aparelhoId || '', equipamento: '', btus: null }] : []);
+  const grupos = base.map((e) => ({ texto: e.texto || '', aparelhoId: e.aparelhoId || '', equipamento: e.equipamento || '', btus: e.btus ?? null, itens: [] }));
+  for (const i of itens) grupos[Number.isInteger(i?.g) && i.g >= 0 && i.g < grupos.length ? i.g : 0]?.itens.push(i);
+  for (const g of grupos) g.subtotalCentavos = totaisDoOrcamento(g.itens, 0).subtotalCentavos;
+  return grupos;
+}
+
+/** Orçamento antigo vira o formato novo (um equipamento com todos os serviços); o novo volta igual. Usado ao abrir para editar. */
+export function comEquipamentos(o) {
+  if (Array.isArray(o?.equipamentos) && o.equipamentos.length > 0) return { equipamentos: o.equipamentos, itens: (o.itens || []).map((i) => ({ ...i, g: Number.isInteger(i.g) && i.g < o.equipamentos.length ? i.g : 0 })) };
+  const [g] = gruposDoOrcamento(o);
+  if (!g) return { equipamentos: [], itens: [] };
+  const pedido = o?.aparelhosPedido?.[0];
+  return {
+    equipamentos: [{ texto: g.texto || 'Serviços', aparelhoId: g.aparelhoId, equipamento: pedido?.equipamento || String(g.texto || '').split(' · ')[0] || '', btus: pedido?.btus ?? null }],
+    itens: (o.itens || []).map((i) => ({ ...i, g: 0 })),
+  };
+}
+
+/** Aparelhos do pedido (para o Agendar): um por equipamento, com os serviços dele que existem nos tipos de serviço. */
+export function aparelhosPedidoDosGrupos(o, tiposAtivos) {
+  return gruposDoOrcamento(o).flatMap((g) => (g.equipamento ? aparelhoDoOrcamento({ equipamento: g.equipamento, btus: g.btus, nomesDeServico: nomesDeServicoDosItens(g.itens, tiposAtivos) }) : []));
 }
 
 function limparCondicoes(c = {}) {
@@ -100,20 +148,23 @@ export function validarOrcamento(entrada, { paraEnviar = false } = {}) {
   const cliente = limparCliente(entrada?.cliente);
   if (cliente.nome.length < 2) erros.nome = 'Escolha o cliente ou digite o nome.';
   if (entrada?.cliente?.whatsapp && !cliente.whatsapp) erros.whatsapp = 'WhatsApp inválido. Digite com DDD, por exemplo (11) 91234-5678.';
-  const itens = limparItens(entrada?.itens);
+  const equipamentos = limparEquipamentos(entrada?.equipamentos);
+  const itens = limparItens(entrada?.itens, equipamentos.length);
   const desconto = Number(entrada?.descontoCentavos);
   const totais = totaisDoOrcamento(itens, Number.isInteger(desconto) ? desconto : 0);
-  if (Number.isInteger(desconto) && desconto > totais.subtotalCentavos && itens.length > 0) erros.desconto = 'O desconto não pode ser maior que o total dos itens.';
+  if (Number.isInteger(desconto) && desconto > totais.subtotalCentavos && itens.length > 0) erros.desconto = 'O desconto não pode ser maior que o total dos serviços.';
   if (paraEnviar) {
     if (!cliente.whatsapp && !erros.whatsapp) erros.whatsapp = 'Digite o WhatsApp do cliente para enviar.';
-    if (itens.length === 0) erros.itens = 'Adicione pelo menos um item.';
-    else if (itens.some((i) => i.valorCentavos <= 0)) erros.itens = 'Preencha o valor de todos os itens.';
+    if (itens.length === 0) erros.itens = 'Adicione pelo menos um serviço.';
+    else if (itens.some((i) => i.valorCentavos <= 0)) erros.itens = 'Preencha o valor de todos os serviços.';
+    else if (equipamentos.some((_, n) => !itens.some((i) => i.g === n))) erros.itens = 'Todo equipamento precisa de pelo menos um serviço. Adicione um serviço ou remova o equipamento.';
   }
   const aparelhosPedido = limparAparelhosDoPedido(entrada?.aparelhosPedido);
   const dados = {
     cliente,
-    equipamentoTexto: texto(entrada?.equipamentoTexto, LIMITES.equipamento),
-    aparelhoId: texto(entrada?.aparelhoId, 60),
+    equipamentos,
+    equipamentoTexto: equipamentos.length > 0 ? texto(equipamentos.map((e) => e.texto).join(' + '), LIMITES.equipamento) : texto(entrada?.equipamentoTexto, LIMITES.equipamento),
+    aparelhoId: equipamentos.length > 0 ? equipamentos[0].aparelhoId : texto(entrada?.aparelhoId, 60),
     aparelhosPedido,
     itens,
     descontoCentavos: totais.descontoCentavos,
@@ -167,11 +218,11 @@ export function contarPorFiltro(lista, termo = '', hoje = hojeISO()) {
   return Object.fromEntries(FILTROS_DO_ORCAMENTO.map((f) => [f.id, filtrarOrcamentos(lista, f.id, termo, hoje).length]));
 }
 
-/** "Instalação de split · +2 itens" — resumo curto dos itens para o cartão da lista. */
+/** "Instalação de split + 2 serviços" — resumo curto dos serviços para o cartão da lista. */
 export function resumoDosItens(itens) {
   const lista = Array.isArray(itens) ? itens : [];
-  if (lista.length === 0) return 'Sem itens';
-  return lista.length === 1 ? lista[0].descricao : `${lista[0].descricao} + ${lista.length - 1} ${lista.length === 2 ? 'item' : 'itens'}`;
+  if (lista.length === 0) return 'Sem serviços';
+  return lista.length === 1 ? lista[0].descricao : `${lista[0].descricao} + ${lista.length - 1} ${lista.length === 2 ? 'serviço' : 'serviços'}`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -204,19 +255,23 @@ export function aparelhoDoOrcamento({ aparelho = null, equipamento = '', btus = 
  * Nada é cadastrado: o cliente só entra em Clientes quando o orçamento é aprovado e agendado.
  */
 export function orcamentoDoPedidoDoCliente(pedido, catalogo) {
-  const aparelhos = limparAparelhosDoPedido(pedido?.aparelhos);
-  const varios = aparelhos.length > 1;
+  const aparelhos = limparAparelhosDoPedido(pedido?.aparelhos).slice(0, LIMITES.equipamentos);
   const itens = [];
-  aparelhos.forEach((a, i) => {
+  aparelhos.forEach((a, g) => {
     for (const servico of a.servicos) {
-      if (servico === 'Outros') { itens.push({ descricao: texto(`${varios ? `Aparelho ${i + 1} · ` : ''}${a.outros || 'Outros serviços'}`, LIMITES.descricao), quantidade: 1, valorCentavos: 0 }); continue; }
+      if (servico === 'Outros') { itens.push({ descricao: texto(a.outros || 'Outros serviços', LIMITES.descricao), quantidade: 1, valorCentavos: 0, g }); continue; }
       const preco = precoDoServico(catalogo, a.equipamento, servico);
-      itens.push({ descricao: texto(`${varios ? `Aparelho ${i + 1} · ` : ''}${servico}`, LIMITES.descricao), quantidade: 1, valorCentavos: Number.isInteger(preco) ? preco : 0 });
+      itens.push({ descricao: texto(servico, LIMITES.descricao), quantidade: 1, valorCentavos: Number.isInteger(preco) ? preco : 0, g });
     }
   });
-  const equipamentoTexto = aparelhos.map((a) => [a.equipamento, ehAr(a.equipamento) && a.btus ? `${new Intl.NumberFormat('pt-BR').format(a.btus)} BTUs` : ''].filter(Boolean).join(' · ')).join(' + ');
+  const equipamentos = aparelhos.map((a) => ({
+    texto: [a.equipamento, ehAr(a.equipamento) && a.btus ? `${new Intl.NumberFormat('pt-BR').format(a.btus)} BTUs` : ''].filter(Boolean).join(' · '),
+    aparelhoId: '', equipamento: a.equipamento, btus: ehAr(a.equipamento) && a.btus ? a.btus : null,
+  }));
+  const equipamentoTexto = equipamentos.map((e) => e.texto).join(' + ');
   return {
     cliente: { id: '', nome: pedido?.nome || '', whatsapp: pedido?.whatsapp || '', endereco: pedido?.endereco || null, referencia: pedido?.referencia || '' },
+    equipamentos,
     equipamentoTexto,
     aparelhoId: '',
     aparelhosPedido: aparelhos,
@@ -257,11 +312,18 @@ export function linhasDeCondicoes(o) {
 export function mensagemDoOrcamento(o, { empresa = '' } = {}) {
   const nome = String(o?.cliente?.nome ?? '').split(' ')[0] || 'tudo bem';
   const linhas = [`Olá, ${nome}! Segue o orçamento ${o.numero}${empresa ? ` da ${empresa}` : ''}.`, ''];
-  if (o.equipamentoTexto) linhas.push(`🔧 ${o.equipamentoTexto}`, '');
-  for (const i of o.itens || []) {
-    const detalhe = i.quantidade > 1 ? ` (${i.quantidade} × ${formatarReais(i.valorCentavos)})` : '';
-    linhas.push(`• ${i.descricao}${detalhe}: ${formatarReais(i.quantidade * i.valorCentavos)}`);
-  }
+  const grupos = gruposDoOrcamento(o);
+  const varios = grupos.length > 1;
+  if (!varios && grupos[0]?.texto) linhas.push(`🔧 ${grupos[0].texto}`, '');
+  grupos.forEach((g, n) => {
+    if (varios) linhas.push(`🔧 ${g.texto || 'Serviços'}`);
+    for (const i of g.itens) {
+      const detalhe = i.quantidade > 1 ? ` (${i.quantidade} × ${formatarReais(i.valorCentavos)})` : '';
+      linhas.push(`• ${i.descricao}${detalhe}: ${formatarReais(i.quantidade * i.valorCentavos)}`);
+    }
+    if (varios) linhas.push(`Subtotal: ${formatarReais(g.subtotalCentavos)}`);
+    if (varios && n < grupos.length - 1) linhas.push('');
+  });
   const t = totaisDoOrcamento(o.itens, o.descontoCentavos);
   if (t.descontoCentavos > 0) linhas.push(`Desconto: − ${formatarReais(t.descontoCentavos)}`);
   linhas.push('', `*Total: ${formatarReais(t.totalCentavos)}*`, '');
@@ -287,13 +349,18 @@ export function nomeDoPdf(o) {
 /** Limite do texto da cópia pública (o mesmo das regras do Firestore). */
 export const LIMITE_COPIA_PUBLICA = 8000;
 
+/** Há vários equipamentos (ou um com título)? Então a cópia pública leva os títulos. */
+const gruposComTitulo = (o) => Array.isArray(o?.equipamentos) && o.equipamentos.length > 0;
+
 /** Texto (JSON) da cópia pública do orçamento. */
 export function copiaPublicaDoOrcamento(o, { empresa = '', telefone = '', emitidoEm = '' } = {}) {
   const c = o.condicoes || {};
   return JSON.stringify({
     v: 1, n: o.numero, e: texto(empresa, 100), t: String(telefone || '').replace(/\D/g, '').slice(0, 15), c: texto(o.cliente?.nome, LIMITES.nome),
     q: texto(o.equipamentoTexto, LIMITES.equipamento),
-    i: (o.itens || []).map((i) => [texto(i.descricao, LIMITES.descricao), i.quantidade, i.valorCentavos]),
+    // Pacote 93: g = os títulos dos equipamentos; cada serviço leva o número do seu equipamento (4º valor). Sem g = orçamento de um grupo só.
+    ...(gruposComTitulo(o) ? { g: gruposDoOrcamento(o).map((g) => texto(g.texto, LIMITES.equipamento)) } : {}),
+    i: gruposDoOrcamento(o).flatMap((g, n) => g.itens.map((i) => [texto(i.descricao, LIMITES.descricao), i.quantidade, i.valorCentavos, n])),
     d: o.descontoCentavos || 0, tt: o.totalCentavos || 0,
     k: [texto(c.pagamento, LIMITES.condicao), texto(c.prazo, LIMITES.condicao), texto(c.garantia, LIMITES.condicao), texto(c.observacoes, LIMITES.observacoes)],
     va: o.validoAte || '', em: emitidoEm || '',
@@ -306,17 +373,20 @@ export function orcamentoDaCopiaPublica(json) {
   try { d = JSON.parse(json); } catch { return null; }
   if (!d || d.v !== 1 || typeof d.n !== 'string' || !/^ORC-\d{6}-[A-Z]{2}$/.test(d.n) || !Array.isArray(d.i) || d.i.length > LIMITES.itens) return null;
   const inteiro = (n, max) => (Number.isInteger(n) && n >= 0 && n <= max ? n : null);
+  const titulos = Array.isArray(d.g) ? d.g.slice(0, LIMITES.equipamentos).map((t) => texto(t, LIMITES.equipamento) || 'Equipamento') : [];
   const itens = [];
   for (const x of d.i) {
     if (!Array.isArray(x)) return null;
     const quantidade = inteiro(x[1], LIMITES.quantidadeMaxima); const valorCentavos = inteiro(x[2], LIMITES.valorMaximoCentavos);
     if (quantidade === null || valorCentavos === null) return null;
-    itens.push({ descricao: texto(x[0], LIMITES.descricao), quantidade, valorCentavos });
+    const item = { descricao: texto(x[0], LIMITES.descricao), quantidade, valorCentavos };
+    if (titulos.length > 0) item.g = Number.isInteger(x[3]) && x[3] >= 0 && x[3] < titulos.length ? x[3] : 0;
+    itens.push(item);
   }
   const k = Array.isArray(d.k) ? d.k : [];
   return {
     numero: d.n, empresa: texto(d.e, 100), telefone: String(d.t ?? '').replace(/\D/g, '').slice(0, 15), cliente: { nome: texto(d.c, LIMITES.nome) },
-    equipamentoTexto: texto(d.q, LIMITES.equipamento), itens, descontoCentavos: inteiro(d.d, LIMITES.valorMaximoCentavos) ?? 0, totalCentavos: inteiro(d.tt, LIMITES.valorMaximoCentavos) ?? 0,
+    equipamentoTexto: texto(d.q, LIMITES.equipamento), equipamentos: titulos.map((t) => ({ texto: t, aparelhoId: '', equipamento: '', btus: null })), itens, descontoCentavos: inteiro(d.d, LIMITES.valorMaximoCentavos) ?? 0, totalCentavos: inteiro(d.tt, LIMITES.valorMaximoCentavos) ?? 0,
     condicoes: { pagamento: texto(k[0], LIMITES.condicao), prazo: texto(k[1], LIMITES.condicao), garantia: texto(k[2], LIMITES.condicao), observacoes: texto(k[3], LIMITES.observacoes) },
     validoAte: ehISOValido(d.va) ? d.va : '', emitidoEm: ehISOValido(d.em) ? d.em : '',
   };

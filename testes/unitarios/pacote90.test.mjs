@@ -62,8 +62,8 @@ test('situação, filtros e contagem', () => {
 });
 
 test('resumo e validade', () => {
-  assert.equal(resumoDosItens([]), 'Sem itens');
-  assert.equal(resumoDosItens([{ descricao: 'A' }, { descricao: 'B' }]), 'A + 1 item');
+  assert.equal(resumoDosItens([]), 'Sem serviços');
+  assert.equal(resumoDosItens([{ descricao: 'A' }, { descricao: 'B' }]), 'A + 1 serviço');
   assert.equal(validadeAte(7, '2026-12-26'), '2027-01-02');
 });
 

@@ -402,7 +402,11 @@
 .orcamento-editor { padding-bottom: 88px; }
 .orcamento-cliente { position: relative; display: block; width: 100%; text-align: left; padding-right: 76px; }
 .orcamento-trocar { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--cor-primaria, #0b6bcb); font-weight: 600; }
-.orcamento-equip { margin: 0; font-weight: 600; }
+/* Um cartão por equipamento do orçamento (Pacote 93) */
+.orcamento-equip-cartao { display: flex; flex-direction: column; gap: 12px; }
+.orcamento-equip-cartao__topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.orcamento-equip-cartao__rodape { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.orcamento-folha__equipamento { margin-top: 12px; }
 .orcamento-itens { display: flex; flex-direction: column; border: 1px solid var(--cor-borda-campo); border-radius: 12px; overflow: hidden; }
 .orcamento-item { display: flex; justify-content: space-between; gap: 12px; align-items: center; width: 100%; padding: 12px; text-align: left; background: var(--cor-cartao); border: 0; border-bottom: 1px solid var(--cor-borda-campo); }
 .orcamento-item:last-child { border-bottom: 0; }

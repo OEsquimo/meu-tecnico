@@ -23,7 +23,7 @@ export function buscarOrcamento(empresaId, id) {
 function documento(dados, { numero, status, validoAte, autorUid, autorizou = false }) {
   return {
     numero, status, cliente: dados.cliente, equipamentoTexto: dados.equipamentoTexto, aparelhoId: dados.aparelhoId,
-    aparelhosPedido: dados.aparelhosPedido, itens: dados.itens, descontoCentavos: dados.descontoCentavos, totalCentavos: dados.totalCentavos,
+    aparelhosPedido: dados.aparelhosPedido, equipamentos: dados.equipamentos, itens: dados.itens, descontoCentavos: dados.descontoCentavos, totalCentavos: dados.totalCentavos,
     condicoes: dados.condicoes, validoAte, autorizou, autorUid,
   };
 }
@@ -38,8 +38,8 @@ export async function salvarRascunho(empresaId, { id = null, dados, autorizou = 
     })]);
     return novo;
   }
-  const { cliente, equipamentoTexto, aparelhoId, aparelhosPedido, itens, descontoCentavos, totalCentavos, condicoes } = dados;
-  await gravar([op.atualizar(`${caminhoO(empresaId)}/${id}`, { cliente, equipamentoTexto, aparelhoId, aparelhosPedido, itens, descontoCentavos, totalCentavos, condicoes, atualizadoEm: AGORA })]);
+  const { cliente, equipamentoTexto, aparelhoId, aparelhosPedido, equipamentos, itens, descontoCentavos, totalCentavos, condicoes } = dados;
+  await gravar([op.atualizar(`${caminhoO(empresaId)}/${id}`, { cliente, equipamentoTexto, aparelhoId, aparelhosPedido, equipamentos, itens, descontoCentavos, totalCentavos, condicoes, atualizadoEm: AGORA })]);
   return id;
 }
 
