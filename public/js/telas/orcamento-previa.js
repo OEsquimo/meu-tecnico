@@ -63,6 +63,7 @@ export default async function montar(ctx) {
       nome: o.cliente.nome, whatsapp: o.cliente.whatsapp, endereco: o.cliente.endereco, referencia: o.cliente.referencia, servicos: [], aparelhos: o.aparelhosPedido || [], autorizou: o.autorizou === true,
     });
     if (o.cliente.id) q.set('cliente', o.cliente.id);
+    q.set('oid', o.id); // Pacote 96: o Agendar usa para tirar o aviso do Início depois de salvar
     ctx.ir(`/agendar?${q.toString()}`);
   }
 

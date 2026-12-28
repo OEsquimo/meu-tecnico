@@ -14,7 +14,7 @@ import { html, mostrar, aoClicar, confirmar, comCarregando, toast, mostrarErro }
 import { cabecalho, botao, aviso, estadoVazio, esqueletos } from '../nucleo/componentes.js';
 import { tecnicosParaAtribuir } from '../servicos/equipe.js';
 import { listarCompromissos } from '../servicos/compromissos.js';
-import { decisoesNaoVistas } from '../servicos/orcamentos.js';
+import { decisoesNaoVistas, marcarVisto } from '../servicos/orcamentos.js';
 import { pendentesDeHojeEAmanha } from '../dominio/compromissos.js';
 import { lerRascunho } from '../dominio/rascunho-cliente.js';
 import { regrasDaEmpresa } from '../dominio/expediente.js';
@@ -46,6 +46,13 @@ export default async function montar(ctx) {
       usuario, ir: ctx.ir, recarregar: () => { carregar({ silencioso: true }).catch(() => {}); },
       achar: (chave) => servicosNaTela.filter((s) => chaveDoAgendamento(s) === chave),
     }),
+    'dispensar-aviso': async (el) => {
+      const caixa = el.closest('.aviso-dispensavel');
+      try {
+        await Promise.all(String(el.dataset.ids || '').split(',').filter(Boolean).map((id) => marcarVisto(usuario.empresaId, id)));
+        caixa?.remove();
+      } catch (e) { mostrarErro(e); }
+    },
     navegar: (el) => {
       const servico = servicosNaTela.find((s) => s.id === el.dataset.id);
       if (servico) abrirNavegacao(servico);
@@ -130,7 +137,9 @@ export default async function montar(ctx) {
         ? `${novos[0].cliente?.nome || 'O cliente'} ${novos[0].status === 'aprovado' ? 'aprovou' : 'recusou'} o orçamento`
         : `${novos.length} orçamentos respondidos pelos clientes`;
       const texto = novos.length === 1 ? `${novos[0].numero}. Toque para abrir${novos[0].status === 'aprovado' ? ' e agendar o serviço' : ''}.` : `${aprovados.length} aprovado${aprovados.length === 1 ? '' : 's'}, ${novos.length - aprovados.length} recusado${novos.length - aprovados.length === 1 ? '' : 's'}. Toque para ver.`;
-      return avisoLink(alvo, aprovados.length ? 'verde' : 'amarelo', titulo, texto);
+      // Pacote 96: o "×" dispensa o aviso (marca como visto); ele também some sozinho quando o serviço é agendado a partir do orçamento.
+      const ids = novos.map((o) => o.id).join(',');
+      return html`<div class="aviso-dispensavel">${avisoLink(alvo, aprovados.length ? 'verde' : 'amarelo', titulo, texto)}${botao({ soIcone: true, iconeNome: 'x', rotulo: 'Dispensar aviso', variante: 'fantasma', pequeno: true, acao: 'dispensar-aviso', dados: { ids } })}</div>`;
     } catch { return ''; }
   }
 
