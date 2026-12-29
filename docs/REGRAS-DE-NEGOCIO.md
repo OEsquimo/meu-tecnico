@@ -797,3 +797,13 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Custo padrão:** em Editar serviço (Tipos de serviço), abaixo do Preço. Se o administrador conclui com um custo diferente do padrão, o app pergunta "Guardar como custo padrão?" (Sim, guardar / Só desta vez).
 - **Financeiro:** "Custo do material" e "Lucro" aparecem só quando algum serviço do período tem custo (somam só serviços com valor E custo); "Por tipo de serviço" mostra o lucro do tipo. Serviços antigos ficam sem custo.
 - **Dados:** `custos/{servicoId}` (leitura só do administrador; o técnico só CRIA no lote em que conclui o próprio serviço) e `custosPadrao/{tipoId}` (só administrador). Fora de `valores` para o técnico não ler nenhum dinheiro. Não entram no backup/restauração desta versão.
+
+## Pacote 98 — Custos por categoria (substitui o campo único do Pacote 97)
+
+- **Concluir serviço:** um único botão **"Informar custo"** (opcional; administrador e técnico). Abre uma janela com a lista de custos; **"+ Adicionar custo"** oferece o menu **Material, Combustível, Ajudante, Outros**; depois, **Valor** e **Descrição (opcional)**. Pode haver **várias linhas por categoria** (até 20; descrição até 60 caracteres). Tocar na linha edita; **×** remove; "Salvar custos" confirma, "Cancelar" descarta.
+- **Resumo na tela:** só quando há custo, uma linha "Custo: R$ X · Lucro R$ Y" (técnico vê só "Custo: R$ X").
+- **Custo padrão do tipo** = uma linha **Material** (pré-preenchida para o administrador; pergunta "Guardar como custo padrão?" quando o total de Material difere).
+- **Serviço concluído:** em VALORES (administrador) aparece uma linha por categoria, **Custo total** e **Lucro**. **Editar → Custos** reabre a janela e salva (vazio = apaga o custo).
+- **Quem vê:** igual ao Pacote 97 — só o administrador vê valor, lucro e custo padrão; o técnico vê só as linhas e o Custo total na janela; o cliente nunca vê.
+- **Financeiro:** painel "Custo"/"Lucro" e, na visão completa, o bloco **"Custos por categoria"** (maior primeiro, só categorias usadas).
+- **Dados:** `custos/{servicoId}` = `{custoCentavos (total), itens:[{c,v,d?}], dataConclusao, atualizadoEm}`. Documentos do Pacote 97 (só `custoCentavos`) são lidos como uma linha Material. As regras limitam `itens` a lista de até 20 itens (o formato de cada linha é validado pelo app, não pelas regras). Fora do backup/restauração.

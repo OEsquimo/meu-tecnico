@@ -1,6 +1,5 @@
 """
-PACOTE 97 (demonstração): custo do material — botão "Informar custo com material" em Concluir (administrador e técnico),
-lucro só para o administrador, custo padrão em Editar serviço, "guardar como padrão" e Custo/Lucro no Financeiro.
+PACOTE 97 (demonstração, atualizado no Pacote 98): custo do material em Concluir (botão 'Informar custo' + janela de custos), custo padrão, Custo/Lucro no Financeiro, técnico sem lucro.
 Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote97.py
 """
 import re, sys
@@ -42,36 +41,42 @@ def aparelho(pag):
         sel.select_option(index=1)
 
 
+def adicionar(pag, categoria, valor, descricao=""):
+    pag.click("dialog [data-acao=adicionar-linha]"); pag.wait_for_timeout(150)
+    pag.click(f"dialog [data-acao=categoria][data-id={categoria}]"); pag.wait_for_timeout(150)
+    pag.fill("dialog #custo-valor", valor)
+    if descricao:
+        pag.fill("dialog #custo-descricao", descricao)
+    pag.click("dialog [data-form-custo] [type=submit]"); pag.wait_for_timeout(200)
+
+
 with sync_playwright() as p:
     nav = p.chromium.launch()
-
     print("Administrador: Concluir serviço")
     a, ea = entrar(nav, "demo@meutecnico.app")
     ir(a, "/concluir/s-semana"); a.wait_for_selector("#form-concluir")
-    ok(a.locator("[data-acao=abrir-custo]").inner_text().strip() == "Informar custo com material", "botão 'Informar custo com material'")
-    ok(not a.locator("[data-bloco=custo-campo]").is_visible(), "campo de custo começa fechado (sem custo padrão)")
-    ok(not a.locator("[data-custo-resumo]").is_visible(), "sem custo, sem linha de lucro")
-    a.click("[data-acao=abrir-custo]"); a.wait_for_timeout(200)
-    ok(a.locator("[data-bloco=custo-campo]").is_visible() and not a.locator("[data-bloco=custo-botao]").is_visible(), "botão abre o campo")
-    a.fill("input[name=custo]", "10"); a.wait_for_timeout(300)
-    ok(a.locator("[data-custo-resumo]").is_visible() and re.search(r"Custo do material: R\$\s*10,00 · Lucro R\$\s*[\d.]+,\d\d", texto(a)) is not None, "linha 'Custo · Lucro' aparece para o administrador")
-    a.fill("input[name=custo]", "9999999"); a.wait_for_timeout(300)
-    ok("prejuízo" in texto(a), "custo maior que o valor: aviso de prejuízo")
-    a.fill("input[name=custo]", "abc"); aparelho(a)
-    a.click("#form-concluir [type=submit]"); a.wait_for_timeout(500)
-    ok("#/concluir/" in a.url and "Valor inválido" in texto(a), "custo inválido é bloqueado")
-    a.fill("input[name=custo]", "10")
+    ok(a.locator("[data-acao=abrir-custo]").inner_text().strip() == "Informar custo", "botão 'Informar custo'")
+    ok(a.locator("[data-acao=abrir-custo]").count() == 1, "um botão só")
+    ok(not a.locator("[data-custo-resumo]").is_visible(), "sem custo, sem linha de resumo")
+    ok(a.locator("input[name=custo]").count() == 0, "nenhum campo de custo aberto na tela")
+    a.click("[data-acao=abrir-custo]"); a.wait_for_selector("dialog")
+    adicionar(a, "material", "abc")
+    ok("Informe o valor" in a.inner_text("dialog"), "valor inválido é recusado na janela")
+    a.fill("dialog #custo-valor", "10"); a.click("dialog [data-form-custo] [type=submit]"); a.wait_for_timeout(200)
+    ok(re.search(r"Custo total\s+R\$\s*10,00", a.inner_text("dialog")) is not None and "Lucro" in a.inner_text("dialog"), "lista mostra Custo total e Lucro para o administrador")
+    a.click("dialog [data-acao=salvar]"); a.wait_for_timeout(300)
+    ok(a.locator("[data-custo-resumo]").is_visible() and re.search(r"Custo: R\$\s*10,00 · Lucro R\$\s*[\d.]+,\d\d", texto(a)) is not None, "linha 'Custo · Lucro' aparece depois de salvar")
+    aparelho(a)
     a.click("#form-concluir [type=submit]"); a.wait_for_timeout(1200)
-    ok(a.locator("dialog", has_text="Guardar como custo padrão").count() == 1, "pergunta se guarda como custo padrão")
+    ok(a.locator("dialog", has_text="Guardar como custo padrão").count() == 1, "pergunta se guarda como custo padrão (Material)")
     a.locator("dialog [data-resposta=sim]").click(); a.wait_for_timeout(900)
     if a.locator("dialog", has_text="pendente").count():
         a.locator("dialog [data-resposta=nao]").click(); a.wait_for_timeout(800)
 
     print("Administrador: Financeiro")
     ir(a, "/financeiro"); a.wait_for_selector(".painel-numeros"); a.wait_for_timeout(800)
-    t = texto(a)
-    ok(a.locator("[data-custo]").count() == 1 and a.locator("[data-lucro]").count() == 1, "Financeiro mostra Custo do material e Lucro")
-    ok(re.search(r"Custo do material\s+R\$\s*10,00", t) is not None, "custo do período = R$ 10,00")
+    ok(a.locator("[data-custo]").count() == 1 and a.locator("[data-lucro]").count() == 1, "Financeiro mostra Custo e Lucro")
+    ok(re.search(r"Custo\s+R\$\s*10,00", texto(a)) is not None, "custo do período = R$ 10,00")
     ok(a.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "Financeiro sem rolagem horizontal")
 
     print("Administrador: custo padrão em Editar serviço")
@@ -82,18 +87,20 @@ with sync_playwright() as p:
     a.fill("input[name=custoPadrao]", "xx"); a.click("#form-tipo [type=submit]"); a.wait_for_timeout(500)
     ok("#/tipos-servico/" in a.url and a.locator("#form-tipo").count() == 1 and "Valor inválido" in texto(a), "custo padrão inválido é bloqueado")
     a.fill("input[name=custoPadrao]", "25"); a.click("#form-tipo [type=submit]"); a.wait_for_timeout(1200)
-    ir(a, "/concluir/s-hoje-1")
-    # s-hoje-1 é "Limpeza": sem custo padrão; abrir outro serviço do tipo "Manutenção preventiva" não há mais (o de s-semana foi concluído)
-    ok(a.locator("input[name=custo]").input_value() == "", "tipo sem custo padrão abre o campo vazio")
+    ir(a, "/concluir/s-hoje-1"); a.wait_for_selector("#form-concluir")
+    ok(not a.locator("[data-custo-resumo]").is_visible(), "tipo sem custo padrão abre sem custo")
     a.close()
 
     print("Técnico")
     tec, et = entrar(nav, "tecnico@meutecnico.app")
     ir(tec, "/concluir/s-hoje-1"); tec.wait_for_selector("#form-concluir")
     ok(tec.locator("[data-acao=abrir-custo]").count() == 1, "técnico também tem o botão")
-    tec.click("[data-acao=abrir-custo]"); tec.fill("input[name=custo]", "30"); tec.wait_for_timeout(300)
-    ok(tec.locator("[data-custo-resumo]").count() == 0 and "Lucro" not in texto(tec), "técnico não vê lucro")
-    ok("Só o administrador vê" in texto(tec), "técnico é avisado de que só o administrador vê")
+    tec.click("[data-acao=abrir-custo]"); tec.wait_for_selector("dialog")
+    adicionar(tec, "combustivel", "30")
+    j = tec.inner_text("dialog")
+    ok("Custo total" in j and "Lucro" not in j and "Valor do serviço" not in j, "técnico vê o custo total, sem lucro nem valor do serviço")
+    tec.click("dialog [data-acao=salvar]"); tec.wait_for_timeout(300)
+    ok("Custo: R$" in texto(tec) and "Lucro" not in texto(tec), "técnico vê só 'Custo: R$ 30,00' na tela")
     aparelho(tec)
     tec.click("#form-concluir [type=submit]"); tec.wait_for_timeout(1500)
     ok("Guardar como custo padrão" not in texto(tec), "técnico não recebe a pergunta de custo padrão")

@@ -899,7 +899,7 @@ export function listarSemValor(empresaId) {
  * @param {object} p.servico      o serviço agendado
  * @param {'admin'|'tecnico'} p.papel
  * @param {string} p.nomeQuemConcluiu
- * @param {object} p.dados { descricao, pago, retornoMeses, aparelho (objeto ou null), valorCentavos (só admin), custoCentavos (opcional; Pacote 97), dataConclusaoISO (só admin, opcional) }
+ * @param {object} p.dados { descricao, pago, retornoMeses, aparelho (objeto ou null), valorCentavos (só admin), custos (opcional; linhas { c, v, d } do Pacote 98), dataConclusaoISO (só admin, opcional) }
  */
 export async function concluirServico({ empresaId, servico, papel, nomeQuemConcluiu, dados }) {
   if (servico.status !== STATUS.AGENDADO) {
@@ -966,9 +966,8 @@ export async function concluirServico({ empresaId, servico, papel, nomeQuemConcl
     }));
   }
   // Pacote 97: custo do material (administrador ou técnico informam; só o administrador lê depois).
-  if (Number.isInteger(dados.custoCentavos) && dados.custoCentavos > 0) {
-    operacoes.push(operacaoDeCusto(empresaId, servico.id, dados.custoCentavos, concluidoEm));
-  }
+  const operacaoCusto = operacaoDeCusto(empresaId, servico.id, dados.custos, concluidoEm);
+  if (operacaoCusto) operacoes.push(operacaoCusto);
   if (ehAdmin) {
     if (servico.origemRetornoId) {
       operacoes.push(op.atualizar(`${caminho(empresaId)}/${servico.origemRetornoId}`, { retornoSituacao: 'feito', atualizadoEm: AGORA }));

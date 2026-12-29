@@ -1146,8 +1146,10 @@ service cloud.firestore {
     // Valor do serviço (coleção valores): confere o formato. O total (valorCentavos) não dá para
     // conferir aqui (as regras não somam listas); o app calcula e o administrador pode corrigir.
     function custoValido(d) {
-      return d.keys().hasOnly(['custoCentavos', 'dataConclusao', 'atualizadoEm'])
-        && d.custoCentavos is int && d.custoCentavos >= 0 && d.custoCentavos <= 100000000;
+      // Pacote 98: `itens` = linhas { c: categoria, v: centavos, d: descrição } (até 20); `custoCentavos` é a soma.
+      return d.keys().hasOnly(['custoCentavos', 'itens', 'dataConclusao', 'atualizadoEm'])
+        && d.custoCentavos is int && d.custoCentavos >= 0 && d.custoCentavos <= 100000000
+        && (!('itens' in d) || (d.itens is list && d.itens.size() <= 20));
     }
 
     function valoresValidos(d) {

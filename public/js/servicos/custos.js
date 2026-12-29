@@ -7,7 +7,8 @@
 // Guardado em centavos. Sem documento = sem custo informado.
 // =============================================================================
 
-import { listar, gravar, operacao as op, AGORA } from '../nucleo/banco.js';
+import { ler, listar, gravar, operacao as op, AGORA } from '../nucleo/banco.js';
+import { normalizarCustos, itensDoDocumentoDeCusto } from '../dominio/custos.js';
 import { comCache, invalidarCache } from '../nucleo/cache.js';
 
 const caminhoPadrao = (empresaId) => `empresas/${empresaId}/custosPadrao`;
@@ -29,18 +30,38 @@ export async function definirCustoPadrao(empresaId, tipoId, centavos) {
   invalidarCache(`${empresaId}:custosPadrao`);
 }
 
-/** Operação que grava o custo de um serviço concluído (vai no mesmo lote da conclusão). */
-export function operacaoDeCusto(empresaId, servicoId, centavos, dataConclusao) {
-  return op.definir(`empresas/${empresaId}/custos/${servicoId}`, { custoCentavos: centavos, dataConclusao, atualizadoEm: AGORA });
+/** Operação que grava as linhas de custo de um serviço concluído (vai no mesmo lote da conclusão). Sem linhas válidas: null. */
+export function operacaoDeCusto(empresaId, servicoId, itens, dataConclusao) {
+  const { itens: validos, totalCentavos } = normalizarCustos(itens);
+  if (validos.length === 0) return null;
+  return op.definir(`empresas/${empresaId}/custos/${servicoId}`, { custoCentavos: totalCentavos, itens: validos, dataConclusao, atualizadoEm: AGORA });
 }
 
-/** Custos com dataConclusao em [inicio, fim) -> { [servicoId]: centavos } (só administrador). */
+/** Linhas de custo de um serviço (só administrador lê). */
+export async function lerCustoDoServico(empresaId, servicoId) {
+  const doc = await ler(`empresas/${empresaId}/custos/${servicoId}`);
+  return doc ? { itens: itensDoDocumentoDeCusto(doc), dataConclusao: doc.dataConclusao || null } : { itens: [], dataConclusao: null };
+}
+
+/** Administrador corrige os custos de um serviço já concluído. Sem linhas: apaga o custo. */
+export async function salvarCustoDoServico(empresaId, servico, itens) {
+  const atual = await lerCustoDoServico(empresaId, servico.id);
+  const operacao = operacaoDeCusto(empresaId, servico.id, itens, atual.dataConclusao || servico.concluidoEm || servico.dataConclusao);
+  await gravar([operacao || op.apagar(`empresas/${empresaId}/custos/${servico.id}`)]);
+}
+
+/** Custos com dataConclusao em [inicio, fim) -> { totais: { [servicoId]: centavos }, itens: { [servicoId]: linhas } } (só administrador). */
 export async function listarCustosDoPeriodo(empresaId, inicio, fim) {
   const lista = await listar(`empresas/${empresaId}/custos`, {
     onde: [['dataConclusao', '>=', inicio], ['dataConclusao', '<', fim]],
     limite: 2000,
   });
-  const mapa = {};
-  for (const c of lista) if (Number.isInteger(c.custoCentavos)) mapa[c.id] = c.custoCentavos;
-  return mapa;
+  const totais = {}; const itens = {};
+  for (const c of lista) {
+    const linhas = itensDoDocumentoDeCusto(c);
+    if (linhas.length === 0) continue;
+    itens[c.id] = linhas;
+    totais[c.id] = linhas.reduce((t, i) => t + i.v, 0);
+  }
+  return { totais, itens };
 }

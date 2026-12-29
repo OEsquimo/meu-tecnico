@@ -10,6 +10,7 @@
 // período escolhido é carregado.
 // =============================================================================
 
+import { CATEGORIAS_DE_CUSTO } from '../dominio/custos.js';
 import { html, mostrar, aoClicar } from '../nucleo/ui.js';
 import { cabecalho, botao, abas, estadoVazio, esqueletos, aviso, itemLista } from '../nucleo/componentes.js';
 import { resumoDoPlano } from '../nucleo/sessao.js';
@@ -58,6 +59,8 @@ export default async function montar(ctx) {
     const r = d.resumo;
     const maiorBarra = Math.max(1, ...d.serie.map((b) => b.totalCentavos));
     const maiorTipo = Math.max(1, ...r.porTipo.map((t) => t.totalCentavos));
+    // Pacote 98: custos por categoria (maior primeiro; só as categorias usadas no período)
+    const categoriasDeCusto = CATEGORIAS_DE_CUSTO.map((c) => ({ ...c, centavos: r.custos?.porCategoria?.[c.id] || 0 })).filter((c) => c.centavos > 0).sort((x, y) => y.centavos - x.centavos);
 
     mostrar(raiz, html`
       ${topo}
@@ -69,7 +72,7 @@ export default async function montar(ctx) {
           <div class="financeiro-numero"><span class="financeiro-numero__rotulo">A receber</span><span class="numero-medio valor-a-receber">${formatarReais(r.aReceberCentavos)}</span></div>
           <div class="financeiro-numero"><span class="financeiro-numero__rotulo">Serviços</span><span class="numero-medio">${r.quantidade}</span></div>
           ${r.custos?.comCusto > 0 ? html`
-            <div class="financeiro-numero" data-custo><span class="financeiro-numero__rotulo">Custo do material</span><span class="numero-medio">${formatarReais(r.custos.custoCentavos)}</span></div>
+            <div class="financeiro-numero" data-custo><span class="financeiro-numero__rotulo">Custo</span><span class="numero-medio">${formatarReais(r.custos.custoCentavos)}</span></div>
             <div class="financeiro-numero" data-lucro><span class="financeiro-numero__rotulo">Lucro</span><span class="numero-grande ${r.custos.lucroCentavos < 0 ? 'valor-a-receber' : 'valor-recebido'}">${formatarReais(r.custos.lucroCentavos)}</span></div>` : ''}
         </div>
 
@@ -97,6 +100,16 @@ export default async function montar(ctx) {
                 <div class="linha-resumo__topo"><span class="linha-resumo__nome">${t.nome} (${t.quantidade})</span><span class="linha-resumo__valor">${formatarReais(t.totalCentavos)}</span></div>
                 ${r.custos?.porTipo?.[t.nome] ? html`<div class="linha-resumo__lucro" data-lucro-tipo>Lucro: ${formatarReais(r.custos.porTipo[t.nome].lucroCentavos)}</div>` : ''}
                 <div class="barra-horizontal"><div class="barra-horizontal__preenchimento" data-largura="${Math.round((t.totalCentavos / maiorTipo) * 100)}"></div></div>
+              </div>`)}
+          </div>` : ''}
+
+        ${completo && categoriasDeCusto.length > 0 ? html`
+          <div class="cartao pilha" data-custos-categoria>
+            <h2 class="titulo-secao">Custos por categoria</h2>
+            ${categoriasDeCusto.map((c) => html`
+              <div class="linha-resumo">
+                <div class="linha-resumo__topo"><span class="linha-resumo__nome">${c.rotulo}</span><span class="linha-resumo__valor">${formatarReais(c.centavos)}</span></div>
+                <div class="barra-horizontal"><div class="barra-horizontal__preenchimento" data-largura="${Math.round((c.centavos / categoriasDeCusto[0].centavos) * 100)}"></div></div>
               </div>`)}
           </div>` : ''}
 

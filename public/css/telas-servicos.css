@@ -968,3 +968,8 @@ button.cartao-link .item-lista__textos { display: flex; flex-direction: column; 
 .compromisso__sub { font-size: 0.85rem; color: #7a5d00; }
 .compromisso--feito .compromisso__titulo { text-decoration: line-through; opacity: 0.6; }
 .comp-repete { display: flex; gap: 8px; align-items: center; }
+
+/* Pacote 98: janela "Custos do serviço" */
+.lancamento__editar { border: 0; background: transparent; text-align: left; font: inherit; color: inherit; padding: 8px 0; cursor: pointer; }
+.resumo-custos { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; }
+.resumo-custos .linha-total { display: flex; justify-content: space-between; gap: 12px; border-top: 1px dashed var(--cor-borda, #e1ebf1); padding-top: 6px; }
