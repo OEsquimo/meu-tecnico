@@ -788,3 +788,12 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 
 - Tabela do orçamento (página do cliente, prévia e PDF): colunas **Serviço, Qtd, Valor**. O **Valor** da linha já é a soma (quantidade × valor unitário); não há coluna "Total" por linha. Subtotal por equipamento e total geral continuam.
 - Aviso verde/amarelo "o cliente aprovou/recusou o orçamento" (Início): tem um **×** que o dispensa (marca como visto; o orçamento continua na lista com o status). Também some ao salvar um agendamento criado a partir do orçamento (o Agendar recebe `oid` e marca `visto`). Sem mudança nas regras do Firestore.
+
+## Pacote 97 — Custo do material e lucro
+
+- **Concluir serviço:** botão **"Informar custo com material"** (administrador e técnico). Abre o campo "Custo do material (R$)", opcional. Se o tipo de serviço tem custo padrão, o campo já vem preenchido (e fechado) e o administrador vê a linha "Custo do material: R$ X · Lucro R$ Y". O custo é **por serviço** e **não entra na cobrança** do cliente.
+- **Lucro = valor do serviço (total) − custo.** Custo maior que o valor mostra o aviso "Esse serviço dá prejuízo" (não bloqueia).
+- **Quem vê:** só o administrador vê custo, custo padrão e lucro. O técnico informa o custo ao concluir, mas não vê lucro nem custo padrão e não lê o custo depois. O cliente nunca vê (o orçamento não tem custo).
+- **Custo padrão:** em Editar serviço (Tipos de serviço), abaixo do Preço. Se o administrador conclui com um custo diferente do padrão, o app pergunta "Guardar como custo padrão?" (Sim, guardar / Só desta vez).
+- **Financeiro:** "Custo do material" e "Lucro" aparecem só quando algum serviço do período tem custo (somam só serviços com valor E custo); "Por tipo de serviço" mostra o lucro do tipo. Serviços antigos ficam sem custo.
+- **Dados:** `custos/{servicoId}` (leitura só do administrador; o técnico só CRIA no lote em que conclui o próprio serviço) e `custosPadrao/{tipoId}` (só administrador). Fora de `valores` para o técnico não ler nenhum dinheiro. Não entram no backup/restauração desta versão.

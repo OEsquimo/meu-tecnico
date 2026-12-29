@@ -15,6 +15,7 @@ import { criarTipo, atualizarTipo, excluirTipo } from '../servicos/tiposServico.
 import { catalogoPadraoDoApp, gravarCatalogoPadrao } from '../servicos/catalogo.js';
 import { validarTipoServico } from '../dominio/validacoes.js';
 import { listarPrecos, definirPreco } from '../servicos/precos.js';
+import { listarCustosPadrao, definirCustoPadrao } from '../servicos/custos.js';
 import { reaisParaCentavos, centavosParaCampo } from '../dominio/dinheiro.js';
 import { MAXIMO_CENTAVOS } from '../dominio/valores.js';
 import {
@@ -55,6 +56,7 @@ export default async function montar(ctx) {
 
   // Preço (opcional; só administrador). Se não der para ler, o campo abre vazio e o resto continua funcionando.
   const precoAtual = doDono || novo ? null : ((await listarPrecos(empresaId()).catch(() => ({})))[tipo.id] ?? null);
+  const custoPadraoAtual = doDono || novo ? null : ((await listarCustosPadrao(empresaId()).catch(() => ({})))[tipo.id] ?? null);
   const geraRetorno = novo ? true : doDono ? false : tipo.geraRetorno === true;
   const prazo = tipo && PRAZOS_RETORNO_MESES.includes(tipo.retornoPadraoMeses) ? tipo.retornoPadraoMeses : 6;
   const equipamentos = doDono ? nomesDosEquipamentos(catalogo) : [...new Set(sessao.tipos.map(equipamentoDoTipo))];
@@ -74,6 +76,10 @@ export default async function montar(ctx) {
         ${campoTexto({
     nome: 'preco', rotulo: 'Preço (R$)', valor: precoAtual === null ? '' : centavosParaCampo(precoAtual), modo: 'decimal', opcional: true, maximo: 12, placeholder: '150,00',
     ajuda: 'O cliente vê no orçamento do formulário e ele já vem preenchido ao concluir o serviço. Deixe vazio para "a combinar".',
+  })}
+        ${campoTexto({
+    nome: 'custoPadrao', rotulo: 'Custo do material padrão (R$)', valor: custoPadraoAtual === null ? '' : centavosParaCampo(custoPadraoAtual), modo: 'decimal', opcional: true, maximo: 12, placeholder: '100,00',
+    ajuda: 'Só você vê. Já vem preenchido ao concluir este serviço (dá para mudar lá). Deixe vazio se não tiver custo fixo.',
   })}
         ${campoTexto({
     nome: 'duracaoMin', rotulo: 'Duração padrão (minutos)', valor: tipo?.duracaoMin ?? DURACAO_PADRAO_MIN, modo: 'numeric', maximo: 3,
@@ -111,6 +117,11 @@ export default async function montar(ctx) {
       preco = reaisParaCentavos(campos.preco);
       if (preco === null || preco > MAXIMO_CENTAVOS) { mostrarErrosNosCampos(form, { preco: 'Valor inválido. Exemplo: 150 ou 150,50' }); return; }
     }
+    let custoPadrao = null;
+    if (!doDono && campos.custoPadrao !== '') {
+      custoPadrao = reaisParaCentavos(campos.custoPadrao);
+      if (custoPadrao === null || custoPadrao > MAXIMO_CENTAVOS) { mostrarErrosNosCampos(form, { custoPadrao: 'Valor inválido. Exemplo: 100 ou 100,50' }); return; }
+    }
     const ativo = campos.ativo === true || campos.ativo === 'on';
     await comCarregando(form.querySelector('[type="submit"]'), async () => {
       try {
@@ -127,6 +138,7 @@ export default async function montar(ctx) {
           if (novo) id = await criarTipo(empresaId(), { ...r.dados, ativo });
           else await atualizarTipo(empresaId(), tipo, { ...r.dados, ativo });
           if (preco !== precoAtual) await definirPreco(empresaId(), id, preco);
+          if (custoPadrao !== custoPadraoAtual) await definirCustoPadrao(empresaId(), id, custoPadrao);
         }
         toast('Serviço salvo.', 'sucesso');
         ir(daArea(equipamento));

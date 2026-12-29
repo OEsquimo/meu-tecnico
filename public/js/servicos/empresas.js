@@ -116,6 +116,8 @@ export async function excluirContaCompleta(empresaId, senha, aoProgresso = () =>
   await apagarColecao(`empresas/${empresaId}/servicos`);
   await apagarColecao(`empresas/${empresaId}/valores`);
   await apagarColecao(`empresas/${empresaId}/precos`);
+  await apagarColecao(`empresas/${empresaId}/custos`);
+  await apagarColecao(`empresas/${empresaId}/custosPadrao`);
 
   aoProgresso('Apagando aparelhos…');
   await apagarColecao(`empresas/${empresaId}/aparelhos`);

@@ -29,6 +29,7 @@ import { combinarDataHora, paraISO, inicioDoDia } from '../dominio/datas.js';
 import { montarConsultaDaLista, consultaDeContagem, STATUS_DA_LISTA, dentroDoPeriodo } from '../dominio/lista-servicos.js';
 import { resumoDoAparelho } from '../dominio/aparelhos.js';
 import { documentoDeValores, lerDocumentoDeValores } from '../dominio/valores.js';
+import { operacaoDeCusto } from './custos.js';
 import { comNovoPagamento, comPagamentoCorrigido, comPagamentoApagado, comNovoValor, distribuirRecebimento, situacaoDePagamento, cartoesAReceber, contarVisitasAReceber } from '../dominio/pagamentos.js';
 
 const caminho = (empresaId) => `empresas/${empresaId}/servicos`;
@@ -898,7 +899,7 @@ export function listarSemValor(empresaId) {
  * @param {object} p.servico      o serviço agendado
  * @param {'admin'|'tecnico'} p.papel
  * @param {string} p.nomeQuemConcluiu
- * @param {object} p.dados { descricao, pago, retornoMeses, aparelho (objeto ou null), valorCentavos (só admin), dataConclusaoISO (só admin, opcional) }
+ * @param {object} p.dados { descricao, pago, retornoMeses, aparelho (objeto ou null), valorCentavos (só admin), custoCentavos (opcional; Pacote 97), dataConclusaoISO (só admin, opcional) }
  */
 export async function concluirServico({ empresaId, servico, papel, nomeQuemConcluiu, dados }) {
   if (servico.status !== STATUS.AGENDADO) {
@@ -963,6 +964,10 @@ export async function concluirServico({ empresaId, servico, papel, nomeQuemConcl
       dataConclusao: concluidoEm,
       atualizadoEm: AGORA,
     }));
+  }
+  // Pacote 97: custo do material (administrador ou técnico informam; só o administrador lê depois).
+  if (Number.isInteger(dados.custoCentavos) && dados.custoCentavos > 0) {
+    operacoes.push(operacaoDeCusto(empresaId, servico.id, dados.custoCentavos, concluidoEm));
   }
   if (ehAdmin) {
     if (servico.origemRetornoId) {

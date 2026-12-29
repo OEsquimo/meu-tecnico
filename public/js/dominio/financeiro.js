@@ -134,6 +134,24 @@ export function resumirComPagamentos(servicos, docs, periodo) {
 }
 
 /**
+ * Pacote 97: custo e lucro do período. Só entram os serviços concluídos que têm valor E custo informado.
+ * Lucro = valor do serviço (total) - custo. Devolve { custoCentavos, lucroCentavos, comCusto, porTipo: { [nome]: { custoCentavos, lucroCentavos } } }.
+ */
+export function resumirCustos(servicos, valores, custos) {
+  let custo = 0; let lucro = 0; let comCusto = 0;
+  const porTipo = {};
+  for (const s of servicos) {
+    const c = custos?.[s.id]; const v = valores?.[s.id];
+    if (!Number.isInteger(c) || !Number.isInteger(v)) continue;
+    const nome = s.tipoServicoNome || 'Outros';
+    custo += c; lucro += v - c; comCusto += 1;
+    const t = porTipo[nome] || (porTipo[nome] = { custoCentavos: 0, lucroCentavos: 0 });
+    t.custoCentavos += c; t.lucroCentavos += v - c;
+  }
+  return { custoCentavos: custo, lucroCentavos: lucro, comCusto, porTipo };
+}
+
+/**
  * Série para o gráfico de barras do período (soma dos valores por barra):
  *   semana -> 7 barras (Seg..Dom);  mes -> barras por semana do mês (dias 1-7, 8-14...)
  *   ano -> 12 barras (Jan..Dez);    hoje -> nenhuma barra.
