@@ -54,7 +54,7 @@ export async function carregarFinanceiro(empresaId, tipoPeriodo, referencia = ne
     listarValoresDoPeriodo(empresaId, periodo.inicio, periodo.fim),
     listarDocsDoPeriodo(empresaId, periodo.inicio, periodo.fim),
     listarDocsComPagamentoDesde(empresaId, periodo.inicio),
-    listarCustosDoPeriodo(empresaId, periodo.inicio, periodo.fim).catch(() => ({})), // sem custos, o Financeiro segue igual
+    listarCustosDoPeriodo(empresaId, periodo.inicio, periodo.fim).catch(() => ({ totais: {}, itens: {} })), // sem custos, o Financeiro segue igual
   ]);
   const docs = {};
   for (const d of [...docsDoPeriodo, ...docsComPagamento]) docs[d.id] = { ...lerDocumentoDeValores(d), dataConclusao: d.dataConclusao, tipoNome: d.tipoNome };
@@ -62,7 +62,7 @@ export async function carregarFinanceiro(empresaId, tipoPeriodo, referencia = ne
     periodo,
     servicos,
     valores,
-    resumo: { ...resumirComPagamentos(servicos, docs, periodo), custos: resumirCustos(servicos, valores, custos) },
+    resumo: { ...resumirComPagamentos(servicos, docs, periodo), custos: resumirCustos(servicos, valores, custos.totais, custos.itens) },
     serie: serieDoPeriodo(servicos, valores, tipoPeriodo, referencia),
   };
 }

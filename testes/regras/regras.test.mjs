@@ -1857,6 +1857,10 @@ test('pacote 97: custos — técnico cria só ao concluir o próprio serviço e 
   await assertFails(setDoc(doc(adm, `empresas/${E}/custos/s-x`), custo({ custoCentavos: -1 })));
   await assertFails(setDoc(doc(adm, `empresas/${E}/custos/s-x`), custo({ campoInventado: 1 })));
   await assertFails(setDoc(doc(adm, `empresas/${E}/custos/s-x`), custo({ custoCentavos: 1.5 })));
+  // Pacote 98: linhas de custo por categoria (até 20) — lista maior ou tipo errado é recusado
+  await assertSucceeds(setDoc(doc(adm, `empresas/${E}/custos/s-y`), custo({ itens: [{ c: 'material', v: 10000, d: 'tubo' }, { c: 'ajudante', v: 5000 }] })));
+  await assertFails(setDoc(doc(adm, `empresas/${E}/custos/s-y`), custo({ itens: Array.from({ length: 21 }, () => ({ c: 'material', v: 1 })) })));
+  await assertFails(setDoc(doc(adm, `empresas/${E}/custos/s-y`), custo({ itens: 'x' })));
   // custo padrão: só administrador
   await assertSucceeds(setDoc(doc(adm, `empresas/${E}/custosPadrao/t1`), { custoCentavos: 10000, atualizadoEm: serverTimestamp() }));
   await assertFails(setDoc(doc(adm, `empresas/${E}/custosPadrao/t1`), { custoCentavos: -5 }));

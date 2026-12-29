@@ -14,6 +14,9 @@ import { tiposDoEquipamento, opcoesDeServico } from '../dominio/catalogo-servico
 import { html, bruto, mostrar, aoClicar, confirmar, comCarregando, toast, mostrarErro, escolher, pedirTexto } from '../nucleo/ui.js';
 import { cabecalho, botao, selo, listaDeDados, esqueletos, aviso } from '../nucleo/componentes.js';
 import { podeVerValores, podeGerirClientes } from '../nucleo/permissoes.js';
+import { lerCustoDoServico, salvarCustoDoServico } from '../servicos/custos.js';
+import { CATEGORIAS_DE_CUSTO, somarPorCategoria } from '../dominio/custos.js';
+import { abrirCustos } from './_custos.js';
 import { sessao, tiposAtivos } from '../nucleo/sessao.js';
 import {
   buscarServico, salvarObservacaoDoServico, marcarPendente, listarLinhasDoAgendamento, cancelarAgendamentoCompleto, excluirAgendamentoCompleto, excluirServicoMantendoAgendamento, excluirServico, editarDescricao, marcarPago, registrarCobranca, informarServicoNaVisita, informarAparelhoNaLinha, corrigirServicoAdicionado, excluirServicoAdicionado, marcarIncluidosComoVistos, marcarReatribuicoesComoVistas, buscarValores, iniciarVisita, corrigirHorariosDoServico, registrarPagamento, corrigirPagamento, apagarPagamento, limparPagamentos, registrarRecebimentoDaVisita, corrigirTipoDoConcluido, trocarAparelhoDaVisita } from '../servicos/servicos.js';
@@ -38,6 +41,7 @@ export default async function montar(ctx) {
   const usuario = contextoDoUsuario();
   const voltarPara = '#/agenda';
   let linhasDaTela = []; // linhas da visita que estão na tela (para saber quais serviços cada aparelho já tem)
+  const custos = {}; // Pacote 98: linhas de custo dos serviços concluídos (só o administrador lê)
   const detalhesAbertos = new Set(); // "Ver detalhes" abertos (continuam abertos depois de atualizar a tela)
   let desligar = () => {}; // remove os cliques ao sair da tela (não vazam para a próxima)
 
@@ -56,6 +60,11 @@ export default async function montar(ctx) {
       if (podeVerValores(sessao)) {
         await Promise.all(linhas.filter((l) => l.status === STATUS.CONCLUIDO).map(async (l) => {
           valores[l.id] = await buscarValores(usuario.empresaId, l.id).catch(() => null);
+        }));
+      }
+      if (usuario.admin) {
+        await Promise.all(linhas.filter((l) => l.status === STATUS.CONCLUIDO).map(async (l) => {
+          custos[l.id] = (await lerCustoDoServico(usuario.empresaId, l.id).catch(() => ({ itens: [] }))).itens;
         }));
       }
       if (!ctx.ativo()) return;
@@ -238,6 +247,19 @@ export default async function montar(ctx) {
     return itens;
   }
 
+  /** Pacote 98 (só administrador): uma linha por categoria usada, Custo total e Lucro (valor do serviço - custo). */
+  function linhasDeCusto(l, valor) {
+    const itens = custos[l.id] || [];
+    if (itens.length === 0) return [];
+    const soma = somarPorCategoria(itens);
+    const total = itens.reduce((t, i) => t + i.v, 0);
+    return [
+      ...CATEGORIAS_DE_CUSTO.filter((c) => soma[c.id]).map((c) => [c.rotulo, formatarReais(soma[c.id])]),
+      ['Custo total', formatarReais(total)],
+      ...(valor ? [['Lucro', html`<strong class="dados__total">${formatarReais(valor.valorCentavos - total)}</strong>`]] : []),
+    ];
+  }
+
   /** Admin: "Ver detalhes" (recolhido): horários, tempo, atraso, quem concluiu, composição do valor e cobrança. */
   function detalhesDoAdmin(l, valor) {
     const horarios = [
@@ -250,6 +272,7 @@ export default async function montar(ctx) {
     // Pacote 37: valores em bloco próprio, com o Total em destaque no fim.
     const valores = [
       ...(valor ? [['Valor do serviço', formatarReais(valor.baseCentavos)], ...valor.extras.map((e) => [`Extra: ${e.descricao}`, formatarReais(e.valorCentavos)]), ...(valor.descontoCentavos > 0 ? [['Desconto', `- ${formatarReais(valor.descontoCentavos)}`]] : []), ['Total', html`<strong class="dados__total">${formatarReais(valor.valorCentavos)}</strong>`]] : []),
+      ...linhasDeCusto(l, valor),
       ...(l.cobradoEm && !l.pago ? [['Cobrado em', formatarDataBR(l.cobradoEm)]] : []),
     ].filter(([, v]) => v);
     const itens = [...horarios, ...valores];
@@ -394,6 +417,8 @@ export default async function montar(ctx) {
         if (nova && i >= 0) linhas[i] = nova;
         // eslint-disable-next-line no-await-in-loop
         valores[id] = await buscarValores(usuario.empresaId, id).catch(() => null);
+        // eslint-disable-next-line no-await-in-loop
+        if (usuario.admin) custos[id] = (await lerCustoDoServico(usuario.empresaId, id).catch(() => ({ itens: [] }))).itens;
       }
       if (ctx.ativo()) desenhar(linhas.find((x) => x.id === s.id) || s, linhas, valores);
     }
@@ -508,11 +533,20 @@ export default async function montar(ctx) {
           { id: 'descricao', rotulo: 'O que foi feito' },
           { id: 'horarios', rotulo: 'Horários' },
           { id: 'valor', rotulo: valores[linha.id] ? 'Valor' : 'Informar valor' },
+          { id: 'custos', rotulo: 'Custos' },
           ...(sit.saldoCentavos > 0 ? [{ id: 'pagamento', rotulo: 'Informar pagamento' }] : []),
         ];
         const escolha = await escolher({ titulo: 'Editar serviço concluído', opcoes });
         if (escolha === 'horarios') acoes['corrigir-horarios'](el);
         if (escolha === 'valor') ir(`/servico/${encodeURIComponent(linha.id)}/valor`);
+        if (escolha === 'custos') {
+          const salvos = await abrirCustos({
+            itens: custos[linha.id] || [], valorCentavos: valores[linha.id]?.valorCentavos ?? null, verLucro: true,
+            subtitulo: [linha.tipoServicoNome, linha.clienteNome].filter(Boolean).join(' · '),
+            aoSalvar: (novos) => salvarCustoDoServico(usuario.empresaId, linha, novos),
+          });
+          if (salvos) { toast('Custos salvos.', 'sucesso'); await atualizar([linha.id]); }
+        }
         if (escolha === 'descricao') acoes['editar-concluido'](el);
         if (escolha === 'pagamento') acoes['registrar-pagamento'](el);
         if (escolha === 'tipo') {
