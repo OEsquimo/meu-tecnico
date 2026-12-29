@@ -68,6 +68,9 @@ export default async function montar(ctx) {
           <div class="financeiro-numero"><span class="financeiro-numero__rotulo">Recebido</span><span class="numero-grande valor-recebido">${formatarReais(r.recebidoCentavos)}</span></div>
           <div class="financeiro-numero"><span class="financeiro-numero__rotulo">A receber</span><span class="numero-medio valor-a-receber">${formatarReais(r.aReceberCentavos)}</span></div>
           <div class="financeiro-numero"><span class="financeiro-numero__rotulo">Serviços</span><span class="numero-medio">${r.quantidade}</span></div>
+          ${r.custos?.comCusto > 0 ? html`
+            <div class="financeiro-numero" data-custo><span class="financeiro-numero__rotulo">Custo do material</span><span class="numero-medio">${formatarReais(r.custos.custoCentavos)}</span></div>
+            <div class="financeiro-numero" data-lucro><span class="financeiro-numero__rotulo">Lucro</span><span class="numero-grande ${r.custos.lucroCentavos < 0 ? 'valor-a-receber' : 'valor-recebido'}">${formatarReais(r.custos.lucroCentavos)}</span></div>` : ''}
         </div>
 
         ${totalGeral !== null && html`<a class="aviso-link" href="#/servicos?status=a-receber" data-total-geral><div class="cartao">Total geral a receber: <strong>${formatarReais(totalGeral)}</strong> ›</div></a>`}
@@ -92,6 +95,7 @@ export default async function montar(ctx) {
             ${r.porTipo.map((t) => html`
               <div class="linha-resumo">
                 <div class="linha-resumo__topo"><span class="linha-resumo__nome">${t.nome} (${t.quantidade})</span><span class="linha-resumo__valor">${formatarReais(t.totalCentavos)}</span></div>
+                ${r.custos?.porTipo?.[t.nome] ? html`<div class="linha-resumo__lucro" data-lucro-tipo>Lucro: ${formatarReais(r.custos.porTipo[t.nome].lucroCentavos)}</div>` : ''}
                 <div class="barra-horizontal"><div class="barra-horizontal__preenchimento" data-largura="${Math.round((t.totalCentavos / maiorTipo) * 100)}"></div></div>
               </div>`)}
           </div>` : ''}

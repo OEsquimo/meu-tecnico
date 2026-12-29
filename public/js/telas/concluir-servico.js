@@ -26,6 +26,7 @@ import { validarConclusao } from '../dominio/validacoes.js';
 import { validarValores, calcularTotal, MAXIMO_CENTAVOS, MAXIMO_EXTRAS } from '../dominio/valores.js';
 import { centavosParaCampo, reaisParaCentavos, formatarReais } from '../dominio/dinheiro.js';
 import { listarPrecos } from '../servicos/precos.js';
+import { listarCustosPadrao, definirCustoPadrao } from '../servicos/custos.js';
 import { podeVerValores, podeAlterarValores, podeGerirClientes } from '../nucleo/permissoes.js';
 import { editorDeValores, valorSoParaLer, ligarEditorDeValores, travarValor } from './valores-editor.js';
 import { resumoDoAparelho } from '../dominio/aparelhos.js';
@@ -92,6 +93,7 @@ export default async function montar(ctx) {
         ? await listarAparelhosDoCliente(usuario.empresaId, servico.clienteId).catch(() => [])
         : [];
       if (!ctx.ativo()) return;
+      const custosPadrao = usuario.admin ? await listarCustosPadrao(usuario.empresaId).catch(() => ({})) : {}; // Pacote 97: só o administrador lê
       const precos = podeVerValores(sessao) ? await listarPrecos(usuario.empresaId).catch(() => ({})) : {};
       if (!ctx.ativo()) return;
       // Pacote 27: quando o serviço anterior do mesmo técnico terminou (ajuda a sugerir o início e a avisar de sobreposição).
@@ -103,7 +105,7 @@ export default async function montar(ctx) {
         .then((linhas) => linhas.filter((l) => l.status !== STATUS.CANCELADO).map((l) => l.tipoServicoId).filter(Boolean))
         .catch(() => (servico.tipoServicoId ? [servico.tipoServicoId] : []));
       if (!ctx.ativo()) return;
-      desenhar(servico, aparelhos, precos, fimAnterior, new Set(jaNoAgendamento));
+      desenhar(servico, aparelhos, precos, fimAnterior, new Set(jaNoAgendamento), custosPadrao);
     } catch (erro) {
       if (ctx.ativo()) mostrarErroComTentar(raiz, erro, carregar, cabecalho({ titulo: 'Concluir serviço', voltarPara }));
     }
@@ -118,10 +120,11 @@ export default async function montar(ctx) {
     } catch { return null; }
   }
 
-  function desenhar(s, aparelhos, precos, fimAnterior = null, tiposDoAgendamento = new Set()) {
+  function desenhar(s, aparelhos, precos, fimAnterior = null, tiposDoAgendamento = new Set(), custosPadrao = {}) {
     const editaValores = podeAlterarValores(sessao);
     const veValores = podeVerValores(sessao);
     const precoDe = (t) => (Number.isInteger(precos[t?.id]) ? precos[t.id] : null);
+    const custoPadraoDe = (t) => (Number.isInteger(custosPadrao[t?.id]) ? custosPadrao[t.id] : null);
     const semServico = ehLinhaSemServico(s);
     const semAparelho = !s.aparelhoId;
     // Sem aparelho ou sem serviço informado: não dá para concluir. Em vez de uma lista cheia de
@@ -197,6 +200,15 @@ export default async function montar(ctx) {
             <p class="aviso aviso-pagamento" data-a-pagar hidden></p>
             <div data-bloco="ajuste" hidden>${campoTexto({ nome: 'ajusteMotivo', rotulo: 'Motivo do ajuste', opcional: true, maximo: 40, placeholder: 'Ex.: cliente pediu limpeza extra' })}</div>
           </div>` : interruptor({ nome: 'pago', titulo: 'O cliente já pagou?', descricao: usuario.admin ? '' : 'Só marque se o cliente pagou na hora.' })}
+        <div class="pilha pilha--pequena" data-bloco="custo">
+          ${usuario.admin ? html`<p class="aviso aviso-custo" data-custo-resumo ${bruto('hidden')}></p>` : ''}
+          <div data-bloco="custo-botao">${botao({ texto: 'Informar custo com material', variante: 'secundario', acao: 'abrir-custo', bloco: true })}</div>
+          <div data-bloco="custo-campo" ${bruto('hidden')}>${campoTexto({
+    nome: 'custo', rotulo: 'Custo do material (R$)', opcional: true, modo: 'decimal', maximo: 12, placeholder: '0,00',
+    valor: salvo?.custo ?? (custoPadraoDe(tipoInicial) === null ? '' : centavosParaCampo(custoPadraoDe(tipoInicial))),
+    ajuda: usuario.admin ? 'Só você vê. Não entra na cobrança do cliente.' : 'Só o administrador vê. Não entra na cobrança do cliente.',
+  })}</div>
+        </div>
         <section class="cartao pilha pilha--pequena" data-bloco="horarios" aria-label="Horários do serviço">
           <h2 class="titulo-secao">Horários do serviço</h2>
           <p class="texto-suave texto-pequeno">${s.iniciadoEm instanceof Date ? 'O início foi registrado quando você iniciou.' : 'Sugerimos estes horários. Confira e corrija se precisar.'}${iniSug.ajustada ? ' O início foi ajustado para caber antes da conclusão.' : ''}</p>
@@ -271,6 +283,24 @@ export default async function montar(ctx) {
       if (ajuste) ajuste.hidden = !(f === 'outro' && pago !== null && pago > total && total >= 0);
     };
     if (editor && form.elements.valorPago) { form.addEventListener('input', atualizarAPagar); form.addEventListener('change', atualizarAPagar); atualizarAPagar(); }
+    // Pacote 97: custo do material. Com custo (padrão ou digitado) o administrador vê "Custo · Lucro" numa linha;
+    // sem custo, só o botão. O técnico só informa o custo (não vê lucro nem custo padrão).
+    const custoDigitado = () => { const t = String(form.elements.custo?.value || '').trim(); return t === '' ? null : reaisParaCentavos(t); };
+    const atualizarCusto = () => {
+      const resumo = form.querySelector('[data-custo-resumo]');
+      if (!resumo) return;
+      const c = custoDigitado();
+      const total = editor ? totalAtual() : 0;
+      if (!Number.isInteger(c) || c <= 0) { resumo.hidden = true; return; }
+      const lucro = total - c;
+      resumo.hidden = false;
+      resumo.textContent = lucro < 0 ? `Custo do material: ${formatarReais(c)} · Lucro ${formatarReais(lucro)}. Esse serviço dá prejuízo.` : `Custo do material: ${formatarReais(c)} · Lucro ${formatarReais(lucro)}`;
+      resumo.className = `aviso aviso-custo${lucro < 0 ? ' aviso--amarelo' : ''}`;
+    };
+    const abrirCusto = () => { form.querySelector('[data-bloco="custo-campo"]').hidden = false; form.querySelector('[data-bloco="custo-botao"]').hidden = true; form.elements.custo.focus(); };
+    form.addEventListener('input', atualizarCusto); form.addEventListener('change', atualizarCusto); atualizarCusto();
+    let custoMexido = false; // trocar o tipo ("a definir") só muda o custo padrão se a pessoa ainda não mexeu nele
+    form.addEventListener('input', (e) => { if (e.target.name === 'custo') custoMexido = true; });
     let valorMexido = false; // se a pessoa já mexeu no valor, trocar o tipo não o sobrescreve
     form.addEventListener('input', (e) => { if (e.target.name === 'valor') valorMexido = true; });
 
@@ -278,6 +308,7 @@ export default async function montar(ctx) {
     form.addEventListener('change', (e) => {
       if (e.target.name !== 'tipoServicoId') return;
       const t = tipoAtual();
+      if (usuario.admin && !custoMexido) { form.elements.custo.value = custoPadraoDe(t) === null ? '' : centavosParaCampo(custoPadraoDe(t)); atualizarCusto(); }
       if (editor) travarValor(form, precoDe(t)); // Pacote 34/35: com preço cadastrado, o valor do serviço só informa (texto)
       if (editor && (!valorMexido || precoDe(t) !== null)) {
         form.elements.valor.value = precoDe(t) === null ? '' : centavosParaCampo(precoDe(t));
@@ -288,11 +319,12 @@ export default async function montar(ctx) {
 
     aoClicar(raiz, {
       ...(editor?.acoes || {}),
+      'abrir-custo': abrirCusto,
       'novo-aparelho': () => {
         const c = lerCampos(form);
         rascunho = {
           ...(editor ? { valor: c.valor, extras: editor.ler().extras, desconto: editor.ler().desconto, valorPago: c.valorPago || '', formaPagamento: c.formaPagamento || 'nao' } : {}),
-          id: s.id, descricao: c.descricao || '', tipoServicoId: c.tipoServicoId || '', aparelhoId: c.aparelhoId || '',
+          id: s.id, custo: c.custo || '', descricao: c.descricao || '', tipoServicoId: c.tipoServicoId || '', aparelhoId: c.aparelhoId || '',
           aparelhosAntes: aparelhos.map((a) => a.id),
         };
         ir(`/cliente/${encodeURIComponent(s.clienteId)}/aparelho/novo?voltar=1&endereco=${encodeURIComponent(s.enderecoId || '')}`);
@@ -328,6 +360,9 @@ export default async function montar(ctx) {
         }
         if (ajuste > 0 && v && v.dados.extras.length >= MAXIMO_EXTRAS) erros.valorPago = `Já há ${MAXIMO_EXTRAS} extras. Tire um para lançar o ajuste.`;
       }
+      const custoLido = custoDigitado();
+      if (custoLido === null && String(campos.custo || '').trim() !== '') { erros.custo = 'Valor inválido. Exemplo: 100 ou 100,50'; abrirCusto(); }
+      else if (custoLido !== null && custoLido > MAXIMO_CENTAVOS) { erros.custo = 'Esse valor é alto demais. Confira.'; abrirCusto(); }
       if (semServico && !tipoEscolhido) erros.tipoServicoId = 'Escolha qual serviço foi feito.';
       // Horários (Pacote 27): erros bloqueiam; casos estranhos pedem confirmação.
       const diaInformado = campos.dataConclusao || diaSug;
@@ -363,6 +398,7 @@ export default async function montar(ctx) {
               pagamentoInicialCentavos: pagoAgora,
               retornoMeses: r.dados.retornoMeses,
               valores: valoresFinais,
+              custoCentavos: Number.isInteger(custoLido) && custoLido > 0 ? custoLido : null,
               podeAlterarValores: editaValores,
               aparelho: aparelhos.find((a) => a.id === r.dados.aparelhoId && a.id !== s.aparelhoId) || null,
               tipo: tipoEscolhido,
@@ -376,6 +412,15 @@ export default async function montar(ctx) {
               atraso: campos.atrasoMotivo ? { motivo: campos.atrasoMotivo, detalhe: campos.atrasoDetalhe || '' } : null,
             },
           });
+          // Pacote 97: custo diferente do padrão → pergunta (uma vez) se vira o novo custo padrão do serviço.
+          const tipoDoCusto = tipoEscolhido || sessao.tipos.find((t) => t.id === s.tipoServicoId);
+          if (usuario.admin && tipoDoCusto && Number.isInteger(custoLido) && custoLido > 0 && custoLido !== custoPadraoDe(tipoDoCusto)) {
+            try {
+              if (await confirmar({ titulo: 'Guardar como custo padrão?', mensagem: `Usar ${formatarReais(custoLido)} como custo do material padrão de "${tipoDoCusto.nome}"? Nas próximas vezes ele já vem preenchido.`, confirmar: 'Sim, guardar', cancelar: 'Só desta vez' })) {
+                await definirCustoPadrao(usuario.empresaId, tipoDoCusto.id, custoLido);
+              }
+            } catch { /* o serviço já está concluído; o custo padrão pode ser definido depois em Tipos de serviço */ }
+          }
           const aindaAberto = await perguntarPendentes(s);
           if (aindaAberto) {
             // Ainda há serviço aberto nesta visita: volta para ela para concluir o resto.

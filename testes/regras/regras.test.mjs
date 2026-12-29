@@ -1829,3 +1829,40 @@ test('pacote 91: página pública do orçamento — administrador cria, qualquer
   await assertFails(updateDoc(doc(como(ADMIN), `empresas/${E}/orcamentos/o91`), { equipamentos: eq(6) }), 'no máximo 5 equipamentos');
   await assertFails(updateDoc(doc(como(ADMIN), `empresas/${E}/orcamentos/o91`), { equipamentos: 'um' }), 'equipamentos precisa ser lista');
 });
+
+// Pacote 97 — custo do material: só o administrador LÊ; o técnico só CRIA ao concluir o próprio serviço
+test('pacote 97: custos — técnico cria só ao concluir o próprio serviço e nunca lê; custo padrão só do administrador', async () => {
+  const custo = (extra = {}) => ({ custoCentavos: 10000, dataConclusao: dia(0), atualizadoEm: serverTimestamp(), ...extra });
+  const db = como(TEC);
+  // sem concluir no mesmo lote: recusado
+  await assertFails(setDoc(doc(db, `empresas/${E}/custos/s-tec`), custo()));
+  // lote completo (conclui o serviço dele + grava o custo), mesmo SEM permissão de valores
+  const b = writeBatch(db);
+  b.update(doc(db, `empresas/${E}/servicos/s-tec`), conclusao());
+  b.set(doc(db, `empresas/${E}/custos/s-tec`), custo());
+  await assertSucceeds(b.commit());
+  // serviço de outro técnico: recusado
+  const c = writeBatch(db);
+  c.update(doc(db, `empresas/${E}/servicos/s-outro`), conclusao());
+  c.set(doc(db, `empresas/${E}/custos/s-outro`), custo());
+  await assertFails(c.commit());
+  // técnico não lê nem altera depois; o administrador lê e altera
+  await assertFails(getDoc(doc(db, `empresas/${E}/custos/s-tec`)));
+  await assertFails(updateDoc(doc(db, `empresas/${E}/custos/s-tec`), { custoCentavos: 1 }));
+  await assertSucceeds(getDoc(doc(como(ADMIN), `empresas/${E}/custos/s-tec`)));
+  await assertSucceeds(updateDoc(doc(como(ADMIN), `empresas/${E}/custos/s-tec`), custo({ custoCentavos: 12000 })));
+  await assertFails(getDoc(doc(como(OUTRO), `empresas/${E}/custos/s-tec`)));
+  // formato
+  const adm = como(ADMIN);
+  await assertFails(setDoc(doc(adm, `empresas/${E}/custos/s-x`), custo({ custoCentavos: -1 })));
+  await assertFails(setDoc(doc(adm, `empresas/${E}/custos/s-x`), custo({ campoInventado: 1 })));
+  await assertFails(setDoc(doc(adm, `empresas/${E}/custos/s-x`), custo({ custoCentavos: 1.5 })));
+  // custo padrão: só administrador
+  await assertSucceeds(setDoc(doc(adm, `empresas/${E}/custosPadrao/t1`), { custoCentavos: 10000, atualizadoEm: serverTimestamp() }));
+  await assertFails(setDoc(doc(adm, `empresas/${E}/custosPadrao/t1`), { custoCentavos: -5 }));
+  await assertFails(setDoc(doc(adm, `empresas/${E}/custosPadrao/t1`), { custoCentavos: 1, outro: 1 }));
+  await assertFails(getDoc(doc(db, `empresas/${E}/custosPadrao/t1`)));
+  await assertFails(setDoc(doc(db, `empresas/${E}/custosPadrao/t1`), { custoCentavos: 1, atualizadoEm: serverTimestamp() }));
+  await assertFails(getDoc(doc(como(OUTRO), `empresas/${E}/custosPadrao/t1`)));
+  await assertSucceeds(deleteDoc(doc(adm, `empresas/${E}/custosPadrao/t1`)));
+});

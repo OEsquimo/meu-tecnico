@@ -34,6 +34,7 @@ rules_version = '2';
 //     servicos/{id}                     -> agendamentos e serviços feitos (SEM valores)
 //     valores/{servicoId}               -> valor, extras e desconto (administrador; técnico só se liberado)
 //     precos/{tipoId}                   -> valor padrão de cada tipo de serviço (idem)
+//     custos/{servicoId}, custosPadrao/{tipoId} -> custo do material (só administrador lê; técnico só cria ao concluir)
 //
 // PAPÉIS: dono do app (separado), administrador (dono da empresa) e técnico.
 //
@@ -1056,6 +1057,30 @@ service cloud.firestore {
           && request.resource.data.valorCentavos <= 100000000;
         allow delete: if ehAdmin(emp);
       }
+
+      // --- Custo do material (Pacote 97): só o administrador LÊ. O técnico apenas CRIA o custo do próprio serviço,
+      // no mesmo lote em que conclui (agendado -> concluído); depois só o administrador altera. -----------------
+      match /custos/{sid} {
+        allow read: if ehAdmin(emp);
+        allow create: if (ehAdmin(emp)
+            || (ehTecnico(emp)
+                && get(/databases/$(database)/documents/empresas/$(emp)/servicos/$(sid)).data.status == 'agendado'
+                && ehDoServico(get(/databases/$(database)/documents/empresas/$(emp)/servicos/$(sid)).data)
+                && getAfter(/databases/$(database)/documents/empresas/$(emp)/servicos/$(sid)).data.status == 'concluido'))
+          && custoValido(request.resource.data);
+        allow update: if ehAdmin(emp) && custoValido(request.resource.data);
+        allow delete: if ehAdmin(emp);
+      }
+
+      // --- Custo padrão de cada tipo de serviço (só administrador) --------------------
+      match /custosPadrao/{tid} {
+        allow read, delete: if ehAdmin(emp);
+        allow create, update: if ehAdmin(emp)
+          && request.resource.data.keys().hasOnly(['custoCentavos', 'atualizadoEm'])
+          && request.resource.data.custoCentavos is int
+          && request.resource.data.custoCentavos >= 0
+          && request.resource.data.custoCentavos <= 100000000;
+      }
     }
 
     // -------------------------------------------------------------------------
@@ -1120,6 +1145,11 @@ service cloud.firestore {
 
     // Valor do serviço (coleção valores): confere o formato. O total (valorCentavos) não dá para
     // conferir aqui (as regras não somam listas); o app calcula e o administrador pode corrigir.
+    function custoValido(d) {
+      return d.keys().hasOnly(['custoCentavos', 'dataConclusao', 'atualizadoEm'])
+        && d.custoCentavos is int && d.custoCentavos >= 0 && d.custoCentavos <= 100000000;
+    }
+
     function valoresValidos(d) {
       return d.keys().hasOnly(['valorCentavos', 'baseCentavos', 'extras', 'descontoCentavos', 'tipoNome', 'dataConclusao', 'atualizadoEm', 'pagamentos', 'ultimoPagamentoEm'])
         && d.valorCentavos is int && d.valorCentavos >= 0 && d.valorCentavos <= 100000000

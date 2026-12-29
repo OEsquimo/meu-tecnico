@@ -74,6 +74,7 @@
   overflow-wrap: anywhere;
 }
 
+.linha-resumo__lucro { font-size: 13px; color: var(--cor-texto-suave, #5a6b79); font-weight: 600; }
 .linha-resumo__valor {
   font-weight: 800;
   white-space: nowrap;

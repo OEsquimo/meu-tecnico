@@ -8,8 +8,9 @@
 // =============================================================================
 
 import { listar } from '../nucleo/banco.js';
-import { periodoDe, resumir, resumirComPagamentos, serieDoPeriodo } from '../dominio/financeiro.js';
+import { periodoDe, resumir, resumirComPagamentos, resumirCustos, serieDoPeriodo } from '../dominio/financeiro.js';
 import { lerDocumentoDeValores } from '../dominio/valores.js';
+import { listarCustosDoPeriodo } from './custos.js';
 
 /** Serviços concluídos com dataConclusao em [inicio, fim). */
 export function listarConcluidosDoPeriodo(empresaId, inicio, fim) {
@@ -48,11 +49,12 @@ function listarDocsComPagamentoDesde(empresaId, inicio) {
  */
 export async function carregarFinanceiro(empresaId, tipoPeriodo, referencia = new Date()) {
   const periodo = periodoDe(tipoPeriodo, referencia);
-  const [servicos, valores, docsDoPeriodo, docsComPagamento] = await Promise.all([
+  const [servicos, valores, docsDoPeriodo, docsComPagamento, custos] = await Promise.all([
     listarConcluidosDoPeriodo(empresaId, periodo.inicio, periodo.fim),
     listarValoresDoPeriodo(empresaId, periodo.inicio, periodo.fim),
     listarDocsDoPeriodo(empresaId, periodo.inicio, periodo.fim),
     listarDocsComPagamentoDesde(empresaId, periodo.inicio),
+    listarCustosDoPeriodo(empresaId, periodo.inicio, periodo.fim).catch(() => ({})), // sem custos, o Financeiro segue igual
   ]);
   const docs = {};
   for (const d of [...docsDoPeriodo, ...docsComPagamento]) docs[d.id] = { ...lerDocumentoDeValores(d), dataConclusao: d.dataConclusao, tipoNome: d.tipoNome };
@@ -60,7 +62,7 @@ export async function carregarFinanceiro(empresaId, tipoPeriodo, referencia = ne
     periodo,
     servicos,
     valores,
-    resumo: resumirComPagamentos(servicos, docs, periodo),
+    resumo: { ...resumirComPagamentos(servicos, docs, periodo), custos: resumirCustos(servicos, valores, custos) },
     serie: serieDoPeriodo(servicos, valores, tipoPeriodo, referencia),
   };
 }
