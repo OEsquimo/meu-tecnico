@@ -77,6 +77,12 @@ def clicar_acao(pag, acao, indice=0):
     for i in range(botoes.count()):
         if rotulo in opcoes_do_menu(pag, botoes.nth(i)):
             if visto == indice:
+                if acao == "editar-agendado":
+                    # Pacote 100: o Editar do menu abre direto a lista de serviços; estes testes cobrem a tela
+                    # "Editar serviço" (que continua existindo), então vão a ela pelo mesmo endereço.
+                    sid = botoes.nth(i).get_attribute("data-id")
+                    _pg(pag).evaluate("location.hash = '#/servico/%s/editar?so=%s'" % (sid, sid))
+                    return
                 _abrir(pag, botoes.nth(i))
                 _pg(pag).locator("dialog[open] .janela__opcao", has_text=rotulo).first.click()
                 return

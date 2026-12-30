@@ -816,3 +816,9 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Calendário e chave inglesa** abrem a mesma tela de edição de hoje (uma visita com 2+ serviços abertos = reagendar o agendamento; 1 serviço aberto = reagendar só o dia/hora/técnico). A chave inglesa acrescenta `foco=tecnicos`: a janela de horário abre já rolada até "Técnicos". Se o dia não tem horário livre, abre sem o bloco.
 - **Mensagens quando o ícone não funciona** (aviso curto): sem telefone, telefone inválido, sem endereço, cliente não cadastrado, sem internet (mapa, ficha, reagendar), serviço já concluído/cancelado, e "Não foi possível abrir. Tente de novo." para falha inesperada.
 - **Concluir serviço:** "Concluído a receber" (Não pagou) e "Cliente fica devendo" (Outro valor com saldo) ficam em **vermelho** (`aviso--vermelho`); "Pagou tudo" continua verde.
+
+## Pacote 100 — Editar serviço direto na lista
+
+- **Editar** (⋮ do serviço agendado) abre **direto a lista "Qual serviço?"** (serviço atual marcado, só os do equipamento). Escolher outro salva na hora e volta ao Agendamento; técnico, observações, dia e hora continuam. Cancelar (ou escolher o mesmo) volta sem mudar. Se o novo serviço deixa o técnico sem horário livre, a tela de edição abre com o aviso para escolher outro técnico antes de salvar. (Query interna: `?so=ID&trocar=1`.)
+- **Cartão do agendamento:** botão único (WhatsApp ou Iniciar serviço) ocupa a linha toda; cidade do Local em preto negrito, igual às demais linhas, com "›".
+- **Janelas de opções:** texto de várias linhas alinhado à esquerda.

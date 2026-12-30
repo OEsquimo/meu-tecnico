@@ -190,6 +190,7 @@ export default async function montar(ctx) {
    * (os concluídos ficam com o registro e a garantia).
    */
   let focoUsado = false;
+  let trocarUsado = false;
   let reagendarSoEste = false;
   let reagendarAgendado = false; // Pacote 73: reagendar só um serviço que está agendado (e não cancelado)
   function apenasEste(linhas) {
@@ -428,6 +429,16 @@ export default async function montar(ctx) {
     const form = raiz.querySelector('#form-agendar');
     aoEnviar(form, () => enviar(form));
     ligarEventosDoFormulario(form);
+    // Pacote 100: "Editar" do cartão do serviço abre direto a lista de serviços (?trocar=1); escolher já salva.
+    if (consulta.get('trocar') === '1' && soAgendado && !trocarUsado) {
+      trocarUsado = true;
+      const alvoS = todosOsServicos(estado).find((x) => x.id === alvoDoServico) || todosOsServicos(estado)[0];
+      editarServico(alvoS?.chave).then((r) => {
+        if (!ctx.ativo()) return;
+        if (r === 'trocou') enviar(raiz.querySelector('#form-agendar'));
+        else if (r === 'cancelou' || r === 'igual') ctx.ir(`/servico/${encodeURIComponent(alvoDoServico)}`, { substituir: true });
+      });
+    }
     // Pacote 99: o ícone dos técnicos (chave inglesa) abre direto a escolha de técnicos, uma vez só.
     if (consulta.get('foco') === 'tecnicos' && !focoUsado && estado.cliente && estado.hora && estado.data >= hojeDaTela) {
       focoUsado = true;
@@ -1067,14 +1078,15 @@ export default async function montar(ctx) {
       mensagem: 'Toque no serviço. Técnico e observações continuam.',
       opcoes: opcoesDeServico(tipos, { equipamento, marcadoId: s.tipoId }),
     });
-    if (!tipoId) return;
+    if (!tipoId) return 'cancelou';
     // Pacote 45: sem a pergunta "Quanto tempo vai levar?": vale o tempo padrão do serviço escolhido.
-    if (!tipoId || tipoId === s.tipoId) return;
+    if (tipoId === s.tipoId) return 'igual';
     s.tipoId = tipoId;
     s.duracaoMin = null;
     const perdidos = limparTecnicosOcupados(contexto());
     if (perdidos > 0) toast('O técnico não está livre pelo tempo desse serviço. Escolha outro.', 'erro');
     redesenharTudo();
+    return perdidos > 0 ? 'sem-tecnico' : 'trocou';
   }
 
   /** Mostra o problema, leva a tela até o item e coloca o cursor nele. */

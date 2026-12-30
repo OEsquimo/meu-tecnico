@@ -40,6 +40,10 @@
   grid-template-columns: 1fr 1fr; /* 4 botões alinhados e do mesmo tamanho */
 }
 
+.acoes-cartao--grade > *:only-child {
+  grid-column: 1 / -1; /* Pacote 100: botão único ocupa o cartão todo */
+}
+
 .acoes-cartao--grade > * {
   flex: none;
   width: 100%;
@@ -51,9 +55,8 @@
   all: unset;
   cursor: pointer;
   text-align: left;
-  font-weight: 700;
-  color: var(--cor-primaria, #0b6e99);
-  text-decoration: underline;
+  font-weight: 800;
+  color: inherit; /* Pacote 100: cidade em preto negrito como as demais linhas */
 }
 
 .acoes-cartao > * {
