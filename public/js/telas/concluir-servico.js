@@ -273,8 +273,8 @@ export default async function montar(ctx) {
       if (total > 0 && pago !== null) {
         if (pago > total) { texto = `${formatarReais(pago - total)} a mais que o total. Será somado como extra “Ajuste de valor”. O total passa a ser ${formatarReais(pago)}.`; tom = 'amarelo'; }
         else if (pago === total) { texto = `Pago ${formatarReais(total)}. Nada a receber.`; tom = 'verde'; }
-        else if (pago > 0) { texto = `Cliente fica devendo ${formatarReais(total - pago)}. Serviço: Concluído a receber.`; tom = 'amarelo'; }
-        else { texto = `Concluído a receber: ${formatarReais(total)}.`; tom = ''; }
+        else if (pago > 0) { texto = `Cliente fica devendo ${formatarReais(total - pago)}. Serviço: Concluído a receber.`; tom = 'vermelho'; }
+        else { texto = `Concluído a receber: ${formatarReais(total)}.`; tom = 'vermelho'; }
       }
       aviso.hidden = texto === '';
       aviso.textContent = texto;

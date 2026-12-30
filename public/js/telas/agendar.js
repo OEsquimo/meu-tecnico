@@ -189,6 +189,7 @@ export default async function montar(ctx) {
    * Os outros cancelados ficam fora desta edição: o serviço escolhido sai da visita antiga e vira um agendamento novo
    * (os concluídos ficam com o registro e a garantia).
    */
+  let focoUsado = false;
   let reagendarSoEste = false;
   let reagendarAgendado = false; // Pacote 73: reagendar só um serviço que está agendado (e não cancelado)
   function apenasEste(linhas) {
@@ -427,6 +428,11 @@ export default async function montar(ctx) {
     const form = raiz.querySelector('#form-agendar');
     aoEnviar(form, () => enviar(form));
     ligarEventosDoFormulario(form);
+    // Pacote 99: o ícone dos técnicos (chave inglesa) abre direto a escolha de técnicos, uma vez só.
+    if (consulta.get('foco') === 'tecnicos' && !focoUsado && estado.cliente && estado.hora && estado.data >= hojeDaTela) {
+      focoUsado = true;
+      abrirFolha(estado.data, 'folha', 'tecnicos');
+    }
   }
 
   // ---- Observações recolhidas (abrem com um toque) ----
@@ -801,13 +807,14 @@ export default async function montar(ctx) {
   }
 
   /** Abre a tela flutuante com os horários e os técnicos livres do dia e aplica a escolha na tela. */
-  async function abrirFolha(iso, modo = 'folha') {
+  async function abrirFolha(iso, modo = 'folha', foco = '') {
     if (!iso || iso < hojeDaTela) return;
     const mesmoDia = iso === estado.data;
     diaDestaque = iso;
     desenharQuando();
     const escolha = await abrirSeletorDeHorario({
       modo,
+      foco,
       data: iso,
       hora: mesmoDia ? estado.hora : '',
       tecnicoUids: mesmoDia ? estado.tecnicoUids : [],

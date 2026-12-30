@@ -142,7 +142,7 @@ with sync_playwright() as p:
 
     # 4) Pacote 39: Reagendar (topo) muda dia, hora e técnicos do agendamento inteiro, sem lista de serviços;
     #    remover um serviço é pelo Excluir do cartão dele.
-    pag.locator("[data-bloco=todo-agendamento] a:has-text('Reagendar')").click(); pag.wait_for_timeout(1200)
+    pag.locator(".dado-icone[data-acao=icone-quando]").click(); pag.wait_for_timeout(1200)
     ok(pag.locator(".agenda-servico").count() == 0, "Reagendar do topo não mostra a lista de aparelhos e serviços")
     agendar_data("2031-03-10", "13:00")
     pag.click("#botao-salvar"); pag.wait_for_timeout(1500)
