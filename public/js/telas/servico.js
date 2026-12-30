@@ -12,6 +12,7 @@
 
 import { tiposDoEquipamento, opcoesDeServico } from '../dominio/catalogo-servicos.js';
 import { html, bruto, mostrar, aoClicar, confirmar, comCarregando, toast, mostrarErro, escolher, pedirTexto } from '../nucleo/ui.js';
+import { icone } from '../nucleo/icones.js';
 import { cabecalho, botao, selo, listaDeDados, esqueletos, aviso } from '../nucleo/componentes.js';
 import { podeVerValores, podeGerirClientes } from '../nucleo/permissoes.js';
 import { lerCustoDoServico, salvarCustoDoServico } from '../servicos/custos.js';
@@ -35,6 +36,22 @@ import { textoDoRetorno } from './agendamento-comum.js';
 import { pedirCorrecaoDeHorarios } from './tempo-comum.js';
 import { horaDeCampo, tempoNoCliente, textoDeMinutos, inicioDaVisita, horarioConferido, seloDaLinha } from '../dominio/tempo-servico.js';
 import { carregarEstilos, contextoDoUsuario, mostrarErroComTentar, mostrarNaoEncontrado, abrirNavegacao, linkLigar, tituloSecao, oferecerAvisoDasLinhas } from './servicos-comum.js';
+
+const semInternet = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+
+/** Pacote 99: valor da linha + ícone tocável no fim (o texto fica alinhado com o ícone). */
+function comIcone(valor, acao, nomeIcone, rotulo) {
+  return html`<span class="dado-com-icone"><span class="dado-com-icone__texto">${valor}</span><button type="button" class="dado-icone" data-acao="${acao}" aria-label="${rotulo}">${icone(nomeIcone, 20)}</button></span>`;
+}
+
+/** Pacote 99: só a cidade (último trecho do endereço); com um trecho só, mostra o texto puro. */
+function localRecolhivel(local) {
+  if (!local) return '';
+  const partes = String(local).split(' · ');
+  if (partes.length < 2) return local;
+  const cidade = partes[partes.length - 1];
+  return html`<button type="button" class="link-local" data-acao="alternar-local" aria-expanded="false" data-cidade="${cidade}" data-completo="${local}">${cidade} ›</button>`;
+}
 
 export default async function montar(ctx) {
   const { raiz, params, ir } = ctx;
@@ -336,27 +353,27 @@ export default async function montar(ctx) {
       <div class="pilha">
         <div class="cartao">
           ${listaDeDados([
-            ['Quando', formatarDataHoraBR(s.dataAgendada)],
-            ['Cliente', podeGerirClientes(sessao) && s.clienteId ? html`<a class="link" href="#/cliente/${encodeURIComponent(s.clienteId)}?de=${encodeURIComponent('/servico/' + s.id)}" data-link-cliente>${s.clienteNome} ›</a>` : s.clienteNome],
-            ...(visitaTodaConcluida ? [] : [['Telefone', s.clienteWhatsapp ? formatarTelefone(s.clienteWhatsapp) : ''], ['Local', s.local]]),
-            ['Técnicos', tecnicos],
+            ['Quando', usuario.admin ? comIcone(formatarDataHoraBR(s.dataAgendada), 'icone-quando', 'calendario', 'Reagendar') : formatarDataHoraBR(s.dataAgendada)],
+            ['Cliente', podeGerirClientes(sessao) ? comIcone(s.clienteId ? html`<a class="link-nome" href="#/cliente/${encodeURIComponent(s.clienteId)}?de=${encodeURIComponent('/servico/' + s.id)}" data-link-cliente>${s.clienteNome}</a>` : s.clienteNome, 'icone-cliente', 'clientes', 'Abrir ficha do cliente') : s.clienteNome],
+            ...(visitaTodaConcluida ? [] : [
+              ['Telefone', comIcone(s.clienteWhatsapp ? formatarTelefone(s.clienteWhatsapp) : 'Não cadastrado', 'icone-telefone', 'telefone', 'Ligar para o cliente')],
+              ['Local', comIcone(s.local ? localRecolhivel(s.local) : 'Não cadastrado', 'navegar', 'navegar', 'Ir até o cliente')],
+            ]),
+            ['Técnicos', tecnicos ? (usuario.admin ? comIcone(tecnicos, 'icone-tecnicos', 'ferramenta', 'Trocar técnico') : tecnicos) : ''],
             ...(usuario.admin && abertas.length > 0 && inicioDaVisita(abertas) ? [['Em andamento', `desde ${horaDeCampo(inicioDaVisita(abertas))}`]] : []),
             ...(abertas[0]?.reatribuidoDeNome ? [['Passou de', `${abertas[0].reatribuidoDeNome} (atraso)`]] : []),
             ['Observação', observacao],
             ...(pendentes.length > 0 && temConcluida ? [['Situação do agendamento', resumo]] : []),
             ...(podeVerValores(sessao) && concluidasComValor > 1 ? [['Valor dos serviços', formatarReais(totalDaVisita)]] : []),
           ])}
-          ${linhas.every((l) => l.status === STATUS.CONCLUIDO) ? '' : botao({ texto: 'Ir até o cliente', variante: 'secundario', iconeNome: 'navegar', acao: 'navegar', bloco: true })}
-          ${usuario.admin && abertas.length > 0 && !inicioDaVisita(abertas) && paraISO(s.dataAgendada) === hojeISO() ? botao({ texto: 'Iniciar serviço', variante: 'secundario', iconeNome: 'relogio', acao: 'iniciar-visita', bloco: true }) : ''}
-          <div class="acoes-cartao">
-            ${ligar ? botao({ texto: 'Ligar', variante: 'secundario', iconeNome: 'telefone', href: ligar, pequeno: true }) : ''}
-            ${whats && !temCobranca ? botao({ texto: 'WhatsApp', variante: 'whatsapp', iconeNome: 'whatsapp', href: whats, externo: true, pequeno: true }) : ''}
+          <div class="acoes-cartao acoes-cartao--grade">
+            ${usuario.admin && abertas.length > 0 && !inicioDaVisita(abertas) && paraISO(s.dataAgendada) === hojeISO() ? botao({ texto: 'Iniciar serviço', variante: 'secundario', acao: 'iniciar-visita', pequeno: true }) : ''}
+            ${whats && !temCobranca ? botao({ texto: 'WhatsApp', variante: 'whatsapp', href: whats, externo: true, pequeno: true }) : ''}
           </div>
           ${linhaDoAgendamento && html`
             <div class="agendamento-todo" data-bloco="todo-agendamento">
               <div class="agendamento-todo__rotulo">Todo o agendamento</div>
               <div class="acoes-cartao">
-                ${abertas.length >= 2 ? botao({ texto: 'Reagendar', variante: 'secundario', iconeNome: 'relogio', href: `#/servico/${encodeURIComponent(abertas[0].id)}/editar`, pequeno: true }) : ''}
                 ${abertas.length >= 2 ? botao({ texto: 'Cancelar', variante: 'secundario', acao: 'cancelar', pequeno: true }) : ''}
                 ${botao({ texto: 'Excluir', variante: 'perigo', iconeNome: 'lixeira', acao: 'excluir', pequeno: true })}
               </div>
@@ -423,8 +440,55 @@ export default async function montar(ctx) {
       if (ctx.ativo()) desenhar(linhas.find((x) => x.id === s.id) || s, linhas, valores);
     }
 
+    /** Executa e mostra no aviso a mensagem de texto que a ação devolver; falha inesperada também avisa. */
+    const tentar = async (fazer) => {
+      try {
+        const aviso = await fazer();
+        if (typeof aviso === 'string' && aviso) toast(aviso, 'erro');
+      } catch {
+        toast('Não foi possível abrir. Tente de novo.', 'erro');
+      }
+    };
+    /** Reagendar (calendário) e trocar técnico (chave inglesa) usam a mesma tela de edição; "foco" abre já no técnico. */
+    const abrirEdicao = (foco) => tentar(() => {
+      if (!usuario.admin) return null;
+      if (abertas.length === 0) return linhas.some((l) => l.status === STATUS.CONCLUIDO) && !linhas.some((l) => l.status === STATUS.CANCELADO) ? 'Este serviço já foi concluído. Não dá para reagendar.' : 'Este serviço foi cancelado. Use Reagendar no cartão do serviço.';
+      if (semInternet()) return 'Sem internet. Não foi possível reagendar.';
+      const id = encodeURIComponent(abertas[0].id);
+      const q = new URLSearchParams(abertas.length >= 2 ? {} : { so: abertas[0].id, reagendar: '1' });
+      if (foco) q.set('foco', foco);
+      const texto = q.toString();
+      ir(`/servico/${id}/editar${texto ? `?${texto}` : ''}`);
+      return null;
+    });
+
     const acoes = {
-      navegar: () => abrirNavegacao(s),
+      // Pacote 99: ícones do cartão — cada um avisa com clareza quando não dá (sem internet, dado não cadastrado, serviço já fechado).
+      navegar: () => tentar(() => {
+        if (!s.local && !Number.isFinite(s.localLat)) return 'Este serviço não tem endereço cadastrado.';
+        if (semInternet()) return 'Sem internet. Não foi possível abrir o mapa.';
+        return abrirNavegacao(s);
+      }),
+      'icone-telefone': () => tentar(() => {
+        if (!s.clienteWhatsapp) return 'Este cliente não tem telefone cadastrado.';
+        if (!ligar) return 'O telefone cadastrado parece inválido. Confira o cadastro do cliente.';
+        window.location.href = ligar;
+        return null;
+      }),
+      'icone-cliente': () => tentar(() => {
+        if (!s.clienteId) return 'Este cliente não está cadastrado no sistema.';
+        if (semInternet()) return 'Sem internet. Não foi possível abrir a ficha.';
+        ir(`/cliente/${encodeURIComponent(s.clienteId)}?de=${encodeURIComponent('/servico/' + s.id)}`);
+        return null;
+      }),
+      'icone-quando': () => abrirEdicao(''),
+      'icone-tecnicos': () => abrirEdicao('tecnicos'),
+      // Pacote 99: "Local" mostra só a cidade; tocar abre o endereço completo, tocar de novo fecha.
+      'alternar-local': (el) => {
+        const aberto = el.getAttribute('aria-expanded') === 'true';
+        el.setAttribute('aria-expanded', aberto ? 'false' : 'true');
+        el.textContent = aberto ? `${el.dataset.cidade} ›` : el.dataset.completo;
+      },
       pagamento: async (el) => {
         const escolha = await escolher({ titulo: 'Este pagamento', opcoes: [{ id: 'corrigir', rotulo: 'Corrigir valor ou dia' }, { id: 'apagar', rotulo: 'Apagar pagamento' }] });
         if (escolha === 'corrigir') acoes['corrigir-pagamento'](el);

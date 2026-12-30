@@ -53,7 +53,7 @@ with sync_playwright() as p:
     url = a.url
     topo = a.locator("[data-bloco=todo-agendamento]")
     ok(topo.count() == 1 and "todo o agendamento" in topo.inner_text().lower(), "topo tem a linha 'Todo o agendamento'")
-    ok(topo.locator("a:has-text('Reagendar')").count() == 1 and topo.locator("[data-acao=cancelar]").count() == 1 and topo.locator("[data-acao=excluir]").count() == 1, "topo: Reagendar, Cancelar e Excluir")
+    ok(topo.locator("a:has-text('Reagendar')").count() == 0 and a.locator(".dado-icone[data-acao=icone-quando]").count() == 1 and topo.locator("[data-acao=cancelar]").count() == 1 and topo.locator("[data-acao=excluir]").count() == 1, "topo: Cancelar e Excluir (Reagendar agora é o ícone do calendário, Pacote 99)")
     ok(contar_menus(a, "agendado") == 3, "cada um dos 3 serviços tem a linha de botões")
     ok(all(opcoes_do_menu(a, a.locator("[data-acao=menu-linha][data-situacao=agendado]").nth(i)) == ["Editar", "Observação", "Reagendar", "Marcar como pendente", "Cancelar serviço", "Excluir"] for i in range(3)), "cada serviço: menu ⋮ com Editar, Cancelar serviço e Excluir")
     ok(a.locator("[data-acao=cancelar]").count() == 1 and a.locator("[data-acao=excluir]").count() == 1, "sem botões repetidos no rodapé (só os do topo)")
@@ -107,7 +107,7 @@ with sync_playwright() as p:
     ok("14/08/2031" not in texto() and contar_menus(a, "agendado") == 2, "os outros 2 continuam no agendamento antigo")
 
     # ---- 5) Reagendar o agendamento todo (topo) ----
-    a.locator("[data-bloco=todo-agendamento] a:has-text('Reagendar')").click(); a.wait_for_timeout(1500)
+    a.locator(".dado-icone[data-acao=icone-quando]").click(); a.wait_for_timeout(1500)
     ok(a.locator("#area-aparelhos .agenda-aparelho").count() == 0, "reagendar o agendamento todo não lista aparelhos nem serviços")
     escolher_quando(a, "2031-09-18", "08:00")
     a.click("#botao-salvar"); a.wait_for_timeout(2200)

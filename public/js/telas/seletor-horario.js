@@ -25,6 +25,7 @@ import { ehISOValido, formatarDiaExtenso, formatarMesAno, hojeISO } from '../dom
 
 /**
  * @param {object} p
+ * @param {string} [p.foco] 'tecnicos' = abre rolado até o bloco dos técnicos
  * @param {'completo'|'folha'} [p.modo] 'completo' = calendário + horários + técnicos (tela cheia); 'folha' = só horários e técnicos
  *                                   do dia `data`, numa tela flutuante (o calendário fica na tela Agendar)
  * @param {string} p.data            dia já escolhido ('' se nenhum)
@@ -39,7 +40,7 @@ import { ehISOValido, formatarDiaExtenso, formatarMesAno, hojeISO } from '../dom
  * @param {(ano:number, mes:number) => Promise<object[]>} p.carregarMes  agendados em volta do mês
  * @param {() => Date} [p.agora]     relógio (para testes)
  */
-export function abrirSeletorDeHorario({ modo = 'completo', data, hora, tecnicoUids, expediente, duracaoMin, duracaoMinima = DURACAO_PADRAO_MIN, regras = null, tecnicos, agendamentoId = null, carregarMes, agora = () => new Date() }) {
+export function abrirSeletorDeHorario({ modo = 'completo', data, hora, tecnicoUids, expediente, duracaoMin, duracaoMinima = DURACAO_PADRAO_MIN, regras = null, tecnicos, agendamentoId = null, carregarMes, agora = () => new Date(), foco = '' }) {
   return new Promise((resolver) => {
     const hoje = hojeISO(agora());
     const inicial = ehISOValido(data) && data >= hoje ? data : hoje;
@@ -57,6 +58,7 @@ export function abrirSeletorDeHorario({ modo = 'completo', data, hora, tecnicoUi
     let pedido = 0;
     let procurando = false; // procurando o próximo dia com horário livre (só na folha)
     let semProximo = false;
+    let focoPendente = foco; // Pacote 99: 'tecnicos' = abre já rolado até o bloco dos técnicos
 
     const janela = document.createElement('dialog');
     const folha = modo === 'folha';
@@ -171,6 +173,10 @@ export function abrirSeletorDeHorario({ modo = 'completo', data, hora, tecnicoUi
         <footer class="seletor__rodape">
           ${botao({ texto: 'Confirmar', acao: 'seletor-confirmar', bloco: true, desabilitado: !pode })}
         </footer>`);
+      if (focoPendente === 'tecnicos' && !carregando) {
+        const secao = janela.querySelector('[data-secao="tecnicos"]');
+        if (secao) { secao.scrollIntoView({ block: 'start' }); focoPendente = ''; }
+      }
     }
 
     /** Folha: vai para o próximo dia (depois do escolhido) que tem horário livre, procurando até 3 meses à frente. */

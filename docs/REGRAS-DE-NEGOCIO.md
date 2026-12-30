@@ -807,3 +807,12 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Quem vê:** igual ao Pacote 97 — só o administrador vê valor, lucro e custo padrão; o técnico vê só as linhas e o Custo total na janela; o cliente nunca vê.
 - **Financeiro:** painel "Custo"/"Lucro" e, na visão completa, o bloco **"Custos por categoria"** (maior primeiro, só categorias usadas).
 - **Dados:** `custos/{servicoId}` = `{custoCentavos (total), itens:[{c,v,d?}], dataConclusao, atualizadoEm}`. Documentos do Pacote 97 (só `custoCentavos`) são lidos como uma linha Material. As regras limitam `itens` a lista de até 20 itens (o formato de cada linha é validado pelo app, não pelas regras). Fora do backup/restauração.
+
+## Pacote 99 — Agendamento mais leve
+
+- **Linhas do cartão com ícone no fim** (área de toque de 44px, texto e ícone alinhados): **Quando** (calendário, só administrador = reagendar), **Cliente** (ícone clientes = abre a ficha; nome também abre), **Telefone** (telefone = liga), **Local** (navegação = abre o mapa) e **Técnicos** (chave inglesa, só administrador = trocar técnico).
+- **Local:** mostra só a **cidade** (último trecho do endereço) com ›; tocar abre o endereço completo, tocar de novo fecha (sem texto "Esconder"). Endereço de um trecho só aparece como texto simples. Sem dado: "Não cadastrado".
+- **Botões do cartão:** só **Iniciar serviço** (administrador, serviço de hoje) e **WhatsApp**, na mesma grade (mesmo tamanho, sem ícones). Saíram os botões Ligar, Ir até o cliente e o "Reagendar" da visita (o calendário faz o mesmo).
+- **Calendário e chave inglesa** abrem a mesma tela de edição de hoje (uma visita com 2+ serviços abertos = reagendar o agendamento; 1 serviço aberto = reagendar só o dia/hora/técnico). A chave inglesa acrescenta `foco=tecnicos`: a janela de horário abre já rolada até "Técnicos". Se o dia não tem horário livre, abre sem o bloco.
+- **Mensagens quando o ícone não funciona** (aviso curto): sem telefone, telefone inválido, sem endereço, cliente não cadastrado, sem internet (mapa, ficha, reagendar), serviço já concluído/cancelado, e "Não foi possível abrir. Tente de novo." para falha inesperada.
+- **Concluir serviço:** "Concluído a receber" (Não pagou) e "Cliente fica devendo" (Outro valor com saldo) ficam em **vermelho** (`aviso--vermelho`); "Pagou tudo" continua verde.
