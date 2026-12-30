@@ -923,6 +923,7 @@ textarea.campo__entrada {
   border-radius: var(--raio-pequeno);
   background: var(--cor-cartao);
   font-weight: 800;
+  text-align: left; /* Pacote 100: opções de várias linhas alinhadas à esquerda */
   text-decoration: none;
   color: var(--cor-texto);
 }

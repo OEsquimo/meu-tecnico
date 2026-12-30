@@ -714,7 +714,7 @@ export default async function montar(ctx) {
         });
       },
       // Editar e Reagendar abrem a tela de edição só deste serviço.
-      editar: (el) => ir(`/servico/${encodeURIComponent(el.dataset.id)}/editar?so=${encodeURIComponent(el.dataset.id)}`),
+      editar: (el) => ir(`/servico/${encodeURIComponent(el.dataset.id)}/editar?so=${encodeURIComponent(el.dataset.id)}&trocar=1`), // Pacote 100: abre direto a lista de serviços
       // Pacote 73: Reagendar de UM serviço agendado = mesmo fluxo do serviço cancelado (calendário do mês, horário vago, técnicos livres).
       'reagendar-servico': (el) => ir(`/servico/${encodeURIComponent(el.dataset.id)}/editar?so=${encodeURIComponent(el.dataset.id)}&reagendar=1`),
       reagendar: (el) => ir(`/servico/${encodeURIComponent(el.dataset.id)}/editar?so=${encodeURIComponent(el.dataset.id)}`),
