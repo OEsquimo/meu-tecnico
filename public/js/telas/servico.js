@@ -167,7 +167,7 @@ export default async function montar(ctx) {
       const mesmoAparelho = Boolean(l.aparelhoId) && linhas.some((o) => o.id !== l.id && o.status === STATUS.AGENDADO && o.aparelhoId === l.aparelhoId);
       return [
         ...(ehLinhaSemServico(l) ? [{ id: 'reagendar', rotulo: 'Reagendar' }, obs, pend] : [
-          { id: 'editar', rotulo: 'Editar' },
+          { id: 'editar', rotulo: 'Mudar serviço' },
           obs,
           mesmoAparelho
             ? { id: 'reagendar-servico', rotulo: 'Reagendar', desativado: true, dica: 'Este aparelho tem outro serviço na visita. Use o Reagendar do agendamento inteiro.' }
@@ -349,7 +349,7 @@ export default async function montar(ctx) {
     const pendentes = canceladas.filter((l) => l.pendente === true);
 
     mostrar(raiz, html`
-      ${cabecalho({ titulo: 'Agendamento', voltarPara, acaoDireita: selo(situacao.texto, situacao.tom) })}
+      ${cabecalho({ titulo: 'Agendamento', voltarPara, seloCentral: html`<span class="selo selo--grande ${situacao.tom ? `selo--${situacao.tom}` : ''}" data-situacao-da-visita>${situacao.texto}</span>` })}
       <div class="pilha">
         <div class="cartao">
           ${listaDeDados([

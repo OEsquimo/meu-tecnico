@@ -15,7 +15,7 @@ export { iniciais };
  * Cabeçalho da tela: botão voltar + título + subtítulo opcional.
  * voltarPara: '#/clientes' (link fixo) | true (volta no histórico) | omitido (sem botão).
  */
-export function cabecalho({ titulo, subtitulo = '', voltarPara = null, acaoDireita = null, centralizado = false }) {
+export function cabecalho({ titulo, subtitulo = '', voltarPara = null, acaoDireita = null, centralizado = false, seloCentral = null }) {
   const voltar = voltarPara === true
     ? html`<button type="button" class="cabecalho__voltar" data-acao="voltar" aria-label="Voltar">${icone('voltar', 24)}</button>`
     : voltarPara
@@ -25,7 +25,8 @@ export function cabecalho({ titulo, subtitulo = '', voltarPara = null, acaoDirei
     <header class="cabecalho ${centralizado ? 'cabecalho--centro' : ''}">
       ${voltar}
       <div class="cabecalho__textos">
-        <h1 class="titulo-tela" tabindex="-1" id="titulo-da-tela">${titulo}</h1>
+        <h1 class="titulo-tela ${seloCentral ? 'so-leitor' : ''}" tabindex="-1" id="titulo-da-tela">${titulo}</h1>
+        ${seloCentral || ''}
         ${subtitulo && html`<div class="cabecalho__sub">${subtitulo}</div>`}
       </div>
       ${acaoDireita}

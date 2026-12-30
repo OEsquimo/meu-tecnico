@@ -48,7 +48,7 @@ with sync_playwright() as p:
     pag = entrar(nav, "demo@meutecnico.app")
     ir(pag, "/servico/s-hoje-1")
     ops = opcoes_do_menu(pag, menu_agendado(pag))
-    ok(ops == ["Editar", "Observação", "Reagendar", "Marcar como pendente", "Cancelar serviço", "Excluir"], f"administrador: 'Observação' logo depois de Editar ({ops})")
+    ok(ops == ["Mudar serviço", "Observação", "Reagendar", "Marcar como pendente", "Cancelar serviço", "Excluir"], f"administrador: 'Observação' logo depois de Editar ({ops})")
     menu_agendado(pag).click(); pag.wait_for_selector("dialog[open] .janela__opcao")
     pag.locator("dialog[open] .janela__opcao", has_text="Observação").first.click(); pag.wait_for_selector("dialog[open] textarea[data-texto]")
     ok(pag.input_value("dialog[open] textarea[data-texto]") == "", "janelinha abre vazia quando ainda não há observação")

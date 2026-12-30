@@ -822,3 +822,9 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Editar** (⋮ do serviço agendado) abre **direto a lista "Qual serviço?"** (serviço atual marcado, só os do equipamento). Escolher outro salva na hora e volta ao Agendamento; técnico, observações, dia e hora continuam. Cancelar (ou escolher o mesmo) volta sem mudar. Se o novo serviço deixa o técnico sem horário livre, a tela de edição abre com o aviso para escolher outro técnico antes de salvar. (Query interna: `?so=ID&trocar=1`.)
 - **Cartão do agendamento:** botão único (WhatsApp ou Iniciar serviço) ocupa a linha toda; cidade do Local em preto negrito, igual às demais linhas, com "›".
 - **Janelas de opções:** texto de várias linhas alinhado à esquerda.
+
+## Pacote 101 — Situação no topo e "Mudar serviço"
+
+- **Tela do Agendamento:** o título visível "Agendamento" sai; a **situação da visita** (Agendado, Reagendado, Atrasado, Em andamento, Pendente, Concluído, Cancelado…) fica **no centro do topo**, um pouco maior (selo `selo--grande`, 17px), com a cor de sempre. O título continua na página só para leitor de tela. Vale para todos os estados e para administrador e técnico. A regra de qual situação mostrar não mudou (a do serviço que ainda falta fazer; sem aberto, a do cancelado/concluído).
+- **Menu ⋮ do serviço agendado:** "Editar" passou a **"Mudar serviço"** (abre a lista "Qual serviço?" do Pacote 100). O "Editar" do serviço concluído (valores e custos) e o do serviço incluído pelo técnico continuam com esse nome.
+- `cabecalho()` ganhou a opção `seloCentral`.
