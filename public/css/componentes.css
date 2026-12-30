@@ -947,7 +947,7 @@ textarea.campo__entrada {
 
 .janela__opcao--perigo { color: var(--cor-perigo, #b3261e); border-color: currentColor; }
 .janela__opcao--desativada { opacity: 0.55; min-height: 52px; padding: 8px 16px; }
-.janela__opcao--desativada small { display: block; font-weight: 400; font-size: 0.8rem; }
+.janela__opcao small { display: block; font-weight: 400; font-size: 0.8rem; color: var(--cor-texto-suave, #5f6b76); white-space: nowrap; } /* Pacote 102: preço embaixo do nome */
 
 /* Pacote 67: lista com seleção (caixas) e barra fixa de ações */
 .item-selecionavel { display: flex; align-items: center; gap: 10px; }

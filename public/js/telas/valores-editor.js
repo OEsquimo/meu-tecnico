@@ -16,7 +16,7 @@
 //   catalogo (opcional): () => [{ id, nome, centavos|null }] serviços que ainda podem ser lançados.
 // =============================================================================
 
-import { html, bruto, mostrar } from '../nucleo/ui.js';
+import { html, bruto, mostrar, escolher } from '../nucleo/ui.js';
 import { botao } from '../nucleo/componentes.js';
 import { reaisParaCentavos, formatarReais, centavosParaCampo } from '../dominio/dinheiro.js';
 import { calcularTotal, MAXIMO_EXTRAS, MAXIMO_CENTAVOS } from '../dominio/valores.js';
@@ -69,15 +69,14 @@ export function editorDeValores({ base = '', extras = [], desconto = '', ajudaVa
       <div class="campo lancamentos" data-campo="extras">
         <div id="lista-extras" class="lancamentos__lista">${lancamentosIniciais(extras, desconto).map((e, i) => linhaDeLancamento(e, i))}</div>
         <div data-campo="desconto"></div>
-        ${botao({ texto: '+ Serviços / materiais / descontos', variante: 'secundario', bloco: true, acao: 'abrir-lancamento', id: 'botao-lancamento' })}
+        ${botao({ texto: '+ Adicionar cobrança', variante: 'secundario', bloco: true, acao: 'abrir-lancamento', id: 'botao-lancamento' })}
         <div class="cartao lancamento-cartao" id="cartao-lancamento" hidden>
-          <span class="campo__rotulo">O que você quer lançar?</span>
+          <span class="campo__rotulo">Adicionar cobrança</span>
           <div class="chips" data-tipos-lancamento>
             ${TIPOS_DE_LANCAMENTO.map((t) => botao({ texto: t.rotulo, variante: 'secundario', pequeno: true, acao: 'tipo-lancamento', dados: { tipo: t.id } }))}
           </div>
           <div data-lanc-campo="servico" hidden>
-            <label class="campo__rotulo" for="lanc-servico">Serviço</label>
-            <select class="campo__entrada" id="lanc-servico" form="${SEM_FORMULARIO}"></select>
+            ${botao({ texto: 'Escolher serviço', variante: 'secundario', bloco: true, acao: 'escolher-servico-cobranca', id: 'lanc-servico' })}
           </div>
           <div data-lanc-campo="descricao" hidden>
             <label class="campo__rotulo" for="lanc-descricao" data-lanc-rotulo-descricao>Descrição</label>
@@ -125,6 +124,7 @@ export function ligarEditorDeValores(form, { catalogo = () => [] } = {}) {
   const cartao = form.querySelector('#cartao-lancamento');
   const botaoAbrir = form.querySelector('#botao-lancamento');
   const campoServico = cartao.querySelector('#lanc-servico');
+  let servicoEscolhido = '';
   const campoDescricao = cartao.querySelector('#lanc-descricao');
   const campoValor = cartao.querySelector('#lanc-valor');
   const erroDoCartao = cartao.querySelector('[data-lanc-erro]');
@@ -182,11 +182,25 @@ export function ligarEditorDeValores(form, { catalogo = () => [] } = {}) {
     tipoAtual = tipo;
     erroNoCartao('');
     if (tipo === 'servico') {
-      const livres = servicosLivres();
-      mostrar(campoServico, html`<option value="">Toque para escolher</option>${livres.map((t) => html`<option value="${t.id}">${t.nome}${t.centavos === null || t.centavos === undefined ? '' : ` — ${formatarReais(t.centavos)}`}</option>`)}`);
+      servicoEscolhido = '';
+      campoServico.textContent = 'Escolher serviço';
     }
     mostrarCampos();
     (tipo === 'servico' ? campoServico : tipo === 'desconto' ? campoValor : campoDescricao).focus();
+  }
+  async function escolherServico() {
+    const livres = servicosLivres();
+    const id = await escolher({
+      titulo: 'Qual serviço?',
+      mensagem: 'Toque no serviço para cobrar.',
+      opcoes: livres.map((t) => ({ id: t.id, rotulo: t.nome, dica: Number.isInteger(t.centavos) ? formatarReais(t.centavos) : '' })),
+    });
+    const t = livres.find((x) => x.id === id);
+    if (!t) return;
+    servicoEscolhido = t.id;
+    campoServico.textContent = Number.isInteger(t.centavos) ? `${t.nome} · ${formatarReais(t.centavos)}` : t.nome;
+    if (Number.isInteger(t.centavos)) campoValor.value = centavosParaCampo(t.centavos);
+    erroNoCartao('');
   }
   function abrir() {
     cartao.hidden = false;
@@ -209,7 +223,7 @@ export function ligarEditorDeValores(form, { catalogo = () => [] } = {}) {
     let descricao = campoDescricao.value.trim();
     let tipoId = '';
     if (tipoAtual === 'servico') {
-      const t = servicosLivres().find((x) => x.id === campoServico.value);
+      const t = servicosLivres().find((x) => x.id === servicoEscolhido);
       if (!t) return erroNoCartao('Escolha o serviço.');
       descricao = t.nome; tipoId = t.id;
     } else if (tipoAtual === 'outro' && descricao === '') return erroNoCartao('Escreva o que é. Exemplo: deslocamento.');
@@ -229,13 +243,6 @@ export function ligarEditorDeValores(form, { catalogo = () => [] } = {}) {
     desenharLinhas();
   }
 
-  // Preencher o valor com o preço cadastrado ao escolher o serviço (dá para mudar).
-  cartao.addEventListener('change', (e) => {
-    if (e.target !== campoServico) return;
-    const t = servicosLivres().find((x) => x.id === campoServico.value);
-    if (t && Number.isInteger(t.centavos)) campoValor.value = centavosParaCampo(t.centavos);
-    erroNoCartao('');
-  });
   cartao.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); adicionar(); }
   });
@@ -257,6 +264,7 @@ export function ligarEditorDeValores(form, { catalogo = () => [] } = {}) {
     acoes: {
       'abrir-lancamento': abrir,
       'fechar-lancamento': fechar,
+      'escolher-servico-cobranca': escolherServico,
       'tipo-lancamento': (el) => escolherTipo(el.dataset.tipo),
       'adicionar-lancamento': adicionar,
       'remover-extra': (el) => {

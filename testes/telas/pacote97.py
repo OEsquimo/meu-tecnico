@@ -76,7 +76,7 @@ with sync_playwright() as p:
     print("Administrador: Financeiro")
     ir(a, "/financeiro"); a.wait_for_selector(".painel-numeros"); a.wait_for_timeout(800)
     ok(a.locator("[data-custo]").count() == 1 and a.locator("[data-lucro]").count() == 1, "Financeiro mostra Custo e Lucro")
-    ok(re.search(r"Custo\s+R\$\s*10,00", texto(a)) is not None, "custo do período = R$ 10,00")
+    ok(re.search(r"Custo \(\d+ de \d+ serviços\)\s+R\$\s*10,00", texto(a)) is not None, "custo do período = R$ 10,00")
     ok(a.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "Financeiro sem rolagem horizontal")
 
     print("Administrador: custo padrão em Editar serviço")
