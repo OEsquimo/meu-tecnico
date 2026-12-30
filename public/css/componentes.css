@@ -531,6 +531,23 @@ textarea.campo__entrada {
   overflow-wrap: anywhere;
 }
 
+/* Pacote 101: situação da visita no centro do topo, um pouco maior (o título fica só para leitor de tela). */
+.selo--grande {
+  font-size: 17px;
+  padding: 7px 20px;
+  max-width: none;
+}
+
+.cabecalho__textos:has(.selo--grande) {
+  display: flex;
+  justify-content: center;
+}
+
+/* O selo central fica no meio da tela: a seta de voltar tem a mesma largura do lado vazio. */
+.cabecalho:has(.selo--grande) {
+  padding-right: calc(var(--toque-minimo) - 12px);
+}
+
 /* Ao lado de um título: o selo nunca passa de ~40% da largura, o título fica com o resto. */
 .item-lista > .selo,
 .cabecalho > .selo {

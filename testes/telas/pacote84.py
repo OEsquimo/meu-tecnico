@@ -86,7 +86,7 @@ with sync_playwright() as p:
     ok("Falta de material" in t and "Pendente" in t, "'Deixar para depois': aparece em Aguardando reagendamento, com o motivo e o selo Pendente")
     ir(pag, "/servico/s-hoje-2")
     ops = opcoes_do_menu(pag, menu_agendado(pag))
-    ok(ops == ["Editar", "Observação", "Reagendar", "Marcar como pendente", "Cancelar serviço", "Excluir"], f"administrador: Marcar como pendente antes de Cancelar ({ops})")
+    ok(ops == ["Mudar serviço", "Observação", "Reagendar", "Marcar como pendente", "Cancelar serviço", "Excluir"], f"administrador: Marcar como pendente antes de Cancelar ({ops})")
     marcar_pendente(pag, "Outros", texto="Cliente viajou", reagendar="Reagendar agora")
     ok("/editar" in pag.url, f"'Reagendar agora' abre o reagendamento ({pag.url})")
     ir(pag, "/servicos?status=pendente")

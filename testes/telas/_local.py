@@ -23,7 +23,7 @@ ACAO_DO_MENU = {
     "excluir-servico": ("agendado", "Excluir"),
     "editar-adicionado": ("agendado", "Editar"),
     "excluir-adicionado": ("agendado", "Excluir"),
-    "editar-agendado": ("agendado", "Editar"),
+    "editar-agendado": ("agendado", "Mudar serviço"),
     "reagendar-agendado": ("agendado", "Reagendar"),
     "excluir-concluido": ("concluido", "Excluir"),
     "editar-menu": ("concluido", "Editar"),
