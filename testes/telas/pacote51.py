@@ -1,5 +1,5 @@
 """
-PACOTE 51 (modo demonstração): concluir serviço com um botão só "+ Serviços / materiais / descontos" (cartão com tipo,
+PACOTE 51 (modo demonstração): concluir serviço com um botão só "+ Adicionar cobrança" (cartão com tipo,
 descrição e valor), lista de serviços SEM os já feitos no agendamento, e "Reagendar" no lugar de "Editar" em Aguardando reagendamento.
 Uso: node scripts/servir-local.mjs &   python3 testes/telas/pacote51.py
 """
@@ -54,7 +54,7 @@ with sync_playwright() as p:
     t = texto(a)
     ok("Toque para adicionar" not in t and a.locator("[data-atalhos-extra]").count() == 0, "sumiram a legenda e os atalhos antigos")
     ok(a.locator("input[name=desconto]").count() == 0 and a.locator("input[name=extraDescricao]").count() == 0, "sumiram o campo de desconto e os campos de extra")
-    ok(a.locator("#botao-lancamento").inner_text().strip() == "+ Serviços / materiais / descontos", "botão com o nome combinado")
+    ok(a.locator("#botao-lancamento").inner_text().strip() == "+ Adicionar cobrança", "botão com o nome combinado")
     ok(not a.locator("#cartao-lancamento").is_visible(), "o cartão começa fechado (opcional)")
     tops = a.evaluate("[...document.querySelectorAll('[name=formaPagamento]')].map(i => Math.round(i.closest('label').getBoundingClientRect().top))")
     ok(len(tops) == 3 and len(set(tops)) == 1, f"as 3 opções de Valor pago cabem numa linha ({tops})")
@@ -64,10 +64,11 @@ with sync_playwright() as p:
     a.click("#botao-lancamento"); a.wait_for_timeout(200)
     ok(a.locator("#cartao-lancamento").is_visible() and not a.locator("#botao-lancamento").is_visible(), "tocar abre o cartão")
     ok(a.input_value("#lanc-valor") == "" and a.input_value("#lanc-descricao") == "", "campos vêm vazios")
-    ops = a.locator("#lanc-servico option").all_inner_texts()
+    a.click("#lanc-servico"); a.wait_for_selector("dialog .janela__opcao")
+    ops = [o.replace("\n", " ") for o in a.locator("dialog .janela__opcao").all_inner_texts()]
     ok(any("Carga de gás" in o for o in ops), "lista traz serviços cadastrados (Carga de gás)")
     ok(not any(o.startswith("Instalação") for o in ops), f"NÃO traz o serviço que já está no agendamento (Instalação) ({ops})")
-    a.select_option("#lanc-servico", label=[o for o in ops if "Carga de gás" in o][0]); a.wait_for_timeout(200)
+    a.locator("dialog .janela__opcao", has_text="Carga de gás").click(); a.wait_for_timeout(200)
     ok(a.input_value("#lanc-valor") == "250,00", "escolher o serviço preenche o valor do cadastro")
     a.click("[data-acao=adicionar-lancamento]"); a.wait_for_timeout(300)
     ok(not a.locator("#cartao-lancamento").is_visible() and a.locator(".lancamento").count() == 1, "adicionar fecha o cartão e cria uma linha")
@@ -75,7 +76,9 @@ with sync_playwright() as p:
     ok("850,00" in total(a), f"total = 600 + 250 ({total(a)})")
     ok("Concluído a receber: R$ 850,00" in texto(a), "aviso de pagamento acompanha o novo total")
     a.click("#botao-lancamento"); a.wait_for_timeout(200)
-    ops2 = a.locator("#lanc-servico option").all_inner_texts()
+    a.click("#lanc-servico"); a.wait_for_selector("dialog .janela__opcao")
+    ops2 = [o.replace("\n", " ") for o in a.locator("dialog .janela__opcao").all_inner_texts()]
+    a.locator("dialog [data-escolha='']").click(); a.wait_for_timeout(200)
     ok(not any("Carga de gás" in o for o in ops2), "serviço já lançado não aparece de novo")
     a.click("[data-acao=fechar-lancamento]"); a.wait_for_timeout(200)
 

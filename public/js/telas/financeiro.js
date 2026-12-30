@@ -72,8 +72,8 @@ export default async function montar(ctx) {
           <div class="financeiro-numero"><span class="financeiro-numero__rotulo">A receber</span><span class="numero-medio valor-a-receber">${formatarReais(r.aReceberCentavos)}</span></div>
           <div class="financeiro-numero"><span class="financeiro-numero__rotulo">Serviços</span><span class="numero-medio">${r.quantidade}</span></div>
           ${r.custos?.comCusto > 0 ? html`
-            <div class="financeiro-numero" data-custo><span class="financeiro-numero__rotulo">Custo</span><span class="numero-medio">${formatarReais(r.custos.custoCentavos)}</span></div>
-            <div class="financeiro-numero" data-lucro><span class="financeiro-numero__rotulo">Lucro</span><span class="numero-grande ${r.custos.lucroCentavos < 0 ? 'valor-a-receber' : 'valor-recebido'}">${formatarReais(r.custos.lucroCentavos)}</span></div>` : ''}
+            <div class="financeiro-numero" data-custo><span class="financeiro-numero__rotulo">Custo (${r.custos.comCusto} de ${r.quantidade} serviços)</span><span class="numero-medio">${formatarReais(r.custos.custoCentavos)}</span></div>
+            <div class="financeiro-numero" data-lucro><span class="financeiro-numero__rotulo">Lucro (${r.custos.comCusto} de ${r.quantidade} serviços)</span><span class="numero-grande ${r.custos.lucroCentavos < 0 ? 'valor-a-receber' : 'valor-recebido'}">${formatarReais(r.custos.lucroCentavos)}</span></div>` : ''}
         </div>
 
         ${totalGeral !== null && html`<a class="aviso-link" href="#/servicos?status=a-receber" data-total-geral><div class="cartao">Total geral a receber: <strong>${formatarReais(totalGeral)}</strong> ›</div></a>`}

@@ -828,3 +828,9 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - **Tela do Agendamento:** o título visível "Agendamento" sai; a **situação da visita** (Agendado, Reagendado, Atrasado, Em andamento, Pendente, Concluído, Cancelado…) fica **no centro do topo**, um pouco maior (selo `selo--grande`, 17px), com a cor de sempre. O título continua na página só para leitor de tela. Vale para todos os estados e para administrador e técnico. A regra de qual situação mostrar não mudou (a do serviço que ainda falta fazer; sem aberto, a do cancelado/concluído).
 - **Menu ⋮ do serviço agendado:** "Editar" passou a **"Mudar serviço"** (abre a lista "Qual serviço?" do Pacote 100). O "Editar" do serviço concluído (valores e custos) e o do serviço incluído pelo técnico continuam com esse nome.
 - `cabecalho()` ganhou a opção `seloCentral`.
+
+## Pacote 102 — Adicionar cobrança e Lucro "X de N serviços"
+- Concluir serviço: o botão passa a se chamar "+ Adicionar cobrança" e o cartão também ("Adicionar cobrança"). "Cobrança" é o que o cliente paga (entra no Total); "Informar custo" é o que o técnico gastou (só administrador, nunca aparece para o cliente).
+- Tipo "Serviço": a lista nativa foi trocada pelo botão "Escolher serviço", que abre a janela do app ("Qual serviço?", "Toque no serviço para cobrar."), com o mesmo visual de "Mudar serviço": nome e, embaixo, o preço. Só aparecem serviços que ainda não estão no agendamento. Ao escolher, o botão mostra serviço e valor e o campo Valor vem preenchido (dá para mudar). O rótulo "Serviço" repetido acima do campo foi removido.
+- Financeiro: "Custo (X de N serviços)" e "Lucro (X de N serviços)". X = serviços com valor e custo informados; N = o mesmo número da linha "Serviços" do período. Lucro e custo só cobrem os serviços com custo informado; o Recebido cobre todos.
+- Service worker v111.

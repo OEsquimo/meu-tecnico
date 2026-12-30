@@ -172,7 +172,7 @@ export function escolher({ titulo, mensagem = '', opcoes, cancelar = 'Cancelar' 
           // Pacote 67: opção desativada (com a explicação embaixo) e opção em vermelho (Excluir)
           : o.desativado
             ? html`<div class="janela__opcao janela__opcao--desativada" aria-disabled="true"><span>${o.rotulo}${o.dica && html`<small>${o.dica}</small>`}</span></div>`
-            : html`<button type="button" class="janela__opcao ${o.perigo ? 'janela__opcao--perigo' : ''}" data-escolha="${o.id}">${o.rotulo}</button>`))}
+            : html`<button type="button" class="janela__opcao ${o.perigo ? 'janela__opcao--perigo' : ''}" data-escolha="${o.id}">${o.dica ? html`<span>${o.rotulo}<small>${o.dica}</small></span>` : o.rotulo}</button>`))}
         <button type="button" class="botao botao--bloco botao--secundario" data-escolha="">${cancelar}</button>
       </div>`);
     let escolhido = null;
