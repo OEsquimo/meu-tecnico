@@ -834,3 +834,10 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - Tipo "Serviço": a lista nativa foi trocada pelo botão "Escolher serviço", que abre a janela do app ("Qual serviço?", "Toque no serviço para cobrar."), com o mesmo visual de "Mudar serviço": nome e, embaixo, o preço. Só aparecem serviços que ainda não estão no agendamento. Ao escolher, o botão mostra serviço e valor e o campo Valor vem preenchido (dá para mudar). O rótulo "Serviço" repetido acima do campo foi removido.
 - Financeiro: "Custo (X de N serviços)" e "Lucro (X de N serviços)". X = serviços com valor e custo informados; N = o mesmo número da linha "Serviços" do período. Lucro e custo só cobrem os serviços com custo informado; o Recebido cobre todos.
 - Service worker v111.
+
+## Pacote 103 — TÉCNICO BOT (parte 1)
+- Robô flutuante em todas as telas (inclusive o formulário público), para todos os perfis. Arrasta com o dedo sem abrir a conversa, fica dentro da tela e lembra a posição neste aparelho.
+- Responde só pela biblioteca local (`public/js/robo/biblioteca.js`). Sem resposta: "Não encontrei essa informação na minha biblioteca de conhecimento…" e o botão **Enviar ao administrador** (WhatsApp).
+- Cada perfil só recebe respostas do seu nível. No formulário público o cliente nunca é orientado a escolher técnico.
+- Procedimento de manutenção da biblioteca: `docs/TECNICO-BOT.md`.
+- Service worker v112.

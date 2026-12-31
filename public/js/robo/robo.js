@@ -1,0 +1,382 @@
+// =============================================================================
+// TÉCNICO BOT — o robozinho flutuante e a janela de conversa
+// =============================================================================
+// • Fica por cima de TODAS as telas (inclusive as públicas), em um único elemento criado aqui; não altera as rotas.
+// • Arrasta com o dedo (Pointer Events; Touch Events como reserva), sem abrir a conversa sem querer, e lembra a posição.
+// • Responde só com a biblioteca local (biblioteca.js). Não lê nem altera dados do app; é um orientador.
+// • Sem resposta: mostra a frase combinada e o botão de WhatsApp para o administrador (o usuário toca em enviar).
+// =============================================================================
+
+import { sessao, aoMudarSessao } from '../nucleo/sessao.js';
+import { BIBLIOTECA, TEXTO_SEM_RESPOSTA } from './biblioteca.js';
+import { perguntar, perfisDoUsuario, sugestoesDaRota } from './busca.js';
+import { rotaAtual, textoDaTela, mensagemDeAbertura, ROTAS_COM_FORMULARIO } from './contexto.js';
+import { CHAVE_POSICAO, CHAVE_CONVERSA, CHAVE_BALAO, destinoDasDuvidas, linkDaDuvida } from './configuracao.js';
+
+const TAMANHO = 52; // px do botão
+const MARGEM = 8;
+const LIMIAR_ARRASTO = 6; // px: abaixo disso é toque, acima é arrasto
+const MAX_MENSAGENS = 40;
+
+const SVG_ROBO = `<svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true" focusable="false">
+  <line x1="24" y1="6" x2="24" y2="11" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><circle cx="24" cy="5.5" r="2.6" fill="#ffd166"/>
+  <rect x="9" y="11" width="30" height="26" rx="9" fill="#fff"/><rect x="3.5" y="20" width="4" height="9" rx="2" fill="#fff"/><rect x="40.5" y="20" width="4" height="9" rx="2" fill="#fff"/>
+  <circle cx="18" cy="23" r="3.6" fill="#0b6e99"/><circle cx="30" cy="23" r="3.6" fill="#0b6e99"/>
+  <path d="M18 30.5 Q24 35 30 30.5" stroke="#0b6e99" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>`;
+const SVG_ENVIAR = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l16-8-6 16-3-7-7-1z"/></svg>';
+const SVG_NOVA = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg>';
+const SVG_FECHAR = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+
+let el = null; // { raiz, botao, balao, janela, mensagens, sugestoes, campo, ... }
+let conversa = [];
+let aberto = false;
+let posicao = null; // { fx, fy } frações 0..1 dentro da área livre
+let temporizadorBalao = null;
+
+// ------------------------------------------------------------------ armazenamento do aparelho (nunca quebra o app)
+function lerJSON(armazem, chave, padrao) {
+  try { const t = armazem.getItem(chave); return t ? JSON.parse(t) : padrao; } catch { return padrao; }
+}
+function gravarJSON(armazem, chave, valor) {
+  try { armazem.setItem(chave, JSON.stringify(valor)); } catch { /* sem armazenamento: o robô funciona do mesmo jeito */ }
+}
+
+// ------------------------------------------------------------------ texto com **negrito** (sem innerHTML: o texto nunca vira código)
+export function escreverComNegrito(pai, texto) {
+  String(texto).split(/(\*\*[^*]+\*\*)/).forEach((parte) => {
+    if (!parte) return;
+    if (parte.startsWith('**') && parte.endsWith('**')) {
+      const b = document.createElement('strong');
+      b.textContent = parte.slice(2, -2);
+      pai.append(b);
+    } else pai.append(document.createTextNode(parte));
+  });
+}
+function criar(tag, classe, texto) {
+  const e = document.createElement(tag);
+  if (classe) e.className = classe;
+  if (texto !== undefined) e.textContent = texto;
+  return e;
+}
+
+// ------------------------------------------------------------------ posição do botão
+function margens() {
+  const sonda = el.sonda.getBoundingClientRect(); // padding = áreas seguras do aparelho (ver robo.css)
+  const menu = document.getElementById('menu-topo');
+  return { topo: MARGEM + (sonda.top || 0), baixo: MARGEM, esq: MARGEM, dir: MARGEM, menuBaixo: menu && !menu.hidden ? menu.getBoundingClientRect().bottom : 0 };
+}
+function areaLivre() {
+  const larg = document.documentElement.clientWidth;
+  const alt = window.innerHeight;
+  const m = margens();
+  const xmin = m.esq; const xmax = Math.max(xmin, larg - TAMANHO - m.dir);
+  const ymin = m.topo; const ymax = Math.max(ymin, alt - TAMANHO - m.baixo);
+  return { xmin, xmax, ymin, ymax, m };
+}
+function posicaoInicial() {
+  // À direita, na parte de baixo, logo acima da faixa dos botões fixos (ex.: "Agendar"). O topo do lado direito é ocupado pelo ⋮ e
+  // pelas setas do calendário; ali o robô tapava botões. A pessoa pode arrastar para onde preferir (e a posição fica salva).
+  const a = areaLivre();
+  const y = a.m.menuBaixo > 0 ? a.ymax - 84 : a.ymin + (a.ymax - a.ymin) * 0.5; // telas públicas (sem menu): meio da altura
+  return { fx: 1, fy: a.ymax === a.ymin ? 0 : Math.min(1, Math.max(0, (y - a.ymin) / (a.ymax - a.ymin))) };
+}
+function aplicarPosicao() {
+  const a = areaLivre();
+  // posição inicial NÃO é guardada: enquanto a pessoa não arrasta, ela é recalculada (o menu pode aparecer depois)
+  const p = posicao || lerJSON(localStorage, CHAVE_POSICAO, null) || posicaoInicial();
+  const fx = Math.min(1, Math.max(0, Number(p.fx) || 0));
+  const fy = Math.min(1, Math.max(0, Number(p.fy) || 0));
+  const x = a.xmin + (a.xmax - a.xmin) * fx;
+  const y = a.ymin + (a.ymax - a.ymin) * fy;
+  el.botao.style.left = `${Math.round(x)}px`;
+  el.botao.style.top = `${Math.round(y)}px`;
+  posicionarBalao(x, y);
+}
+function posicionarBalao(x, y) {
+  if (el.balao.hidden) return;
+  const larg = document.documentElement.clientWidth;
+  const aEsquerda = x > larg / 2;
+  el.balao.classList.toggle('robo-balao--direita', !aEsquerda);
+  const largBalao = el.balao.offsetWidth || 180;
+  el.balao.style.top = `${Math.round(y + 6)}px`;
+  el.balao.style.left = `${Math.round(aEsquerda ? Math.max(MARGEM, x - largBalao - 8) : Math.min(larg - largBalao - MARGEM, x + TAMANHO + 8))}px`;
+}
+function guardarPosicao(x, y) {
+  const a = areaLivre();
+  posicao = { fx: a.xmax === a.xmin ? 0 : (x - a.xmin) / (a.xmax - a.xmin), fy: a.ymax === a.ymin ? 0 : (y - a.ymin) / (a.ymax - a.ymin) };
+  gravarJSON(localStorage, CHAVE_POSICAO, posicao);
+}
+
+// ------------------------------------------------------------------ arrastar (Pointer Events; Touch Events se não houver)
+function ligarArrasto() {
+  const b = el.botao;
+  let inicio = null;
+  let arrastou = false;
+
+  const comecar = (cx, cy) => {
+    const r = b.getBoundingClientRect();
+    inicio = { cx, cy, x: r.left, y: r.top };
+    arrastou = false;
+    esconderBalao();
+  };
+  const mover = (cx, cy) => {
+    if (!inicio) return;
+    const dx = cx - inicio.cx; const dy = cy - inicio.cy;
+    if (!arrastou && Math.hypot(dx, dy) < LIMIAR_ARRASTO) return;
+    arrastou = true;
+    b.classList.add('robo-botao--arrastando');
+    const a = areaLivre();
+    const x = Math.min(a.xmax, Math.max(a.xmin, inicio.x + dx));
+    const y = Math.min(a.ymax, Math.max(a.ymin, inicio.y + dy));
+    b.style.left = `${Math.round(x)}px`;
+    b.style.top = `${Math.round(y)}px`;
+  };
+  const soltar = () => {
+    if (!inicio) return;
+    b.classList.remove('robo-botao--arrastando');
+    if (arrastou) {
+      const r = b.getBoundingClientRect();
+      guardarPosicao(r.left, r.top);
+      el.ignorarCliqueAte = Date.now() + 350; // o "clique" que o navegador gera ao soltar não abre a conversa
+    }
+    inicio = null;
+  };
+
+  if (window.PointerEvent) {
+    b.addEventListener('pointerdown', (e) => { if (e.button > 0) return; b.setPointerCapture?.(e.pointerId); comecar(e.clientX, e.clientY); });
+    b.addEventListener('pointermove', (e) => mover(e.clientX, e.clientY));
+    b.addEventListener('pointerup', soltar);
+    b.addEventListener('pointercancel', soltar);
+  } else {
+    b.addEventListener('touchstart', (e) => { const t = e.touches[0]; comecar(t.clientX, t.clientY); }, { passive: true });
+    b.addEventListener('touchmove', (e) => { const t = e.touches[0]; mover(t.clientX, t.clientY); if (arrastou) e.preventDefault(); }, { passive: false });
+    b.addEventListener('touchend', soltar);
+    b.addEventListener('touchcancel', soltar);
+  }
+  b.addEventListener('click', () => {
+    if (Date.now() < (el.ignorarCliqueAte || 0)) return;
+    alternar();
+  });
+  // Teclado: setas movem o robô (acessibilidade), Enter/Espaço abre.
+  b.addEventListener('keydown', (e) => {
+    const passos = { ArrowLeft: [-0.08, 0], ArrowRight: [0.08, 0], ArrowUp: [0, -0.08], ArrowDown: [0, 0.08] };
+    if (!passos[e.key]) return;
+    e.preventDefault();
+    const atual = posicao || lerJSON(localStorage, CHAVE_POSICAO, null) || posicaoInicial();
+    posicao = { fx: Math.min(1, Math.max(0, atual.fx + passos[e.key][0])), fy: Math.min(1, Math.max(0, atual.fy + passos[e.key][1])) };
+    gravarJSON(localStorage, CHAVE_POSICAO, posicao);
+    aplicarPosicao();
+  });
+}
+
+// ------------------------------------------------------------------ balão "Precisa de ajuda nesta tela?"
+function esconderBalao() {
+  clearTimeout(temporizadorBalao);
+  if (el?.balao) el.balao.hidden = true;
+}
+function talvezMostrarBalao() {
+  if (aberto || !el || el.raiz.hidden) return;
+  const { padrao } = rotaAtual();
+  if (!ROTAS_COM_FORMULARIO.includes(padrao)) { esconderBalao(); return; }
+  const vistos = lerJSON(sessionStorage, CHAVE_BALAO, []);
+  if (vistos.includes(padrao)) return;
+  gravarJSON(sessionStorage, CHAVE_BALAO, [...vistos, padrao]);
+  el.balao.hidden = false;
+  aplicarPosicao();
+  clearTimeout(temporizadorBalao);
+  temporizadorBalao = setTimeout(esconderBalao, 9000);
+}
+
+// ------------------------------------------------------------------ conversa
+function salvarConversa() { gravarJSON(sessionStorage, CHAVE_CONVERSA, conversa.slice(-MAX_MENSAGENS)); }
+
+function desenharMensagem(m) {
+  const linha = criar('div', `robo-msg robo-msg--${m.de}`);
+  if (m.de === 'eu') { linha.textContent = m.texto; return linha; }
+  if (m.titulo) linha.append(Object.assign(criar('div', 'robo-msg__titulo'), {}));
+  if (m.titulo) escreverComNegrito(linha.lastChild, m.titulo);
+  if (m.texto) { const p = criar('div', 'robo-msg__texto'); escreverComNegrito(p, m.texto); linha.append(p); }
+  if (m.linhas?.length) {
+    const ul = criar('ul', 'robo-msg__lista');
+    m.linhas.forEach((t) => { const li = document.createElement('li'); escreverComNegrito(li, t); ul.append(li); });
+    linha.append(ul);
+  }
+  if (m.passos?.length) {
+    const ol = criar('ol', 'robo-msg__passos');
+    m.passos.forEach((t) => { const li = document.createElement('li'); escreverComNegrito(li, t); ol.append(li); });
+    linha.append(ol);
+  }
+  if (m.nota) { const n = criar('div', 'robo-msg__nota'); escreverComNegrito(n, m.nota); linha.append(n); }
+  if (m.fim) { const f = criar('div', 'robo-msg__texto'); escreverComNegrito(f, m.fim); linha.append(f); }
+  if (m.tela) linha.append(criar('div', 'robo-msg__tela', `Tela: ${m.tela}`));
+  if (m.link) {
+    const a = criar('a', 'botao botao--whatsapp botao--bloco robo-msg__zap', 'Enviar ao administrador');
+    a.href = m.link; a.target = '_blank'; a.rel = 'noopener';
+    linha.append(a);
+  }
+  if (m.outras?.length) {
+    const o = criar('div', 'robo-msg__outras', 'Também posso explicar:');
+    m.outras.forEach((p) => { const c = criar('button', 'robo-chip robo-chip--pequeno', p.titulo); c.type = 'button'; c.dataset.pergunta = p.perguntas[0]; o.append(c); });
+    linha.append(o);
+  }
+  return linha;
+}
+
+function redesenharConversa() {
+  el.mensagens.replaceChildren(...conversa.map(desenharMensagem));
+  rolarParaOFim();
+}
+function rolarParaOFim() {
+  const area = el.mensagens;
+  const ultima = area.lastElementChild;
+  // resposta comprida: mostra o COMEÇO dela (senão a pessoa teria que rolar para cima para ler o primeiro passo)
+  if (ultima && ultima.classList.contains('robo-msg--bot') && ultima.offsetHeight > area.clientHeight - 24) {
+    area.scrollTop += ultima.getBoundingClientRect().top - area.getBoundingClientRect().top - 8;
+  } else area.scrollTop = area.scrollHeight;
+}
+
+function sugestoes() {
+  const { padrao } = rotaAtual();
+  const lista = sugestoesDaRota(padrao, perfisDoUsuario(sessao));
+  el.sugestoes.replaceChildren(...lista.map((t) => {
+    const c = criar('button', 'robo-chip', t); c.type = 'button'; c.dataset.pergunta = t.replace(/\?$/, ''); return c;
+  }));
+}
+
+function abertura() {
+  const r = rotaAtual();
+  const a = mensagemDeAbertura(r.padrao, r.titulo);
+  conversa = [{ de: 'bot', titulo: a.titulo, texto: a.intro, linhas: a.linhas, fim: a.fim }];
+}
+
+function responder(pergunta) {
+  const texto = String(pergunta || '').trim();
+  if (!texto) return;
+  conversa.push({ de: 'eu', texto });
+  const r = rotaAtual();
+  const achou = perguntar(texto, { perfis: perfisDoUsuario(sessao), rota: r.padrao, textoDaTela: textoDaTela() });
+  if (achou) {
+    const e = achou.entrada;
+    conversa.push({ de: 'bot', texto: e.resposta, passos: e.passos, nota: e.nota, tela: e.tela, outras: achou.outras.map((o) => ({ titulo: o.titulo, perguntas: o.perguntas })) });
+  } else {
+    const destino = destinoDasDuvidas(sessao, r.consulta);
+    const mensagem = { de: 'bot', texto: TEXTO_SEM_RESPOSTA };
+    if (destino) mensagem.link = linkDaDuvida(destino, { pergunta: texto, tela: r.titulo, empresa: sessao.empresa?.nome || '' });
+    else mensagem.nota = 'Fale com a empresa pelo WhatsApp que enviou este link.';
+    conversa.push(mensagem);
+  }
+  salvarConversa();
+  redesenharConversa();
+}
+
+function abrir() {
+  if (aberto) return;
+  aberto = true;
+  esconderBalao();
+  if (conversa.length === 0) abertura();
+  sugestoes();
+  redesenharConversa();
+  el.janela.hidden = false;
+  el.botao.setAttribute('aria-expanded', 'true');
+  setTimeout(() => el.campo.focus({ preventScroll: true }), 50);
+}
+function fechar() {
+  if (!aberto) return;
+  aberto = false;
+  el.janela.hidden = true;
+  el.botao.setAttribute('aria-expanded', 'false');
+  el.botao.focus({ preventScroll: true });
+}
+function alternar() { if (aberto) fechar(); else abrir(); }
+function limpar() {
+  conversa = [];
+  salvarConversa();
+  abertura();
+  sugestoes();
+  redesenharConversa();
+}
+
+// ------------------------------------------------------------------ montagem
+function montar() {
+  const raiz = criar('div', 'robo'); raiz.id = 'robo'; raiz.hidden = true;
+
+  const sonda = criar('div', 'robo-sonda'); sonda.setAttribute('aria-hidden', 'true');
+  const botao = criar('button', 'robo-botao'); botao.type = 'button'; botao.innerHTML = SVG_ROBO;
+  botao.setAttribute('aria-label', 'Abrir o TÉCNICO BOT'); botao.setAttribute('aria-expanded', 'false'); botao.setAttribute('aria-controls', 'robo-janela');
+  botao.id = 'robo-botao';
+  const balao = criar('div', 'robo-balao', 'Precisa de ajuda nesta tela?'); balao.hidden = true; balao.id = 'robo-balao';
+
+  const janela = criar('section', 'robo-janela'); janela.id = 'robo-janela'; janela.hidden = true;
+  janela.setAttribute('role', 'dialog'); janela.setAttribute('aria-label', 'TÉCNICO BOT');
+  const topo = criar('header', 'robo-janela__topo');
+  const avatar = criar('div', 'robo-janela__avatar'); avatar.innerHTML = SVG_ROBO;
+  const nomes = criar('div', 'robo-janela__nomes');
+  nomes.append(criar('div', 'robo-janela__nome', 'TÉCNICO BOT'), criar('div', 'robo-janela__sub', 'Assistente do Meu Técnico'));
+  const bNova = criar('button', 'robo-icone'); bNova.type = 'button'; bNova.innerHTML = SVG_NOVA; bNova.setAttribute('aria-label', 'Limpar conversa e começar de novo'); bNova.id = 'robo-limpar';
+  const bFechar = criar('button', 'robo-icone'); bFechar.type = 'button'; bFechar.innerHTML = SVG_FECHAR; bFechar.setAttribute('aria-label', 'Fechar a conversa'); bFechar.id = 'robo-fechar';
+  topo.append(avatar, nomes, bNova, bFechar);
+
+  const mensagens = criar('div', 'robo-janela__mensagens'); mensagens.setAttribute('role', 'log'); mensagens.setAttribute('aria-live', 'polite');
+  const sugest = criar('div', 'robo-janela__sugestoes');
+  // Não é <form> nem type=submit de propósito: assim não se confunde com os formulários das telas do app.
+  const form = criar('div', 'robo-janela__form');
+  const campo = criar('input', 'robo-campo'); campo.type = 'text'; campo.name = 'robo-pergunta'; campo.placeholder = 'Digite sua pergunta'; campo.setAttribute('aria-label', 'Sua pergunta'); campo.maxLength = 300; campo.enterKeyHint = 'send';
+  campo.setAttribute('autocomplete', 'off'); campo.setAttribute('autocorrect', 'off');
+  const enviar = criar('button', 'robo-enviar'); enviar.type = 'button'; enviar.innerHTML = SVG_ENVIAR; enviar.setAttribute('aria-label', 'Enviar pergunta');
+  form.append(campo, enviar);
+  janela.append(topo, mensagens, sugest, form);
+
+  raiz.append(sonda, botao, balao, janela);
+  document.body.append(raiz);
+  el = { raiz, sonda, botao, balao, janela, mensagens, sugestoes: sugest, campo, ignorarCliqueAte: 0 };
+
+  ligarArrasto();
+  bFechar.addEventListener('click', fechar);
+  bNova.addEventListener('click', limpar);
+  balao.addEventListener('click', () => { esconderBalao(); abrir(); });
+  const enviarPergunta = () => { const t = campo.value; campo.value = ''; responder(t); campo.focus({ preventScroll: true }); };
+  enviar.addEventListener('click', enviarPergunta);
+  campo.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); enviarPergunta(); } });
+  janela.addEventListener('click', (e) => {
+    const c = e.target.closest('[data-pergunta]');
+    if (c) responder(c.dataset.pergunta);
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && aberto) fechar(); });
+  window.addEventListener('resize', () => aplicarPosicao());
+  window.addEventListener('orientationchange', () => setTimeout(aplicarPosicao, 250));
+  window.addEventListener('hashchange', () => { if (aberto) sugestoes(); setTimeout(() => { aplicarPosicao(); talvezMostrarBalao(); }, 700); });
+  conversa = lerJSON(sessionStorage, CHAVE_CONVERSA, []);
+}
+
+/** O robô aparece quando o app está aberto (com ou sem login); some só nas falhas e na abertura. */
+function atualizarVisibilidade() {
+  const visivel = ['visitante', 'pronto', 'dono', 'sem-vinculo', 'usuario-bloqueado', 'conta-bloqueada'].includes(sessao.estado);
+  const eraVisivel = !el.raiz.hidden;
+  el.raiz.hidden = !visivel;
+  if (visivel && !eraVisivel) { aplicarPosicao(); setTimeout(talvezMostrarBalao, 900); }
+  if (!visivel && aberto) fechar();
+}
+
+let iniciado = false;
+export function iniciarRobo() {
+  if (iniciado || typeof document === 'undefined') return;
+  iniciado = true;
+  montar();
+  let uidAnterior = sessao.usuario?.uid || '';
+  aoMudarSessao(() => {
+    const uid = sessao.usuario?.uid || '';
+    if (uid !== uidAnterior) { // outra pessoa entrou ou saiu: a conversa anterior não aparece para ela
+      uidAnterior = uid;
+      conversa = [];
+      salvarConversa();
+      if (aberto) { abertura(); sugestoes(); redesenharConversa(); }
+    }
+    atualizarVisibilidade();
+    setTimeout(aplicarPosicao, 400); // o menu de cima pode ter aparecido ou sumido
+  });
+  atualizarVisibilidade();
+  aplicarPosicao();
+}
+
+// Para os testes de tela
+export const _robo = { responder, abrir, fechar, limpar, biblioteca: BIBLIOTECA };

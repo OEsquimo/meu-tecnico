@@ -1,0 +1,33 @@
+# TÉCNICO BOT — assistente do Meu Técnico
+
+Robô flutuante que responde dúvidas de uso **só com uma biblioteca local** (sem internet, sem IA paga, sem serviço externo).
+É um **orientador**: não lê dados dos clientes e não altera nada no app.
+
+## Onde fica o código
+| Arquivo | Para que serve |
+|---|---|
+| `public/js/robo/biblioteca.js` | **Todas as respostas.** Um item por funcionalidade (módulo, tela, rotas, perfis, palavras-chave, perguntas, resposta, passos, versão). |
+| `public/js/robo/busca.js` | Encontra a resposta: ignora acento/maiúscula, aceita erro de digitação e plural, sinônimos (marcar = agendar), peso maior para palavras raras. Abaixo da confiança mínima devolve "sem resposta". |
+| `public/js/robo/contexto.js` | Rota atual, texto visível da tela e as mensagens de abertura guiadas por tela. |
+| `public/js/robo/configuracao.js` | WhatsApp de reserva das dúvidas, chaves do armazenamento e a mensagem pronta. |
+| `public/js/robo/robo.js` | O robô, o arrasto, o balão e a janela de conversa. Iniciado em `principal.js`. |
+| `public/css/robo.css` | Aparência. |
+| `testes/unitarios/robo.test.mjs`, `testes/telas/pacote103.py` | Testes. |
+
+## Regras do robô
+- Nunca inventa: sem resposta confiável, diz a frase combinada e oferece **Enviar ao administrador** (abre o WhatsApp com a pergunta e a tela; o usuário toca em enviar).
+- Perfis: `visitante` (formulário público), `tecnico`, `admin` (recebe também o do técnico), `dono`. Uma entrada com `exclusivo: true` só vale para quem não é administrador.
+- O cliente do formulário público nunca recebe resposta administrativa e **nunca é orientado a escolher técnico**.
+- O destino da dúvida está em `configuracao.js` (`destinoDasDuvidas`): visitante → WhatsApp da empresa que vem no link (`?w=`); logado → `empresa.whatsappAdmin`, se existir, senão o número de reserva (`WHATSAPP_RESERVA`).
+- Posição do robô e conversa ficam só no aparelho (`localStorage` / `sessionStorage`). A conversa some quando outra pessoa entra.
+
+## PROCEDIMENTO: toda mudança no app atualiza a biblioteca
+Ao mudar uma tela, botão, regra ou criar uma funcionalidade:
+1. Abra `biblioteca.js`, ache a entrada da tela (campo `rotas`) e **revise** a resposta: nomes de botões, passos, perfis.
+2. Rota nova: crie uma entrada nova (ou inclua a rota em uma existente). O teste `biblioteca: TODA rota do app tem uma entrada` **falha** se esquecer.
+3. Botão renomeado ou removido: o teste `todo botão citado em **negrito** existe no código do app` **falha** se o texto não existir mais em nenhuma tela.
+4. Atualize `versao` da entrada para o pacote atual.
+5. Se a tela tem mensagem guiada (`ABERTURAS` em `contexto.js`), revise também.
+6. Rode `npm run -s teste` e `python3 testes/telas/pacote103.py`.
+
+O robô só conhece o que está na biblioteca: funcionalidade nova **não documentada ali** não é respondida (e ele diz isso).

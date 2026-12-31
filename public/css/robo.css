@@ -1,0 +1,84 @@
+/* =============================================================================
+   TÉCNICO BOT — robô flutuante e janela de conversa (Pacote 103)
+   Cores e raios vêm de base.css. Nada de style="" no HTML: posições são aplicadas por JavaScript.
+   ============================================================================= */
+
+.robo-sonda { /* só mede as áreas seguras do aparelho (entalhe, barra de gestos) */
+  position: fixed; top: 0; left: 0; width: 0; height: 0; visibility: hidden; pointer-events: none;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.robo-sonda { height: env(safe-area-inset-top, 0px); }
+
+.robo-botao {
+  position: fixed; z-index: 70; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; color: #fff; cursor: grab;
+  background: linear-gradient(145deg, #1496c7, var(--cor-primaria));
+  box-shadow: 0 4px 12px rgba(11, 110, 153, 0.45);
+  touch-action: none; /* o dedo arrasta o robô, não a página */
+  -webkit-tap-highlight-color: transparent;
+}
+.robo-botao svg { animation: robo-flutuar 4s ease-in-out infinite; } /* só o desenho balança: o botão fica parado e firme para tocar */
+.robo-botao--arrastando svg { animation: none; }
+.robo-botao--arrastando { cursor: grabbing; transform: scale(1.08); box-shadow: 0 8px 20px rgba(11, 110, 153, 0.5); }
+.robo-botao:focus-visible { outline: 3px solid var(--cor-primaria-escura); outline-offset: 3px; }
+@keyframes robo-flutuar { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .robo-botao svg { animation: none; } }
+
+.robo-balao {
+  position: fixed; z-index: 71; width: 176px; padding: 9px 12px; border-radius: 14px 4px 14px 14px;
+  background: var(--cor-cartao); color: var(--cor-texto); border: 1.5px solid var(--cor-primaria);
+  font-size: 0.9rem; font-weight: 800; line-height: 1.3; box-shadow: 0 4px 14px rgba(20, 35, 47, 0.2); cursor: pointer;
+}
+.robo-balao[hidden], .robo[hidden], .robo-janela[hidden] { display: none; }
+.robo-balao--direita { border-radius: 4px 14px 14px 14px; }
+
+.robo-janela {
+  position: fixed; z-index: 80; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  max-width: 520px; margin: 0 auto; height: min(560px, calc(100dvh - 90px));
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--cor-cartao); border: 1px solid var(--cor-borda-campo); border-radius: 20px;
+  box-shadow: 0 8px 32px rgba(20, 35, 47, 0.35);
+}
+.robo-janela__topo {
+  display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; color: #fff;
+  background: linear-gradient(145deg, #1496c7, var(--cor-primaria));
+}
+.robo-janela__avatar { width: 42px; height: 42px; border-radius: 50%; background: rgba(255, 255, 255, 0.2); display: flex; align-items: center; justify-content: center; flex: none; }
+.robo-janela__avatar svg { width: 30px; height: 30px; }
+.robo-janela__nomes { flex: 1; min-width: 0; }
+.robo-janela__nome { font-weight: 800; font-size: 1rem; }
+.robo-janela__sub { font-size: 0.8rem; opacity: 0.9; }
+.robo-icone {
+  width: var(--toque-minimo); height: var(--toque-minimo); border: 0; border-radius: 12px; cursor: pointer; flex: none;
+  display: flex; align-items: center; justify-content: center; color: #fff; background: rgba(255, 255, 255, 0.18);
+}
+.robo-icone:focus-visible, .robo-chip:focus-visible, .robo-campo:focus-visible, .robo-enviar:focus-visible { outline: 3px solid var(--cor-primaria-escura); outline-offset: 2px; }
+
+.robo-janela__mensagens { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: var(--cor-fundo); overscroll-behavior: contain; }
+.robo-msg { max-width: 92%; padding: 10px 12px; font-size: 0.95rem; line-height: 1.45; color: var(--cor-texto); overflow-wrap: anywhere; }
+.robo-msg--bot { align-self: flex-start; background: var(--cor-cartao); border: 1px solid var(--cor-borda); border-radius: 4px 16px 16px 16px; }
+.robo-msg--eu { align-self: flex-end; max-width: 82%; background: var(--cor-primaria); color: #fff; border-radius: 16px 4px 16px 16px; }
+.robo-msg__titulo { font-weight: 800; margin-bottom: 4px; }
+.robo-msg__lista, .robo-msg__passos { margin: 6px 0 4px; padding-left: 20px; }
+.robo-msg__lista li, .robo-msg__passos li { margin: 3px 0; }
+.robo-msg__nota { margin-top: 8px; padding: 8px 10px; border-radius: var(--raio-pequeno); background: var(--cor-aviso-fundo); color: var(--cor-aviso); font-size: 0.86rem; }
+.robo-msg__tela { margin-top: 8px; font-size: 0.8rem; color: var(--cor-texto-suave); }
+.robo-msg__zap { margin-top: 10px; }
+.robo-msg__outras { margin-top: 10px; font-size: 0.82rem; font-weight: 800; color: var(--cor-texto-suave); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+.robo-janela__sugestoes { display: flex; gap: 8px; padding: 8px 12px 4px; overflow-x: auto; background: var(--cor-fundo); scrollbar-width: none; }
+.robo-janela__sugestoes::-webkit-scrollbar { display: none; }
+.robo-janela__sugestoes:empty { display: none; }
+.robo-chip {
+  flex: none; min-height: 38px; padding: 6px 12px; border-radius: 19px; cursor: pointer; text-align: left;
+  border: 1.5px solid var(--cor-primaria); background: var(--cor-cartao); color: var(--cor-primaria); font: inherit; font-size: 0.88rem; font-weight: 800;
+}
+.robo-chip--pequeno { min-height: 32px; font-size: 0.8rem; }
+
+.robo-janela__form { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--cor-borda); background: var(--cor-cartao); }
+.robo-campo { flex: 1; min-width: 0; height: 46px; padding: 0 16px; border: 1.5px solid var(--cor-borda-campo); border-radius: 23px; font: inherit; font-size: 1rem; color: var(--cor-texto); background: var(--cor-cartao); }
+.robo-enviar { flex: none; width: 46px; height: 46px; border: 0; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; color: #fff; background: var(--cor-primaria); }
+
+@media (min-width: 700px) {
+  .robo-janela { left: auto; right: 16px; margin: 0; width: 400px; }
+}
