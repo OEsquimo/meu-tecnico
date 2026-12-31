@@ -105,3 +105,5 @@
 .robo-aviso__cartao { width: 100%; padding: 18px; border-radius: 18px; background: var(--cor-cartao); box-shadow: 0 8px 32px rgba(20, 35, 47, 0.4); display: flex; flex-direction: column; gap: 10px; }
 .robo-aviso__titulo { font-weight: 800; font-size: 1.15rem; color: var(--cor-texto); }
 .robo-aviso__texto { font-size: 0.95rem; line-height: 1.45; color: var(--cor-texto); margin-bottom: 4px; }
+
+.robo-msg__abrir { margin-top: 10px; }

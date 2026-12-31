@@ -122,6 +122,9 @@ test('cadastro de cliente por frase', () => {
   assert.equal(interpretarNomeDoCliente('cliente José da Silva, mora na rua das flores'), 'José da Silva');
   assert.equal(interpretarNomeDoCliente('o nome é Ana Lima'), 'Ana Lima');
   assert.equal(interpretarNomeDoCliente('amanhã às 14h'), null);
+  assert.equal(interpretarNomeDoCliente('quero cadastrar um cliente'), null);
+  assert.equal(interpretarNomeDoCliente('cadastrar um cliente novo'), null);
+  assert.equal(interpretarNomeDoCliente('cadastrar um cliente Rosa Lima'), 'Rosa Lima');
   const d = interpretarCliente('novo cliente Maria Souza, whatsapp 81 98325 9341, rua das flores número 12, bairro centro, cidade recife, estado PE, cep 50000 000, apelido casa, observação portão azul e cachorro');
   assert.equal(d.nome, 'Maria Souza');
   assert.equal(d.whatsapp, '81983259341');

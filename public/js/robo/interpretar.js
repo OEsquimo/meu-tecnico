@@ -237,7 +237,7 @@ const PARE_CLIENTE = '(?:,|\\.|;|\\bwhats|\\btelefone\\b|\\bcelular\\b|\\bmoro\\
 export function interpretarNomeDoCliente(texto) {
   const direto = interpretarNome(texto);
   if (direto) return direto;
-  const re = new RegExp(`(?:novo cliente|cliente novo|cadastrar(?: o| a)?(?: cliente)?|nome|cliente)\\s+(?!(?:é|e|novo)\\b)([A-Za-zÀ-ÿ' ]{2,60}?)\\s*${PARE_CLIENTE}`, 'i');
+  const re = new RegExp(`(?:novo cliente|cliente novo|cadastrar(?: (?:o|a|um|uma))?(?: (?:novo|nova))?(?: cliente)?|nome|cliente)\\s+(?!(?:é|e|novo|nova|um|uma|o|a|cliente|para|pra|de)\\b)([A-Za-zÀ-ÿ' ]{2,60}?)\\s*${PARE_CLIENTE}`, 'i');
   const m = String(texto).match(re);
   if (!m) return null;
   const nome = m[1].trim();

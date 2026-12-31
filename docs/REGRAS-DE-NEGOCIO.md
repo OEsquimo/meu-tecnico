@@ -859,3 +859,8 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 
 - Novo cliente: a frase preenche nome, WhatsApp, endereço, CEP, apelido e observações; o cliente só é cadastrado ao tocar em Cadastrar cliente.
 - Orçamento: a frase monta cliente, equipamento, serviços (com preço cadastrado), desconto e condições; o administrador confere e toca em Ver prévia. O desconto nunca passa do total dos serviços.
+
+## Pacote 107 — TÉCNICO BOT abre a tela pedida
+
+- Pedidos como "novo cliente…", "agendamento para…", "orçamento…" mostram o botão **Abrir …**; a tela abre já preenchida e a pessoa confere. Nada é gravado sem ela tocar no botão final da tela.
+- Cada perfil só recebe botões de telas que pode abrir (técnico não abre Agendar nem Orçamento; visitante nenhum).

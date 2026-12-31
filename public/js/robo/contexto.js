@@ -47,3 +47,13 @@ export function mensagemDeAbertura(padrao, tela) {
   const onde = tela ? `Você está em **${tela}**. ` : '';
   return { titulo: 'Olá! Eu sou o TÉCNICO BOT 👋', intro: `${onde}Posso explicar, passo a passo, como usar o Meu Técnico. Escreva sua pergunta ou toque em uma sugestão.`, linhas: [] };
 }
+
+/** Página atual com o registro aberto (se houver): { padrao, titulo, params, registro: { tipo, id } | null }. Usado pelo robô para saber "o que está na tela". */
+export function paginaAtual() {
+  const { caminho } = lerEndereco();
+  const { rota, params } = resolverRota(caminho);
+  const id = params?.id || params?.clienteId || params?.codigo || null;
+  const tipos = [['/cliente/', 'cliente'], ['/servico/', 'servico'], ['/agendamento/', 'agendamento'], ['/ferramentas/orcamento/', 'orcamento'], ['/concluir/', 'servico'], ['/aparelho/', 'aparelho'], ['/equipe/', 'tecnico']];
+  const tipo = id ? (tipos.find(([prefixo]) => rota.padrao.startsWith(prefixo)) || [null, null])[1] : null;
+  return { padrao: rota.padrao, titulo: rota.titulo || '', params: params || {}, registro: tipo ? { tipo, id } : null };
+}
