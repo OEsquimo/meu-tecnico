@@ -7,10 +7,15 @@
 // =============================================================================
 
 let atual = null;
+let aoRegistrar = null;
+
+/** O robô pede para ser avisado quando uma tela passa a aceitar preenchimento (para preencher sozinho ao abrir). */
+export function avisarQuandoRegistrar(fn) { aoRegistrar = fn; }
 
 /** Registra o preenchedor da tela aberta. Devolve a função que remove (use no cleanup da tela). */
 export function registrarPreenchedor(preenchedor) {
   atual = preenchedor;
+  if (aoRegistrar) setTimeout(() => { if (atual === preenchedor) aoRegistrar(preenchedor); }, 0);
   return () => { if (atual === preenchedor) atual = null; };
 }
 

@@ -54,3 +54,12 @@ O robô só conhece o que está na biblioteca: funcionalidade nova **não docume
 - **Novo cliente** (`telas/cliente-form.js`, só cadastro novo; "Editar cliente" não é preenchido por voz para não sobrescrever dados): nome, WhatsApp, rua, número, complemento, bairro, cidade, estado, CEP (só digita, não busca), apelido do endereço e observações no PRIMEIRO endereço.
 - **Orçamento** (`telas/orcamento-editar.js`, novo e edição): cliente existente (por nome) ou novo (nome + WhatsApp), equipamento com BTUs (da lista), serviços com o preço de "Tipos de serviço", desconto e condições (validade, garantia, prazo, pagamento). Serviço sem preço entra com valor 0 e o robô avisa para informar o valor na tela. Nada vai para a prévia sozinho.
 - `interpretar.js` ganhou `interpretarCliente`, `interpretarNomeDoCliente`, `interpretarDesconto`, `interpretarCondicoes` e `filtrarPorNomeDito` (um nome completo dito, como "Carlos Souza", nunca vira outro cliente só pelo primeiro nome; também vale no Agendar).
+
+## Abrir a tela pedida e preencher sozinho (Pacote 107)
+
+- `robo/navegacao.js` (puro, com testes): `DESTINOS` lista as telas que o robô sabe abrir (rotas reais; o teste confere), `interpretarDestino(frase)` entende "quero cadastrar um cliente", "agendamento para…", "orçamento…", "abrir a agenda"; `podeAbrir` respeita o perfil (visitante nunca; técnico não abre telas do administrador, ele continua recebendo a resposta da biblioteca).
+- Perguntas ("como cadastrar um cliente?") e consultas ("quais os agendamentos do dia 2") NÃO abrem tela: vão para a biblioteca.
+- A mensagem do robô traz o botão **Abrir …**. Ao tocar: o painel fecha, a tela abre e, se ela aceita preenchimento, o robô aplica a frase guardada (`sessionStorage`, vale 60 s); um balão avisa "Preenchi a tela. Toque para ver o resumo." (ou "Tela aberta…" se a frase não tinha dados). Nada é salvo: o usuário confere e toca no botão final.
+- `preenchimento.js`: `avisarQuandoRegistrar` avisa o robô quando a tela nova se registra; `agendar.js` espera carregar clientes e equipe (`carregado`) antes de preencher.
+- `contexto.js`: `paginaAtual()` devolve página e registro aberto (cliente, serviço, aparelho…), base das consultas do Pacote 108.
+- Nova tela com formulário: acrescente em `DESTINOS` e registre um preenchedor (ver Pacote 105).

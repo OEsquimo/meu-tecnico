@@ -12,7 +12,8 @@ import { BIBLIOTECA, TEXTO_SEM_RESPOSTA } from './biblioteca.js';
 import { perguntar, perfisDoUsuario, sugestoesDaRota } from './busca.js';
 import { rotaAtual, textoDaTela, mensagemDeAbertura, ROTAS_COM_FORMULARIO, ROTAS_PREENCHIVEIS } from './contexto.js';
 import { CHAVE_POSICAO, CHAVE_CONVERSA, CHAVE_BALAO, CHAVE_AVISO_VOZ, destinoDasDuvidas, linkDaDuvida } from './configuracao.js';
-import { preenchedorAtual, mensagemDoPreenchimento } from './preenchimento.js';
+import { preenchedorAtual, mensagemDoPreenchimento, avisarQuandoRegistrar } from './preenchimento.js';
+import { interpretarDestino, podeAbrir, mensagemDeNavegacao } from './navegacao.js';
 import { ehPergunta } from './interpretar.js';
 import { suportaReconhecimento, suportaFala, textoParaFalar, mensagemDeErroDeVoz, ouvir, falar, pararDeFalar } from './voz.js';
 
@@ -181,8 +182,9 @@ function esconderBalao() {
   clearTimeout(temporizadorBalao);
   if (el?.balao) el.balao.hidden = true;
 }
+let balaoOcupadoAte = 0; // o aviso "Preenchi a tela" não pode ser trocado pelo balão padrão da rota
 function talvezMostrarBalao() {
-  if (aberto || !el || el.raiz.hidden) return;
+  if (aberto || !el || el.raiz.hidden || Date.now() < balaoOcupadoAte) return;
   const { padrao } = rotaAtual();
   if (!ROTAS_COM_FORMULARIO.includes(padrao)) { esconderBalao(); return; }
   const vistos = lerJSON(sessionStorage, CHAVE_BALAO, []);
@@ -217,6 +219,10 @@ function desenharMensagem(m, indice) {
   if (m.nota) { const n = criar('div', 'robo-msg__nota'); escreverComNegrito(n, m.nota); linha.append(n); }
   if (m.fim) { const f = criar('div', 'robo-msg__texto'); escreverComNegrito(f, m.fim); linha.append(f); }
   if (m.tela) linha.append(criar('div', 'robo-msg__tela', `Tela: ${m.tela}`));
+  if (m.abrir) {
+    const b = criar('button', 'botao botao--bloco robo-msg__abrir', m.abrir.rotulo); b.type = 'button'; b.dataset.abrir = String(indice);
+    linha.append(b);
+  }
   if (m.link) {
     const a = criar('a', 'botao botao--whatsapp botao--bloco robo-msg__zap', 'Enviar ao administrador');
     a.href = m.link; a.target = '_blank'; a.rel = 'noopener';
@@ -279,6 +285,12 @@ async function responder(pergunta) {
       return;
     }
   }
+  const destino = interpretarDestino(texto);
+  if (destino && podeAbrir(destino, perfisDoUsuario(sessao)) && destino.rota !== r.padrao) {
+    conversa.push(mensagemDeNavegacao(destino, texto));
+    salvarConversa(); redesenharConversa();
+    return;
+  }
   const achou = perguntar(texto, { perfis: perfisDoUsuario(sessao), rota: r.padrao, textoDaTela: textoDaTela() });
   if (achou) {
     const e = achou.entrada;
@@ -292,6 +304,39 @@ async function responder(pergunta) {
   }
   salvarConversa();
   redesenharConversa();
+}
+
+
+// ------------------------------------------------------------------ abrir a tela e preencher sozinho (Pacote 107)
+const CHAVE_PENDENTE = 'meu-tecnico-robo-pendente';
+function abrirDestino(indice) {
+  const a = conversa[indice]?.abrir;
+  if (!a) return;
+  pararLeitura();
+  if (a.preenche) gravarJSON(sessionStorage, CHAVE_PENDENTE, { rota: a.rota, frase: a.frase || '', ate: Date.now() + 60000 });
+  fechar();
+  if (a.preenche && rotaAtual().caminho === a.rota) { executarPendente(preenchedorAtual()); return; }
+  location.hash = `#${a.rota}`;
+}
+async function executarPendente(preenchedor) {
+  const p = lerJSON(sessionStorage, CHAVE_PENDENTE, null);
+  if (!p || Date.now() > p.ate || !preenchedor) return;
+  if (rotaAtual().caminho !== p.rota) return;
+  sessionStorage.removeItem(CHAVE_PENDENTE);
+  let res = null;
+  if (p.frase) { try { res = await preenchedor.aplicar(p.frase); } catch (erro) { console.error('[robo] não consegui preencher:', erro); } }
+  if (res && !res.nada) conversa.push(mensagemDoPreenchimento(res, { nomeDoBotao: preenchedor.botao }));
+  else { const r = rotaAtual(); conversa.push(mensagemDeAbertura(r.padrao, r.titulo)); }
+  salvarConversa();
+  if (el) {
+    if (aberto) redesenharConversa();
+    else {
+      el.balao.textContent = res && !res.nada ? 'Preenchi a tela. Toque para ver o resumo.' : 'Tela aberta. Toque para ver como preencher.';
+      el.balao.hidden = false; aplicarPosicao();
+      balaoOcupadoAte = Date.now() + 12000;
+      clearTimeout(temporizadorBalao); temporizadorBalao = setTimeout(esconderBalao, 12000);
+    }
+  }
 }
 
 // ------------------------------------------------------------------ voz
@@ -435,6 +480,8 @@ function montar() {
   enviar.addEventListener('click', enviarPergunta);
   campo.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); enviarPergunta(); } });
   janela.addEventListener('click', (e) => {
+    const ab = e.target.closest('[data-abrir]');
+    if (ab) { abrirDestino(Number(ab.dataset.abrir)); return; }
     const o = e.target.closest('[data-ouvir]');
     if (o) { alternarLeitura(Number(o.dataset.ouvir)); return; }
     const c = e.target.closest('[data-pergunta]');
@@ -461,6 +508,7 @@ export function iniciarRobo() {
   if (iniciado || typeof document === 'undefined') return;
   iniciado = true;
   montar();
+  avisarQuandoRegistrar(executarPendente);
   let uidAnterior = sessao.usuario?.uid || '';
   aoMudarSessao(() => {
     const uid = sessao.usuario?.uid || '';

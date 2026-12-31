@@ -1247,10 +1247,13 @@ export default async function montar(ctx) {
   // Pacote 105: o TÉCNICO BOT preenche o agendamento novo a partir de uma frase (cliente, dia, horário e técnico).
   // Só o que a frase diz com clareza e que está livre; nada é salvo (a pessoa confere e toca em "Agendar").
   let sairDoPreenchimento = () => {};
+  let marcarPronto = () => {};
+  const carregado = new Promise((resolver) => { marcarPronto = resolver; }); // Pacote 107: o robô só preenche depois de a tela carregar clientes e equipe
   if (!editando && !modoServico()) {
     sairDoPreenchimento = registrarPreenchedor({
       botao: '**Agendar**',
       async aplicar(frase) {
+        await carregado;
         const d = interpretarFrase(frase, { hoje: hojeDaTela });
         const preenchidos = [];
         const avisos = [];
@@ -1316,6 +1319,6 @@ export default async function montar(ctx) {
     });
   }
 
-  await carregar();
+  try { await carregar(); } finally { marcarPronto(); }
   return () => { sairDoPreenchimento(); limparLigacoes(); };
 }
