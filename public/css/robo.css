@@ -82,3 +82,26 @@
 @media (min-width: 700px) {
   .robo-janela { left: auto; right: 16px; margin: 0; width: 400px; }
 }
+
+/* ---- Voz (Pacote 104) ---- */
+.robo-mic { flex: none; width: 46px; height: 46px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; border: 1.5px solid var(--cor-primaria); background: var(--cor-cartao); color: var(--cor-primaria); }
+.robo-mic[hidden] { display: none; }
+.robo-mic--gravando { background: #d93636; border-color: #d93636; color: #fff; }
+.robo-mic:focus-visible, .robo-ouvir:focus-visible { outline: 3px solid var(--cor-primaria-escura); outline-offset: 2px; }
+.robo-janela--ouvindo .robo-janela__mensagens, .robo-janela--ouvindo .robo-janela__sugestoes { display: none; }
+.robo-ouvindo { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; background: var(--cor-fundo); text-align: center; }
+.robo-ouvindo[hidden] { display: none; }
+.robo-ouvindo__ondas { display: flex; align-items: center; gap: 6px; height: 60px; }
+.robo-ouvindo__ondas span { width: 6px; height: 18px; border-radius: 3px; background: #d93636; animation: robo-onda 1s ease-in-out infinite; }
+.robo-ouvindo__ondas span:nth-child(2n) { animation-delay: 0.15s; }
+.robo-ouvindo__ondas span:nth-child(3n) { animation-delay: 0.3s; }
+@keyframes robo-onda { 0%, 100% { height: 16px; } 50% { height: 54px; } }
+@media (prefers-reduced-motion: reduce) { .robo-ouvindo__ondas span { animation: none; height: 34px; } }
+.robo-ouvindo__titulo { font-weight: 800; font-size: 1.05rem; color: var(--cor-texto); }
+.robo-ouvindo__sub { font-size: 0.86rem; color: var(--cor-texto-suave); }
+.robo-ouvir { margin-top: 8px; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border-radius: 18px; cursor: pointer; border: 1px solid var(--cor-borda-campo); background: var(--cor-cartao); color: var(--cor-primaria); font: inherit; font-size: 0.86rem; font-weight: 800; }
+.robo-aviso { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(20, 35, 47, 0.55); }
+.robo-aviso[hidden] { display: none; }
+.robo-aviso__cartao { width: 100%; padding: 18px; border-radius: 18px; background: var(--cor-cartao); box-shadow: 0 8px 32px rgba(20, 35, 47, 0.4); display: flex; flex-direction: column; gap: 10px; }
+.robo-aviso__titulo { font-weight: 800; font-size: 1.15rem; color: var(--cor-texto); }
+.robo-aviso__texto { font-size: 0.95rem; line-height: 1.45; color: var(--cor-texto); margin-bottom: 4px; }

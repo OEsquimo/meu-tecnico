@@ -11,6 +11,7 @@ export const WHATSAPP_RESERVA = '5581983259341';
 export const CHAVE_POSICAO = 'meu-tecnico-robo-posicao';
 export const CHAVE_CONVERSA = 'meu-tecnico-robo-conversa';
 export const CHAVE_BALAO = 'meu-tecnico-robo-balao';
+export const CHAVE_AVISO_VOZ = 'meu-tecnico-robo-aviso-voz'; // 'sim' depois que a pessoa leu o aviso do microfone
 
 /**
  * Para quem vai a dúvida sem resposta.

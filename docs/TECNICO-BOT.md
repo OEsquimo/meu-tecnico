@@ -31,3 +31,12 @@ Ao mudar uma tela, botão, regra ou criar uma funcionalidade:
 6. Rode `npm run -s teste` e `python3 testes/telas/pacote103.py`.
 
 O robô só conhece o que está na biblioteca: funcionalidade nova **não documentada ali** não é respondida (e ele diz isso).
+
+## Voz (Pacote 104)
+
+- Arquivo `public/js/robo/voz.js`: microfone (SpeechRecognition `pt-BR`) e leitura (speechSynthesis) via Web Speech API.
+- O microfone precisa de internet (o áudio é processado pelo serviço de voz do aparelho/Google). O texto continua funcionando offline. O Meu Técnico não guarda o áudio.
+- Na primeira vez aparece o aviso de privacidade ("Entendi, gravar" / "Agora não"); o aceite fica em `localStorage` (`meu-tecnico-robo-aviso-voz`).
+- A fala reconhecida vira pergunta automaticamente. Respostas têm o botão 🔊 Ouvir/Parar (lê sem símbolos, "Passo N.", sem "Tela:").
+- Sem suporte no navegador, o microfone não aparece. Visível também para o visitante do formulário público.
+- Testes de tela simulam a voz; a voz real só se confere no celular.

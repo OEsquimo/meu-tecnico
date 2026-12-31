@@ -11,7 +11,8 @@ import { sessao, aoMudarSessao } from '../nucleo/sessao.js';
 import { BIBLIOTECA, TEXTO_SEM_RESPOSTA } from './biblioteca.js';
 import { perguntar, perfisDoUsuario, sugestoesDaRota } from './busca.js';
 import { rotaAtual, textoDaTela, mensagemDeAbertura, ROTAS_COM_FORMULARIO } from './contexto.js';
-import { CHAVE_POSICAO, CHAVE_CONVERSA, CHAVE_BALAO, destinoDasDuvidas, linkDaDuvida } from './configuracao.js';
+import { CHAVE_POSICAO, CHAVE_CONVERSA, CHAVE_BALAO, CHAVE_AVISO_VOZ, destinoDasDuvidas, linkDaDuvida } from './configuracao.js';
+import { suportaReconhecimento, suportaFala, textoParaFalar, mensagemDeErroDeVoz, ouvir, falar, pararDeFalar } from './voz.js';
 
 const TAMANHO = 52; // px do botão
 const MARGEM = 8;
@@ -25,6 +26,8 @@ const SVG_ROBO = `<svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="t
   <path d="M18 30.5 Q24 35 30 30.5" stroke="#0b6e99" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>`;
 const SVG_ENVIAR = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l16-8-6 16-3-7-7-1z"/></svg>';
 const SVG_NOVA = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg>';
+const SVG_MIC = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+const SVG_SOM = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 const SVG_FECHAR = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
 let el = null; // { raiz, botao, balao, janela, mensagens, sugestoes, campo, ... }
@@ -32,6 +35,8 @@ let conversa = [];
 let aberto = false;
 let posicao = null; // { fx, fy } frações 0..1 dentro da área livre
 let temporizadorBalao = null;
+let escutando = null; // { parar } enquanto o microfone está ligado
+let lendo = { indice: -1, fala: null }; // resposta que está sendo lida em voz alta
 
 // ------------------------------------------------------------------ armazenamento do aparelho (nunca quebra o app)
 function lerJSON(armazem, chave, padrao) {
@@ -190,7 +195,7 @@ function talvezMostrarBalao() {
 // ------------------------------------------------------------------ conversa
 function salvarConversa() { gravarJSON(sessionStorage, CHAVE_CONVERSA, conversa.slice(-MAX_MENSAGENS)); }
 
-function desenharMensagem(m) {
+function desenharMensagem(m, indice) {
   const linha = criar('div', `robo-msg robo-msg--${m.de}`);
   if (m.de === 'eu') { linha.textContent = m.texto; return linha; }
   if (m.titulo) linha.append(Object.assign(criar('div', 'robo-msg__titulo'), {}));
@@ -214,6 +219,12 @@ function desenharMensagem(m) {
     a.href = m.link; a.target = '_blank'; a.rel = 'noopener';
     linha.append(a);
   }
+  if (suportaFala() && textoParaFalar(m)) {
+    const b = criar('button', 'robo-ouvir'); b.type = 'button'; b.dataset.ouvir = String(indice);
+    b.innerHTML = SVG_SOM; b.append(criar('span', '', lendo.indice === indice ? 'Parar' : 'Ouvir'));
+    b.setAttribute('aria-label', lendo.indice === indice ? 'Parar de ler a resposta' : 'Ouvir a resposta em voz alta');
+    linha.append(b);
+  }
   if (m.outras?.length) {
     const o = criar('div', 'robo-msg__outras', 'Também posso explicar:');
     m.outras.forEach((p) => { const c = criar('button', 'robo-chip robo-chip--pequeno', p.titulo); c.type = 'button'; c.dataset.pergunta = p.perguntas[0]; o.append(c); });
@@ -223,7 +234,7 @@ function desenharMensagem(m) {
 }
 
 function redesenharConversa() {
-  el.mensagens.replaceChildren(...conversa.map(desenharMensagem));
+  el.mensagens.replaceChildren(...conversa.map((m, i) => desenharMensagem(m, i)));
   rolarParaOFim();
 }
 function rolarParaOFim() {
@@ -252,6 +263,7 @@ function abertura() {
 function responder(pergunta) {
   const texto = String(pergunta || '').trim();
   if (!texto) return;
+  pararLeitura();
   conversa.push({ de: 'eu', texto });
   const r = rotaAtual();
   const achou = perguntar(texto, { perfis: perfisDoUsuario(sessao), rota: r.padrao, textoDaTela: textoDaTela() });
@@ -269,6 +281,61 @@ function responder(pergunta) {
   redesenharConversa();
 }
 
+// ------------------------------------------------------------------ voz
+function pararLeitura() {
+  pararDeFalar();
+  if (lendo.indice !== -1) { lendo = { indice: -1, fala: null }; if (el) redesenharSemRolar(); }
+}
+function redesenharSemRolar() {
+  const topo = el.mensagens.scrollTop;
+  el.mensagens.replaceChildren(...conversa.map((m, i) => desenharMensagem(m, i)));
+  el.mensagens.scrollTop = topo;
+}
+function alternarLeitura(indice) {
+  const m = conversa[indice];
+  if (!m) return;
+  if (lendo.indice === indice) { pararLeitura(); return; }
+  pararLeitura();
+  pararEscuta();
+  const fala = falar(textoParaFalar(m), { onFim: () => { if (lendo.indice === indice) { lendo = { indice: -1, fala: null }; if (el) redesenharSemRolar(); } } });
+  if (fala) { lendo = { indice, fala }; redesenharSemRolar(); }
+}
+
+function mostrarErroDeVoz(codigo) {
+  conversa.push({ de: 'bot', texto: mensagemDeErroDeVoz(codigo, navigator.onLine !== false) });
+  salvarConversa(); redesenharConversa();
+}
+function modoOuvindo(ligado) {
+  el.janela.classList.toggle('robo-janela--ouvindo', ligado);
+  el.ouvindo.hidden = !ligado;
+  el.mic.classList.toggle('robo-mic--gravando', ligado);
+  el.mic.setAttribute('aria-label', ligado ? 'Parar de ouvir' : 'Falar a pergunta');
+  el.campo.placeholder = ligado ? 'Ouvindo…' : 'Digite sua pergunta';
+  if (!ligado) el.campo.value = '';
+}
+function pararEscuta() {
+  if (escutando) { const e = escutando; escutando = null; e.parar(); }
+}
+function comecarEscuta() {
+  if (navigator.onLine === false) { mostrarErroDeVoz('network'); return; }
+  pararLeitura();
+  modoOuvindo(true);
+  const sessaoDeEscuta = ouvir({
+    onParcial: (t) => { el.campo.value = t; },
+    onFinal: (t) => { escutando = null; modoOuvindo(false); responder(t); },
+    onErro: (codigo) => { escutando = null; modoOuvindo(false); mostrarErroDeVoz(codigo); },
+    onFim: () => { if (escutando) { escutando = null; modoOuvindo(false); } },
+  });
+  if (!sessaoDeEscuta) { modoOuvindo(false); mostrarErroDeVoz('unsupported'); return; }
+  escutando = sessaoDeEscuta;
+}
+function aoTocarNoMicrofone() {
+  if (escutando) { pararEscuta(); return; }
+  let aceitou = false;
+  try { aceitou = localStorage.getItem(CHAVE_AVISO_VOZ) === 'sim'; } catch { /* sem armazenamento: pergunta sempre */ }
+  if (aceitou) comecarEscuta(); else el.aviso.hidden = false;
+}
+
 function abrir() {
   if (aberto) return;
   aberto = true;
@@ -282,6 +349,7 @@ function abrir() {
 }
 function fechar() {
   if (!aberto) return;
+  pararEscuta(); pararLeitura(); el.aviso.hidden = true;
   aberto = false;
   el.janela.hidden = true;
   el.botao.setAttribute('aria-expanded', 'false');
@@ -289,6 +357,7 @@ function fechar() {
 }
 function alternar() { if (aberto) fechar(); else abrir(); }
 function limpar() {
+  pararEscuta(); pararLeitura();
   conversa = [];
   salvarConversa();
   abertura();
@@ -323,14 +392,29 @@ function montar() {
   const campo = criar('input', 'robo-campo'); campo.type = 'text'; campo.name = 'robo-pergunta'; campo.placeholder = 'Digite sua pergunta'; campo.setAttribute('aria-label', 'Sua pergunta'); campo.maxLength = 300; campo.enterKeyHint = 'send';
   campo.setAttribute('autocomplete', 'off'); campo.setAttribute('autocorrect', 'off');
   const enviar = criar('button', 'robo-enviar'); enviar.type = 'button'; enviar.innerHTML = SVG_ENVIAR; enviar.setAttribute('aria-label', 'Enviar pergunta');
-  form.append(campo, enviar);
-  janela.append(topo, mensagens, sugest, form);
+  const mic = criar('button', 'robo-mic'); mic.type = 'button'; mic.innerHTML = SVG_MIC; mic.id = 'robo-mic'; mic.setAttribute('aria-label', 'Falar a pergunta');
+  mic.hidden = !suportaReconhecimento();
+  form.append(mic, campo, enviar);
+  const ouvindo = criar('div', 'robo-ouvindo'); ouvindo.hidden = true; ouvindo.setAttribute('role', 'status');
+  const ondas = criar('div', 'robo-ouvindo__ondas'); ondas.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < 9; i += 1) ondas.append(criar('span'));
+  ouvindo.append(ondas, criar('div', 'robo-ouvindo__titulo', 'Ouvindo… fale sua pergunta'), criar('div', 'robo-ouvindo__sub', 'Toque no microfone vermelho para parar.'));
+  const aviso = criar('div', 'robo-aviso'); aviso.hidden = true; aviso.setAttribute('role', 'alertdialog'); aviso.setAttribute('aria-label', 'Antes de gravar');
+  const cartaoAviso = criar('div', 'robo-aviso__cartao');
+  const bSim = criar('button', 'botao botao--bloco', 'Entendi, gravar'); bSim.type = 'button'; bSim.id = 'robo-aviso-sim';
+  const bNao = criar('button', 'botao botao--secundario botao--bloco', 'Agora não'); bNao.type = 'button'; bNao.id = 'robo-aviso-nao';
+  cartaoAviso.append(criar('div', 'robo-aviso__titulo', 'Antes de gravar'), criar('div', 'robo-aviso__texto', 'Sua voz é transformada em texto pelo serviço de voz do seu celular (Google). O Meu Técnico não guarda o áudio. Precisa de internet.'), bSim, bNao);
+  aviso.append(cartaoAviso);
+  janela.append(topo, mensagens, ouvindo, sugest, form, aviso);
 
   raiz.append(sonda, botao, balao, janela);
   document.body.append(raiz);
-  el = { raiz, sonda, botao, balao, janela, mensagens, sugestoes: sugest, campo, ignorarCliqueAte: 0 };
+  el = { raiz, sonda, botao, balao, janela, mensagens, sugestoes: sugest, campo, mic, ouvindo, aviso, ignorarCliqueAte: 0 };
 
   ligarArrasto();
+  mic.addEventListener('click', aoTocarNoMicrofone);
+  bSim.addEventListener('click', () => { try { localStorage.setItem(CHAVE_AVISO_VOZ, 'sim'); } catch { /* ok */ } aviso.hidden = true; comecarEscuta(); });
+  bNao.addEventListener('click', () => { aviso.hidden = true; campo.focus({ preventScroll: true }); });
   bFechar.addEventListener('click', fechar);
   bNova.addEventListener('click', limpar);
   balao.addEventListener('click', () => { esconderBalao(); abrir(); });
@@ -338,6 +422,8 @@ function montar() {
   enviar.addEventListener('click', enviarPergunta);
   campo.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); enviarPergunta(); } });
   janela.addEventListener('click', (e) => {
+    const o = e.target.closest('[data-ouvir]');
+    if (o) { alternarLeitura(Number(o.dataset.ouvir)); return; }
     const c = e.target.closest('[data-pergunta]');
     if (c) responder(c.dataset.pergunta);
   });

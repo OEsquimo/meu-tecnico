@@ -841,3 +841,10 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - Cada perfil só recebe respostas do seu nível. No formulário público o cliente nunca é orientado a escolher técnico.
 - Procedimento de manutenção da biblioteca: `docs/TECNICO-BOT.md`.
 - Service worker v112.
+
+## Pacote 104 — TÉCNICO BOT com voz
+
+- Microfone no chat do robô (todos os perfis e formulário público): fala vira pergunta; aviso de privacidade na primeira vez.
+- Precisa de internet; sem internet o robô avisa e pede para digitar.
+- Respostas escritas por padrão, com botão 🔊 Ouvir para ler em voz alta.
+- Nada é salvo por voz; preenchimento de formulários falando fica para o Pacote 105.
