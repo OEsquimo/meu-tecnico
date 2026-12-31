@@ -25,6 +25,8 @@ import {
   validarOrcamento, totaisDoOrcamento, equipamentoTextoDoAparelho, orcamentoDoPedidoDoCliente, comEquipamentos, gruposDoOrcamento, aparelhosPedidoDosGrupos, LIMITES,
 } from '../dominio/orcamento.js';
 import { linhaDoEndereco } from '../dominio/endereco.js';
+import { registrarPreenchedor } from '../robo/preenchimento.js';
+import { interpretarCliente, interpretarAparelho, interpretarDesconto, interpretarCondicoes, acharPessoas, filtrarPorNomeDito, ehPergunta } from '../robo/interpretar.js';
 
 const normalizar = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
@@ -394,7 +396,7 @@ export default async function montar(ctx) {
   await carregarAparelhos();
   desenhar();
 
-  aoClicar(raiz, {
+  const desligarCliques = aoClicar(raiz, {
     cliente: () => abrirCliente(),
     'adicionar-equipamento': () => adicionarEquipamento(),
     'menu-equipamento': (el) => menuDoEquipamento(Number(el.dataset.g)),
@@ -404,4 +406,87 @@ export default async function montar(ctx) {
     condicoes: () => abrirCondicoes(),
     previa: (el) => verPrevia(el),
   });
+
+  // Pacote 106: o TÉCNICO BOT monta o orçamento a partir de uma frase: cliente (existente ou novo com WhatsApp), equipamento com
+  // BTUs, serviços (com o preço de "Tipos de serviço"), desconto e condições. Nada vai para a prévia sozinho.
+  let esperandoNome = false;
+  const sairDoPreenchimento = registrarPreenchedor({
+    botao: '**Ver prévia**',
+    async aplicar(frase) {
+      const dc = interpretarCliente(frase);
+      const ap = interpretarAparelho(frase, catalogo);
+      const desconto = interpretarDesconto(frase);
+      const cond = interpretarCondicoes(frase);
+      const achados = filtrarPorNomeDito(acharPessoas(frase, clientes.map((c) => ({ id: c.id, nome: c.nome }))).achados, dc.nome);
+      if (esperandoNome && !dc.nome && achados.length === 0 && !ap.equipamento && desconto === null && Object.keys(cond).length === 0
+        && /^[A-Za-zÀ-ÿ' ]+$/.test(frase.trim()) && frase.trim().split(/\s+/).length <= 5 && !ehPergunta(frase)) {
+        dc.nome = frase.trim().split(/\s+/).map((x) => x.charAt(0).toUpperCase() + x.slice(1).toLowerCase()).join(' ');
+      }
+      if (!dc.nome && !dc.whatsapp && achados.length === 0 && !ap.equipamento && desconto === null && Object.keys(cond).length === 0) return { nada: true };
+      const preenchidos = [];
+      const avisos = [];
+      // Cliente
+      if (achados.length === 1) {
+        const x = clientes.find((k) => k.id === achados[0].id);
+        if (x && st.cliente.id !== x.id) {
+          const e0 = Array.isArray(x.enderecos) ? x.enderecos[0] : null;
+          st.cliente = { id: x.id, nome: x.nome, whatsapp: x.whatsapp || '', endereco: e0 && linhaDoEndereco(e0) ? e0 : null, referencia: e0?.referencia || '' };
+          st.equipamentos = st.equipamentos.map((e) => ({ ...e, aparelhoId: '' }));
+          await carregarAparelhos();
+        }
+        preenchidos.push(`Cliente: ${st.cliente.nome}`);
+      } else if (achados.length > 1) avisos.push(`Há mais de um cliente com esse nome (${achados.slice(0, 4).map((c) => c.nome).join(', ')}). Diga o nome completo.`);
+      else if (dc.nome && dc.whatsapp) {
+        st.cliente = { id: '', nome: dc.nome, whatsapp: dc.whatsapp, endereco: null, referencia: '' };
+        aparelhosDoCliente = [];
+        preenchidos.push(`Cliente novo: ${dc.nome} · ${formatarTelefone(dc.whatsapp)}`);
+      } else if (dc.nome && !st.cliente.nome) {
+        avisos.push(`Não achei ${dc.nome} nos clientes. Para orçamento de cliente novo, diga também o WhatsApp.`);
+      }
+      // Equipamento e serviços
+      if (ap.equipamento) {
+        const btus = ap.btus && BTUS_COMUNS.map(String).includes(ap.btus) ? Number(ap.btus) : null;
+        let g = st.equipamentos.findIndex((e) => normalizar(e.equipamento) === normalizar(ap.equipamento) && (e.btus ?? null) === (ehAr(ap.equipamento) ? btus : null));
+        if (g < 0) {
+          if (st.equipamentos.length >= LIMITES.equipamentos) avisos.push(`No máximo ${LIMITES.equipamentos} equipamentos por orçamento.`);
+          else {
+            st.equipamentos.push({ texto: [ap.equipamento, btus ? formatarBtus(btus) : ''].filter(Boolean).join(' · '), aparelhoId: '', equipamento: ap.equipamento, btus: ehAr(ap.equipamento) ? btus : null });
+            g = st.equipamentos.length - 1;
+          }
+        }
+        if (ap.btus && !btus && ehAr(ap.equipamento)) avisos.push(`Não tenho ${ap.btus} BTUs na lista; escolha a capacidade na tela.`);
+        if (g >= 0) {
+          preenchidos.push(`Equipamento: ${st.equipamentos[g].texto}`);
+          for (const nome of ap.servicos) {
+            if (st.itens.some((i) => i.g === g && normalizar(i.descricao) === normalizar(nome))) continue;
+            if (st.itens.length >= LIMITES.itens) { avisos.push(`No máximo ${LIMITES.itens} serviços por orçamento.`); break; }
+            const preco = precoDoServico(catalogo, ap.equipamento, nome);
+            st.itens.push({ descricao: nome, quantidade: 1, valorCentavos: Number.isInteger(preco) ? preco : 0, g });
+            preenchidos.push(`Serviço: ${nome}${Number.isInteger(preco) && preco > 0 ? ` · ${formatarReais(preco)}` : ' (sem preço cadastrado)'}`);
+          }
+        }
+      }
+      // Desconto
+      if (desconto !== null) {
+        if (desconto > totaisDoOrcamento(st.itens, 0).subtotalCentavos) avisos.push('O desconto não pode ser maior que o total dos serviços.');
+        else { st.descontoCentavos = desconto; preenchidos.push(`Desconto: ${formatarReais(desconto)}`); }
+      }
+      // Condições
+      const nomes = { validadeDias: 'Validade', garantia: 'Garantia', prazo: 'Prazo', pagamento: 'Pagamento' };
+      for (const [k, v] of Object.entries(cond)) {
+        if (k === 'validadeDias' && (v < 1 || v > 365)) { avisos.push('Validade deve ter de 1 a 365 dias.'); continue; }
+        st.condicoes = { ...st.condicoes, [k]: v };
+        preenchidos.push(`${nomes[k]}: ${v}${k === 'validadeDias' ? ' dias' : ''}`);
+      }
+      if (preenchidos.length > 0) { desenhar(); gravar(); }
+      const faltando = [];
+      if (!st.cliente.nome) { faltando.push('o cliente'); esperandoNome = true; } else esperandoNome = false;
+      if (st.equipamentos.length === 0) faltando.push('o equipamento');
+      else if (st.equipamentos.some((_, g) => !st.itens.some((i) => i.g === g))) faltando.push('o serviço');
+      if (st.itens.some((i) => !(i.valorCentavos > 0))) faltando.push('o valor dos serviços sem preço (toque no serviço)');
+      return { preenchidos, faltando, avisos };
+    },
+  });
+
+  return () => { sairDoPreenchimento(); desligarCliques(); };
 }

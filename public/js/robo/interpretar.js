@@ -227,3 +227,68 @@ export function interpretarFrase(texto, { hoje, catalogo = null } = {}) {
   }
   return dados;
 }
+
+// -----------------------------------------------------------------------------
+// Pacote 106: cadastro de cliente e orçamento
+// -----------------------------------------------------------------------------
+const PARE_CLIENTE = '(?:,|\\.|;|\\bwhats|\\btelefone\\b|\\bcelular\\b|\\bmoro\\b|\\bmora\\b|\\brua\\b|\\bavenida\\b|\\bendereco\\b|\\bendereço\\b|\\bcep\\b|\\bapelido\\b|\\bobserva|\\bbairro\\b|\\bcidade\\b|\\bdesconto\\b|\\bgarantia\\b|\\bprazo\\b|\\bpagamento\\b|\\bvalidade\\b|\\bcom\\b|\\bpara\\b|\\bpra\\b|\\bde\\s+\\d|\\d|$)';
+
+/** Nome do cliente dito por quem cadastra: "novo cliente X", "cliente X", "nome X", "cadastrar X". */
+export function interpretarNomeDoCliente(texto) {
+  const direto = interpretarNome(texto);
+  if (direto) return direto;
+  const re = new RegExp(`(?:novo cliente|cliente novo|cadastrar(?: o| a)?(?: cliente)?|nome|cliente)\\s+(?!(?:é|e|novo)\\b)([A-Za-zÀ-ÿ' ]{2,60}?)\\s*${PARE_CLIENTE}`, 'i');
+  const m = String(texto).match(re);
+  if (!m) return null;
+  const nome = m[1].trim();
+  return nome.length >= 2 ? capitalizar(nome) : null;
+}
+
+/** Tudo que a frase diz para o cadastro de cliente. */
+export function interpretarCliente(texto) {
+  const dados = {};
+  const nome = interpretarNomeDoCliente(texto); if (nome) dados.nome = nome;
+  const whatsapp = interpretarTelefone(texto); if (whatsapp) dados.whatsapp = whatsapp;
+  const endereco = interpretarEndereco(texto); if (Object.keys(endereco).length) dados.endereco = endereco;
+  const cep = String(texto).match(/\bcep\s*(?:é|e)?\s*(\d{5})[\s-]*(\d{3})\b/i);
+  if (cep) dados.cep = `${cep[1]}${cep[2]}`;
+  const apelido = String(texto).match(/\bapelido\s+(?:do endere[çc]o\s+)?(?:é\s+)?([A-Za-zÀ-ÿ' ]{2,30}?)\s*(?:,|\.|;|$|\bobserva)/i);
+  if (apelido) dados.apelido = capitalizar(apelido[1]);
+  const obs = String(texto).match(/\bobserva(?:ç|c)(?:ão|ao|ões|oes)\s*(?:é|:)?\s*(.+)$/i);
+  if (obs && obs[1].trim().length >= 2) dados.observacoes = obs[1].trim().replace(/^./, (c) => c.toUpperCase());
+  return dados;
+}
+
+/** Valor em reais dito depois de uma palavra-chave ("desconto de 50 reais", "150,50") → centavos ou null. */
+export function interpretarDesconto(texto) {
+  const m = leve(texto).match(/\bdesconto\s*(?:de|:)?\s*(?:r\$\s*)?(\d{1,6}(?:[.,]\d{1,2})?)\b/);
+  if (!m) return null;
+  const n = Number(m[1].replace(',', '.'));
+  return Number.isFinite(n) ? Math.round(n * 100) : null;
+}
+
+/** Condições do orçamento: validade (dias), garantia, prazo de execução e forma de pagamento. */
+export function interpretarCondicoes(texto) {
+  const fora = {};
+  const t = String(texto);
+  const validade = leve(t).match(/\bvalidade\s*(?:de|:)?\s*(\d{1,3})\s*dias?\b/);
+  if (validade) fora.validadeDias = Number(validade[1]);
+  const trecho = (palavra) => {
+    const m = t.match(new RegExp(`\\b${palavra}\\s*(?:de execu[çc][ãa]o\\s*)?(?:de|é|:)?\\s*([^,.;]+?)(?=\\s*(?:,|\\.|;|\\bgarantia\\b|\\bprazo\\b|\\bpagamento\\b|\\bvalidade\\b|\\bdesconto\\b|\\bobserva|$))`, 'i'));
+    return m ? m[1].trim().replace(/^./, (c) => c.toUpperCase()).slice(0, 80) : '';
+  };
+  const garantia = trecho('garantia'); if (garantia.length >= 2) fora.garantia = garantia;
+  const prazo = trecho('prazo'); if (prazo.length >= 2) fora.prazo = prazo;
+  const pagamento = trecho('pagamento'); if (pagamento.length >= 2) fora.pagamento = pagamento;
+  return fora;
+}
+
+/**
+ * Se a frase trouxe um nome COMPLETO (2+ palavras), só vale o cliente que tem todas essas palavras:
+ * "Carlos Souza" não pode virar "Carlos Menezes".
+ */
+export function filtrarPorNomeDito(achados, nomeDito) {
+  const tokens = normalizar(nomeDito || '').split(' ').filter((x) => x.length >= 3);
+  if (tokens.length < 2) return achados;
+  return achados.filter((p) => { const n = new Set(normalizar(p.nome).split(' ')); return tokens.every((t) => n.has(t)); });
+}

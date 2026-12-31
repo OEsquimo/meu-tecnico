@@ -48,3 +48,9 @@ O robô só conhece o que está na biblioteca: funcionalidade nova **não docume
 - Telas ligadas: **Agendar** do administrador (`telas/agendar.js`: cliente, dia, horário e técnico; só horários realmente livres; aparelho e serviço ficam na tela) e **pedido do cliente** (`telas/horarios-cliente.js` + `criarPassos.aplicarFala` em `_pedido-passos.js`: pedido, aparelho, serviço, dia, horário, nome, WhatsApp e endereço; a tela abre no primeiro passo que falta, ou na conferência).
 - Regras: campo em dúvida fica vazio; o robô diz o que falta; nada é salvo/enviado; o cliente NUNCA informa técnico; depois que o robô pede o nome, basta dizer o nome.
 - Para ligar uma nova tela: registre um preenchedor `{ botao, aplicar }` que devolva `{ preenchidos, faltando, avisos }` (ou `{ nada: true }`), inclua a rota em `ROTAS_PREENCHIVEIS` (`contexto.js`) e atualize a abertura.
+
+## Preencher falando: cliente novo e orçamento (Pacote 106)
+
+- **Novo cliente** (`telas/cliente-form.js`, só cadastro novo; "Editar cliente" não é preenchido por voz para não sobrescrever dados): nome, WhatsApp, rua, número, complemento, bairro, cidade, estado, CEP (só digita, não busca), apelido do endereço e observações no PRIMEIRO endereço.
+- **Orçamento** (`telas/orcamento-editar.js`, novo e edição): cliente existente (por nome) ou novo (nome + WhatsApp), equipamento com BTUs (da lista), serviços com o preço de "Tipos de serviço", desconto e condições (validade, garantia, prazo, pagamento). Serviço sem preço entra com valor 0 e o robô avisa para informar o valor na tela. Nada vai para a prévia sozinho.
+- `interpretar.js` ganhou `interpretarCliente`, `interpretarNomeDoCliente`, `interpretarDesconto`, `interpretarCondicoes` e `filtrarPorNomeDito` (um nome completo dito, como "Carlos Souza", nunca vira outro cliente só pelo primeiro nome; também vale no Agendar).

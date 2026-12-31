@@ -339,11 +339,11 @@ export const BIBLIOTECA = [
   },
   {
     id: 'robo-preencher', modulo: 'Dúvidas gerais', titulo: 'Preencher falando com o TÉCNICO BOT', tela: 'TÉCNICO BOT',
-    rotas: ['/agendar', '/horarios', '/h/:codigo'], perfis: ['visitante', 'admin'],
+    rotas: ['/agendar', '/horarios', '/h/:codigo', '/cliente/novo', '/ferramentas/orcamento/novo', '/ferramentas/orcamento/:id'], perfis: ['visitante', 'tecnico', 'admin'],
     palavras: ['preencher', 'falando', 'voz', 'microfone', 'falar', 'formulario', 'robo', 'bot', 'dados', 'automatico', 'agendar'],
     perguntas: ['posso falar para preencher', 'o robô preenche o formulário', 'como preencher falando', 'preencher por voz'],
-    resposta: 'Nesta tela o robô preenche para você. Toque no robô, depois no **microfone** (ou escreva) e diga tudo numa frase, por exemplo: “cliente Maria, amanhã às 14h, com o técnico João” (administrador) ou “meu nome é Ana, WhatsApp 81 98325 9341, moro na rua das Flores número 12, bairro Centro, cidade Recife, estado PE” (cliente). O robô só preenche o que entendeu com certeza, deixa em branco o que ficou em dúvida e diz o que falta; você pode falar ou digitar o resto. Nada é salvo nem enviado: confira a tela e toque no botão final.',
-    nota: 'Aparelho e serviço do administrador são escolhidos na tela. O cliente nunca informa técnico.',
+    resposta: 'Nesta tela o robô preenche para você. Toque no robô, depois no **microfone** (ou escreva) e diga tudo numa frase, por exemplo: “cliente Maria, amanhã às 14h, com o técnico João” (administrador) ou “meu nome é Ana, WhatsApp 81 98325 9341, moro na rua das Flores número 12, bairro Centro, cidade Recife, estado PE” (cliente). No **Novo cliente**, diga o nome, WhatsApp e endereço; no orçamento, diga cliente, equipamento, serviços, desconto e condições. O robô só preenche o que entendeu com certeza, deixa em branco o que ficou em dúvida e diz o que falta; você pode falar ou digitar o resto. Nada é salvo nem enviado: confira a tela e toque no botão final.',
+    nota: 'No Agendar, aparelho e serviço são escolhidos na tela. O cliente nunca informa técnico.',
     versao: 'p105',
   },
   {
