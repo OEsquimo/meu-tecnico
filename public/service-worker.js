@@ -11,7 +11,7 @@
    Para forçar todo mundo a baixar de novo, aumente VERSAO_CACHE.
    ========================================================================== */
 
-const VERSAO_CACHE = 'meu-tecnico-v111';
+const VERSAO_CACHE = 'meu-tecnico-v112';
 const CACHE_APP = `${VERSAO_CACHE}-app`;
 const CACHE_SDK = `${VERSAO_CACHE}-sdk`;
 
@@ -25,6 +25,7 @@ const ARQUIVOS_BASE = [
   './css/telas-clientes.css',
   './css/telas-servicos.css',
   './css/telas-admin.css',
+  './css/robo.css',
   './js/principal.js',
   './icones/icone-192.png',
   './icones/icone-512.png',

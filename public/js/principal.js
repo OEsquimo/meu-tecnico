@@ -127,6 +127,7 @@ async function abrir() {
     elAbertura.hidden = true;
     elApp.hidden = false;
     await iniciarRoteador({ raiz: document.getElementById('conteudo'), menu: document.getElementById('menu-topo') });
+    import('./robo/robo.js').then((m) => m.iniciarRobo()).catch(() => {}); // TÉCNICO BOT (se falhar, o app segue normal)
     import('./telas/barra-servico.js').then((m) => m.iniciarBarraDeServico(document.getElementById('barra-servico'))).catch(() => {});
     import('./telas/propaganda-abertura.js').then((m) => m.mostrarPropagandaDaAbertura()).catch(() => {});
   } catch (erro) {
