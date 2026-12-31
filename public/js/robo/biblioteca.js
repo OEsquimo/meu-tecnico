@@ -330,6 +330,14 @@ export const BIBLIOTECA = [
   },
   // ---------------------------------------------------------------- GERAIS
   {
+    id: 'robo-voz', modulo: 'Dúvidas gerais', titulo: 'Falar com o TÉCNICO BOT e ouvir a resposta', tela: 'TÉCNICO BOT',
+    rotas: ['/'], perfis: ['visitante', 'tecnico', 'admin'],
+    palavras: ['microfone', 'voz', 'falar', 'audio', 'ouvir', 'robo', 'bot', 'tecnico bot', 'som', 'ler'],
+    perguntas: ['como falar com o robô', 'como usar o microfone', 'como ouvir a resposta', 'o robô fala'],
+    resposta: 'Na conversa do TÉCNICO BOT, toque no **microfone** ao lado do campo e fale a pergunta; toque de novo no microfone vermelho para parar. Na primeira vez o robô mostra um aviso: a voz é transformada em texto pelo serviço de voz do celular (Google) e o Meu Técnico não guarda o áudio. O microfone precisa de internet e de permissão do navegador. Em cada resposta, o botão **Ouvir** lê a resposta em voz alta. Se preferir, digite a pergunta.',
+    versao: 'p104',
+  },
+  {
     id: 'inicio', modulo: 'Dúvidas gerais', titulo: 'Início e menu', tela: 'Início',
     rotas: ['/'], perfis: ['tecnico', 'admin'],
     palavras: ['inicio', 'menu', 'comecar', 'usar', 'app', 'aplicativo', 'telas', 'onde', 'encontrar', 'ajuda', 'como funciona'],

@@ -52,7 +52,7 @@ test('biblioteca: todo botão citado em **negrito** existe no código do app', (
   const livres = new Set(['agendar em', 'início', 'ferramentas', 'concluídos', 'conta', 'meus serviços', 'quando', 'cliente', 'aparelhos e serviços', 'aparelhos', 'agendamentos e serviços', 'endereço', 'dados do cliente', 'quero agendar um serviço', 'quero um orçamento',
     'resumo', 'planos', 'contas', 'pedidos', 'prestadores', 'propaganda', 'oportunidades', 'agendado', 'a receber', 'recebido', 'custo', 'lucro', 'hoje', 'semana', 'mês', 'ano', 'em aberto', 'aprovados', 'perdidos', 'todos', 'meus dados',
     'equipe', 'funcionário', 'serviços', 'clientes', 'financeiro', 'agenda', 'administrativa', 'backup', 'configurações', 'meu plano', 'desempenho', 'tipos de serviço', 'horário de funcionamento', 'orçamento', 'enviar horários ao cliente',
-    'calculadora de btus', 'superaquecimento e sub-resfriamento', 'ajuda técnico', 'conversor de unidades', 'pressão', 'temperatura', 'capacidade', 'mudar serviço', 'concluir serviço', 'iniciar serviço', 'novo cliente', 'cancelar', 'whatsapp',
+    'microfone', 'ouvir', 'calculadora de btus', 'superaquecimento e sub-resfriamento', 'ajuda técnico', 'conversor de unidades', 'pressão', 'temperatura', 'capacidade', 'mudar serviço', 'concluir serviço', 'iniciar serviço', 'novo cliente', 'cancelar', 'whatsapp',
     'folgas da equipe', 'concluídos sem valor', 'minha conta', 'esperando conclusão', 'retornos', 'pedido do cliente', 'escolher dia e horário', 'termos de uso', 'privacidade', 'entrar', 'agendamento', 'serviços concluídos',
     'salvar uma cópia', 'restaurar de um arquivo', 'qual serviço?', 'conferir o pedido', 'o que foi feito?', 'novo funcionário', 'painel do dono']);
   for (const e of BIBLIOTECA) {
@@ -113,6 +113,7 @@ test('busca: assuntos principais', () => {
     ['como fazer um orçamento', 'orcamento'],
     ['como ver os serviços de hoje na agenda', 'agenda-ver'],
     ['como trocar a senha', 'conta'],
+    ['como usar o microfone para falar com o robô', 'robo-voz'],
   ];
   for (const [p, id] of casos) assert.equal(resp(p), id, p);
 });
@@ -152,4 +153,56 @@ test('sugestões: perguntas da tela atual, só do perfil', () => {
   const v = sugestoesDaRota('/horarios', VISITANTE);
   assert.ok(v.length > 0);
   assert.ok(!v.some((x) => /financeiro|backup/i.test(x)));
+});
+
+// ------------------------------------------------------------------ voz (Pacote 104)
+import { textoParaFalar, mensagemDeErroDeVoz, suportaReconhecimento, suportaFala, ouvir, falar } from '../../public/js/robo/voz.js';
+
+test('voz: texto lido em voz alta (sem ** e com passos numerados)', () => {
+  const t = textoParaFalar({ texto: 'Para agendar:', passos: ['Toque em **Agenda**.', 'Escolha o **dia**'], nota: 'Só o administrador agenda.', tela: 'Agendar serviço' });
+  assert.equal(t, 'Para agendar: Passo 1. Toque em Agenda. Passo 2. Escolha o dia. Só o administrador agenda.');
+  assert.ok(!t.includes('**') && !t.includes('Tela:'));
+  assert.equal(textoParaFalar({ titulo: 'Olá! Vamos agendar 👋', texto: 'Me diga:', linhas: ['**Cliente**', '**Dia** e **horário**'] }), 'Olá! Vamos agendar. Me diga: Cliente. Dia e horário.');
+});
+
+test('voz: mensagens de erro compreensíveis', () => {
+  assert.match(mensagemDeErroDeVoz('network'), /precisa de internet/);
+  assert.match(mensagemDeErroDeVoz('qualquer', false), /precisa de internet/);
+  assert.match(mensagemDeErroDeVoz('not-allowed'), /Permita o microfone/);
+  assert.match(mensagemDeErroDeVoz('no-speech'), /Não ouvi nada/);
+  assert.match(mensagemDeErroDeVoz('audio-capture'), /Não encontrei um microfone/);
+  assert.match(mensagemDeErroDeVoz('xyz'), /Não consegui entender/);
+});
+
+test('voz: sem suporte do navegador, nada quebra', () => {
+  assert.equal(suportaReconhecimento({}), false);
+  assert.equal(suportaFala({}), false);
+  assert.equal(ouvir({}, {}), null);
+  assert.equal(falar('oi', {}, {}), null);
+});
+
+test('voz: reconhecimento entrega parcial, final e fim; erro não vira pergunta', () => {
+  class Falso {
+    start() { Falso.ultimo = this; }
+    stop() { this.onend(); }
+  }
+  const janela = { webkitSpeechRecognition: Falso };
+  const eventos = [];
+  ouvir({ onParcial: (t) => eventos.push(['parcial', t]), onFinal: (t) => eventos.push(['final', t]), onFim: () => eventos.push(['fim']), onErro: (c) => eventos.push(['erro', c]) }, janela);
+  const r = Falso.ultimo;
+  assert.equal(r.lang, 'pt-BR');
+  r.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'como agendar' }], { isFinal: false })] });
+  r.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'como agendar um serviço' }], { isFinal: true })] });
+  r.onend();
+  assert.deepEqual(eventos, [['parcial', 'como agendar'], ['parcial', 'como agendar um serviço'], ['final', 'como agendar um serviço'], ['fim']]);
+
+  const e2 = [];
+  ouvir({ onFinal: (t) => e2.push(['final', t]), onFim: () => e2.push(['fim']), onErro: (c) => e2.push(['erro', c]) }, janela);
+  const r2 = Falso.ultimo; r2.onerror({ error: 'network' }); r2.onend();
+  assert.deepEqual(e2, [['erro', 'network'], ['fim']]);
+
+  const e3 = [];
+  ouvir({ onFinal: (t) => e3.push(['final', t]), onFim: () => e3.push(['fim']), onErro: (c) => e3.push(['erro', c]) }, janela);
+  Falso.ultimo.onend(); // não falou nada
+  assert.deepEqual(e3, [['erro', 'no-speech'], ['fim']]);
 });
