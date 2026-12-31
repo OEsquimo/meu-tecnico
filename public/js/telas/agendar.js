@@ -55,7 +55,7 @@ import { normalizarWhatsappBR } from '../dominio/telefone.js';
 import { STATUS, chaveDoAgendamento, tecnicosDoServico, nomesDosTecnicos, linhasEditaveis } from '../dominio/servicos.js';
 import { diaDeVolta, carregarEstilos, contextoDoUsuario, mostrarErroComTentar, mostrarNaoEncontrado, oferecerAviso } from './servicos-comum.js';
 import { registrarPreenchedor } from '../robo/preenchimento.js';
-import { interpretarFrase, acharPessoas, trechoDoTecnico, semTrechoDoTecnico } from '../robo/interpretar.js';
+import { interpretarFrase, acharPessoas, filtrarPorNomeDito, interpretarNomeDoCliente, trechoDoTecnico, semTrechoDoTecnico } from '../robo/interpretar.js';
 import { horariosLivresDoDia } from '../dominio/disponibilidade.js';
 import { abrirSeletorDeHorario } from './seletor-horario.js';
 import { expedienteDaEmpresa, regrasDaEmpresa } from '../dominio/expediente.js';
@@ -1255,7 +1255,8 @@ export default async function montar(ctx) {
         const preenchidos = [];
         const avisos = [];
         const trechoTec = trechoDoTecnico(frase);
-        const cli = acharPessoas(semTrechoDoTecnico(frase), todosClientes.map((c) => ({ id: c.id, nome: c.nome })));
+        const fraseCliente = semTrechoDoTecnico(frase);
+        const cli = { achados: filtrarPorNomeDito(acharPessoas(fraseCliente, todosClientes.map((c) => ({ id: c.id, nome: c.nome }))).achados, interpretarNomeDoCliente(fraseCliente)) };
         const tec = trechoTec ? acharPessoas(trechoTec, tecnicos.map((t) => ({ id: t.uid, nome: t.nome }))) : { achados: [] };
         if (!d.data && !d.hora && cli.achados.length === 0 && tec.achados.length === 0 && !trechoTec) return { nada: true };
         if (cli.achados.length === 1) {

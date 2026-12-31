@@ -29,6 +29,8 @@ import { formatarTelefone, mascararTelefoneDigitando, normalizarWhatsappBR, some
 import { formatarCEP, novoEndereco } from '../dominio/endereco.js';
 import { lerPedidoDaConsulta, pedidoNaConsulta } from '../dominio/link-horarios.js';
 import { acharClientesParecidos, textoDoAvisoDeCliente } from '../dominio/duplicidade.js';
+import { registrarPreenchedor } from '../robo/preenchimento.js';
+import { interpretarCliente, ehPergunta } from '../robo/interpretar.js';
 import { telaDeErro } from './clientes-comum.js';
 import { guardarRascunho, lerRascunho, apagarRascunho, enderecoDoRascunho } from '../dominio/rascunho-cliente.js';
 
@@ -465,5 +467,56 @@ export default async function montar({ raiz, params, consulta, sessao, ir, volta
     });
   });
 
-  return () => { desligarCliques(); desligarRascunho(); };
+
+  // Pacote 106: o TÉCNICO BOT preenche o cadastro de cliente NOVO a partir de uma frase (nome, WhatsApp, endereço, CEP, apelido,
+  // observações). Só o que a frase diz com clareza; nada é salvo (a pessoa confere e toca em "Cadastrar cliente").
+  let esperandoNome = false;
+  let sairDoPreenchimento = () => {};
+  if (!editando) {
+    sairDoPreenchimento = registrarPreenchedor({
+      botao: '**Cadastrar cliente**',
+      async aplicar(frase) {
+        const d = interpretarCliente(frase);
+        if (esperandoNome && Object.keys(d).length === 0 && /^[A-Za-zÀ-ÿ' ]+$/.test(frase.trim()) && frase.trim().split(/\s+/).length <= 5 && !ehPergunta(frase)) {
+          d.nome = frase.trim().split(/\s+/).map((x) => x.charAt(0).toUpperCase() + x.slice(1).toLowerCase()).join(' ');
+        }
+        if (Object.keys(d).length === 0) return { nada: true };
+        const preenchidos = [];
+        const colocar = (nome, valor) => {
+          const c = form.elements[nome];
+          if (!c || !valor) return false;
+          c.value = valor;
+          c.dispatchEvent(new Event('input', { bubbles: true }));
+          return true;
+        };
+        const n = blocos()[0]?.dataset.blocoEndereco;
+        if (d.nome && colocar('nome', d.nome)) preenchidos.push(`Nome: ${d.nome}`);
+        if (d.whatsapp && colocar('whatsapp', formatarTelefone(d.whatsapp))) preenchidos.push(`WhatsApp: ${formatarTelefone(d.whatsapp)}`);
+        const e = d.endereco || {};
+        const partes = [];
+        for (const k of ['rua', 'numero', 'complemento', 'bairro', 'cidade']) if (e[k] && colocar(`end${n}_${k}`, e[k])) partes.push(e[k]);
+        if (e.uf) {
+          const sel = form.elements[`end${n}_uf`];
+          if (sel && [...sel.options].some((o) => o.value === e.uf)) { sel.value = e.uf; partes.push(e.uf); }
+        }
+        if (partes.length) preenchidos.push(`Endereço: ${[e.rua && `${e.rua}${e.numero ? `, ${e.numero}` : ''}`, e.complemento, e.bairro, e.cidade, e.uf].filter(Boolean).join(' · ')}`);
+        if (d.cep && colocar(`end${n}_cep`, formatarCEP(d.cep))) preenchidos.push(`CEP: ${formatarCEP(d.cep)}`);
+        if (d.apelido && colocar(`end${n}_apelido`, d.apelido)) preenchidos.push(`Apelido do endereço: ${d.apelido}`);
+        if (d.observacoes) {
+          const atual = form.elements.observacoes.value.trim();
+          if (colocar('observacoes', atual ? `${atual}; ${d.observacoes}` : d.observacoes)) preenchidos.push(`Observações: ${d.observacoes}`);
+        }
+        const faltando = [];
+        if (!form.elements.nome.value.trim()) faltando.push('o nome');
+        if (!form.elements.whatsapp.value.trim()) faltando.push('o WhatsApp');
+        if (!form.elements[`end${n}_rua`].value.trim()) faltando.push('a rua');
+        if (!form.elements[`end${n}_numero`].value.trim()) faltando.push('o número (ou S/N)');
+        if (!form.elements[`end${n}_cidade`].value.trim()) faltando.push('a cidade');
+        esperandoNome = faltando.includes('o nome');
+        return { preenchidos, faltando, avisos: [] };
+      },
+    });
+  }
+
+  return () => { sairDoPreenchimento(); desligarCliques(); desligarRascunho(); };
 }

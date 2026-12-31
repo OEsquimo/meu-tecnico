@@ -114,3 +114,41 @@ test('frase completa do cliente', () => {
   assert.equal(d.endereco.cidade, 'Recife');
   assert.equal(d.endereco.numero, '12');
 });
+
+import { interpretarNomeDoCliente, interpretarCliente, interpretarDesconto, interpretarCondicoes } from '../../public/js/robo/interpretar.js';
+
+test('cadastro de cliente por frase', () => {
+  assert.equal(interpretarNomeDoCliente('novo cliente Maria Souza whatsapp 81 98325 9341'), 'Maria Souza');
+  assert.equal(interpretarNomeDoCliente('cliente José da Silva, mora na rua das flores'), 'José da Silva');
+  assert.equal(interpretarNomeDoCliente('o nome é Ana Lima'), 'Ana Lima');
+  assert.equal(interpretarNomeDoCliente('amanhã às 14h'), null);
+  const d = interpretarCliente('novo cliente Maria Souza, whatsapp 81 98325 9341, rua das flores número 12, bairro centro, cidade recife, estado PE, cep 50000 000, apelido casa, observação portão azul e cachorro');
+  assert.equal(d.nome, 'Maria Souza');
+  assert.equal(d.whatsapp, '81983259341');
+  assert.equal(d.endereco.rua, 'Rua das Flores');
+  assert.equal(d.endereco.uf, 'PE');
+  assert.equal(d.cep, '50000000');
+  assert.equal(d.apelido, 'Casa');
+  assert.equal(d.observacoes, 'Portão azul e cachorro');
+});
+
+test('desconto e condições do orçamento', () => {
+  assert.equal(interpretarDesconto('desconto de 50 reais'), 5000);
+  assert.equal(interpretarDesconto('desconto 12,50'), 1250);
+  assert.equal(interpretarDesconto('sem desconto algum'), null);
+  const c = interpretarCondicoes('validade de 15 dias, garantia de 90 dias, prazo de execução 2 dias, pagamento em 3 vezes no cartão');
+  assert.equal(c.validadeDias, 15);
+  assert.equal(c.garantia, '90 dias');
+  assert.equal(c.prazo, '2 dias');
+  assert.equal(c.pagamento, 'Em 3 vezes no cartão');
+  assert.deepEqual(interpretarCondicoes('amanhã'), {});
+});
+
+import { filtrarPorNomeDito } from '../../public/js/robo/interpretar.js';
+test('nome completo dito não vira outro cliente com o mesmo primeiro nome', () => {
+  const lista = [{ id: 1, nome: 'Carlos Menezes' }, { id: 2, nome: 'Carlos Souza' }];
+  assert.deepEqual(filtrarPorNomeDito(lista, 'Carlos Souza').map((x) => x.id), [2]);
+  assert.deepEqual(filtrarPorNomeDito([lista[0]], 'Carlos Souza'), []);
+  assert.deepEqual(filtrarPorNomeDito(lista, 'Carlos').map((x) => x.id), [1, 2], 'um nome só: não filtra');
+  assert.deepEqual(filtrarPorNomeDito(lista, null).length, 2);
+});
