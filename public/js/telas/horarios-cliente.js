@@ -33,6 +33,8 @@ import {
 import { CATALOGO_PADRAO, decodificarCatalogo, ACESSOS, orcamentoDoPedido } from '../dominio/catalogo-servicos.js';
 import { formatarReais } from '../dominio/dinheiro.js';
 import { carregarEstilos, mostrarErroComTentar } from './servicos-comum.js';
+import { registrarPreenchedor } from '../robo/preenchimento.js';
+import { interpretarFrase, ehPergunta } from '../robo/interpretar.js';
 import { lerLinkCurto, linkDoPedidoParaEnviar } from '../servicos/links-curtos.js';
 
 const ROTULOS_PERIODO = { manha: 'Manhã', tarde: 'Tarde' };
@@ -257,6 +259,66 @@ export default async function montar(ctx) {
   passos.iniciar();
   const desligarCampos = passos.ligar();
 
+  // Pacote 105: o TÉCNICO BOT preenche este pedido a partir de uma frase. Só o que a frase diz com clareza; nada é enviado
+  // e o técnico NUNCA é perguntado nem preenchido aqui (o cliente não sabe quem é).
+  let esperandoNome = false;
+  const sairDoPreenchimento = registrarPreenchedor({
+    botao: '**Enviar pedido**',
+    async aplicar(frase) {
+      const d = interpretarFrase(frase, { hoje, catalogo });
+      const palavras = String(frase).trim().split(/\s+/);
+      if (esperandoNome && Object.keys(d).length === 0 && palavras.length <= 5 && /^[A-Za-zÀ-ÿ' ]+$/.test(frase.trim()) && !ehPergunta(frase)) {
+        d.nome = frase.trim().split(/\s+/).map((x) => x.charAt(0).toUpperCase() + x.slice(1).toLowerCase()).join(' ');
+      }
+      if (Object.keys(d).length === 0) return { nada: true };
+      const preenchidos = [];
+      const avisos = [];
+      const valoresNovos = {};
+      let finalidadeNova = null;
+      if (d.finalidade && !modoDono && pedeAparelhos) { finalidadeNova = d.finalidade; preenchidos.push(`Pedido: ${d.finalidade === 'orcamento' ? 'orçamento' : 'agendar um serviço'}`); }
+      const ap = d.aparelho;
+      if (ap && pedeAparelhos) {
+        preenchidos.push(`Aparelho: ${ap.equipamento}${ap.btus ? ` · ${new Intl.NumberFormat('pt-BR').format(Number(ap.btus))} BTUs` : ''}`);
+        if (ap.servicos.length) preenchidos.push(`Serviço: ${ap.servicos.join(', ')}`);
+      }
+      const orcamentoAgora = (finalidadeNova || passos.estado().finalidade) === 'orcamento';
+      if (!modoDono && !orcamentoAgora && (d.data || d.hora)) {
+        if (d.data) {
+          if (diasComHorario.has(d.data)) {
+            if (dia !== d.data) { dia = d.data; hora = ''; }
+            const [a, m] = d.data.split('-').map(Number); ano = a; mes = m - 1;
+            preenchidos.push(`Dia: ${formatarDiaExtenso(d.data)}`);
+          } else avisos.push(`${formatarDiaExtenso(d.data)} não tem horário livre.`);
+        }
+        if (d.hora) {
+          if (!dia) avisos.push('Para o horário, diga também o dia.');
+          else if ((diasComHorario.get(dia) || []).includes(d.hora)) { hora = d.hora; preenchidos.push(`Horário: ${d.hora}`); }
+          else avisos.push(`${d.hora} não está livre em ${formatarDiaExtenso(dia)}. Livres: ${(diasComHorario.get(dia) || []).slice(0, 8).join(', ')}.`);
+        }
+      }
+      if (d.nome) { valoresNovos.nome = d.nome; preenchidos.push(`Nome: ${d.nome}`); }
+      if (d.whatsapp) { valoresNovos.whatsapp = d.whatsapp; preenchidos.push(`WhatsApp: ${formatarTelefone(d.whatsapp)}`); }
+      if (d.endereco) {
+        Object.assign(valoresNovos, d.endereco);
+        const e = d.endereco;
+        preenchidos.push(`Endereço: ${[e.rua && `${e.rua}${e.numero ? `, ${e.numero}` : ''}`, e.bairro, e.cidade, e.uf].filter(Boolean).join(' · ')}`);
+      }
+      passos.aplicarFala({ finalidade: finalidadeNova, aparelho: ap && pedeAparelhos ? ap : null, valores: valoresNovos });
+      const { blocos: bl, valores: v, finalidade: fin } = passos.estado();
+      const atual = { ...v, ...passos.valoresAtuais() };
+      const faltando = [];
+      if (pedeAparelhos && !modoDono && !fin) faltando.push('se é agendamento ou orçamento');
+      if (pedeAparelhos && !bl[0].equipamento) faltando.push('o aparelho');
+      else if (pedeAparelhos && bl[0].servicos.length === 0) faltando.push('o serviço');
+      if (!modoDono && fin !== 'orcamento') { if (!dia) faltando.push('o dia'); if (dia && !hora) faltando.push('o horário'); }
+      if (!atual.nome) faltando.push('seu nome');
+      if (!atual.whatsapp) faltando.push('seu WhatsApp');
+      if (!(atual.rua && atual.numero && atual.bairro && atual.cidade && atual.uf)) faltando.push('o endereço (rua, número, bairro, cidade e estado)');
+      esperandoNome = faltando.includes('seu nome');
+      return { preenchidos, faltando, avisos };
+    },
+  });
+
   const desligar = aoClicar(raiz, {
     ...passos.acoes,
     mes: (el) => {
@@ -286,7 +348,7 @@ export default async function montar(ctx) {
     recomecar: () => ctx.recarregar(),
     mudar: () => ctx.recarregar(),
   });
-  return () => { desligar(); desligarCampos(); };
+  return () => { desligar(); desligarCampos(); sairDoPreenchimento(); };
 }
 
 /** Nome da empresa no alto da página (a página não tem menu). */

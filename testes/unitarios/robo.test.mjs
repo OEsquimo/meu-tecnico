@@ -206,3 +206,8 @@ test('voz: reconhecimento entrega parcial, final e fim; erro não vira pergunta'
   Falso.ultimo.onend(); // não falou nada
   assert.deepEqual(e3, [['erro', 'no-speech'], ['fim']]);
 });
+
+test('biblioteca: preencher falando é achado nas telas de formulário', () => {
+  const r = perguntar('posso falar para preencher o formulário', { perfis: new Set(['admin']), rota: '/agendar', textoDaTela: '' });
+  assert.equal(r?.entrada.id, 'robo-preencher');
+});

@@ -135,7 +135,7 @@ with sync_playwright() as p:
     print("Balão de ajuda nas telas com formulário")
     a.evaluate("sessionStorage.clear()")
     ir(a, "/agendar", 2200)
-    ok(a.locator("#robo-balao").is_visible() and "Precisa de ajuda nesta tela?" in a.inner_text("#robo-balao"), "balão aparece na tela de formulário")
+    ok(a.locator("#robo-balao").is_visible() and "Posso preencher falando" in a.inner_text("#robo-balao"), "balão aparece na tela de formulário")
     ir(a, "/agenda", 1500); ir(a, "/agendar", 2000)
     ok(a.locator("#robo-balao").is_hidden(), "o balão não volta na mesma sessão")
 
