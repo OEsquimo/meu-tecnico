@@ -848,3 +848,9 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - Precisa de internet; sem internet o robô avisa e pede para digitar.
 - Respostas escritas por padrão, com botão 🔊 Ouvir para ler em voz alta.
 - Nada é salvo por voz; preenchimento de formulários falando fica para o Pacote 105.
+
+## Pacote 105 — TÉCNICO BOT preenche falando
+
+- Agendar (administrador): a frase preenche cliente, dia, horário e técnico, só com horário realmente livre; aparelho e serviço continuam na tela. O administrador confere e toca em Agendar.
+- Pedido do cliente (link): a frase preenche pedido (agendar/orçamento), aparelho, serviço, dia, horário, nome, WhatsApp e endereço. O cliente nunca informa técnico. Nada é enviado até tocar em Enviar pedido.
+- Em dúvida, o campo fica vazio e o robô diz o que falta (por voz ou texto). Perguntas continuam indo para a biblioteca.

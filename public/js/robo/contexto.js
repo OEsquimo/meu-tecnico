@@ -20,13 +20,15 @@ export function textoDaTela(raiz = document.getElementById('conteudo')) {
 }
 
 /** Telas com formulário: nelas o robô mostra o balão de ajuda uma vez por sessão. */
+/** Telas em que o robô preenche falando (Pacote 105). */
+export const ROTAS_PREENCHIVEIS = ['/agendar', '/horarios', '/h/:codigo'];
 export const ROTAS_COM_FORMULARIO = ['/agendar', '/horarios', '/h/:codigo', '/cliente/novo', '/cliente/:id/editar', '/concluir/:id'];
 
 // Mensagens de abertura guiadas (o que o usuário precisa fazer nesta tela).
 // Os nomes de campos são os da tela real; mudou a tela, revise aqui (docs/TECNICO-BOT.md).
 const ABERTURAS = {
-  '/agendar': { titulo: 'Vamos agendar um serviço 👋', pede: ['**Cliente**', '**Aparelho** e **serviço** (opcional)', '**Dia** e **horário**', '**Técnico** (aparecem os livres)'], fim: 'Se faltar algo, o app avisa junto do item.' },
-  '/horarios': { titulo: 'Vou ajudar no seu pedido 👋', pede: ['O que você precisa (**agendar um serviço** ou **orçamento**)', '**Aparelho** e **serviço**', '**Dia** e **horário**', '**Nome**, **WhatsApp** e **endereço**'], fim: 'Antes de enviar, você confere tudo. Não precisa escolher técnico.' },
+  '/agendar': { titulo: 'Vamos agendar um serviço 👋', pede: ['**Cliente**', '**Aparelho** e **serviço** (opcional)', '**Dia** e **horário**', '**Técnico** (aparecem os livres)'], fim: 'Posso preencher falando: diga, por exemplo, **cliente Maria, amanhã às 14h, com o técnico João**. Aparelho e serviço você escolhe na tela. Nada é salvo até você tocar em **Agendar**.' },
+  '/horarios': { titulo: 'Vou ajudar no seu pedido 👋', pede: ['O que você precisa (**agendar um serviço** ou **orçamento**)', '**Aparelho** e **serviço**', '**Dia** e **horário**', '**Nome**, **WhatsApp** e **endereço**'], fim: 'Posso preencher falando: diga, por exemplo, **quero agendar amanhã às 14h, meu nome é Ana, WhatsApp 81 98325 9341, moro na rua das Flores número 12, bairro Centro, cidade Recife, estado PE**. O que faltar eu pergunto. Antes de enviar, você confere tudo. Não precisa escolher técnico.' },
   '/h/:codigo': 'mesma:/horarios',
   '/cliente/novo': { titulo: 'Vamos cadastrar um cliente 👋', pede: ['**Dados do cliente** (nome e WhatsApp)', '**Endereço**'], fim: 'Dá para usar **Buscar** (CEP) ou **Pegar minha localização**.' },
   '/concluir/:id': { titulo: 'Vamos concluir o serviço 👋', pede: ['O **valor pago**', 'Se precisar, **+ Adicionar cobrança**', 'Quando gerar retorno, em quantos meses o cliente volta'], fim: '**O que foi feito?** é opcional.' },

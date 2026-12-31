@@ -54,6 +54,9 @@ import { abrirConfirmarPedido } from './confirmar-pedido.js';
 import { normalizarWhatsappBR } from '../dominio/telefone.js';
 import { STATUS, chaveDoAgendamento, tecnicosDoServico, nomesDosTecnicos, linhasEditaveis } from '../dominio/servicos.js';
 import { diaDeVolta, carregarEstilos, contextoDoUsuario, mostrarErroComTentar, mostrarNaoEncontrado, oferecerAviso } from './servicos-comum.js';
+import { registrarPreenchedor } from '../robo/preenchimento.js';
+import { interpretarFrase, acharPessoas, trechoDoTecnico, semTrechoDoTecnico } from '../robo/interpretar.js';
+import { horariosLivresDoDia } from '../dominio/disponibilidade.js';
 import { abrirSeletorDeHorario } from './seletor-horario.js';
 import { expedienteDaEmpresa, regrasDaEmpresa } from '../dominio/expediente.js';
 import {
@@ -1240,6 +1243,78 @@ export default async function montar(ctx) {
     }
   }
 
+
+  // Pacote 105: o TÉCNICO BOT preenche o agendamento novo a partir de uma frase (cliente, dia, horário e técnico).
+  // Só o que a frase diz com clareza e que está livre; nada é salvo (a pessoa confere e toca em "Agendar").
+  let sairDoPreenchimento = () => {};
+  if (!editando && !modoServico()) {
+    sairDoPreenchimento = registrarPreenchedor({
+      botao: '**Agendar**',
+      async aplicar(frase) {
+        const d = interpretarFrase(frase, { hoje: hojeDaTela });
+        const preenchidos = [];
+        const avisos = [];
+        const trechoTec = trechoDoTecnico(frase);
+        const cli = acharPessoas(semTrechoDoTecnico(frase), todosClientes.map((c) => ({ id: c.id, nome: c.nome })));
+        const tec = trechoTec ? acharPessoas(trechoTec, tecnicos.map((t) => ({ id: t.uid, nome: t.nome }))) : { achados: [] };
+        if (!d.data && !d.hora && cli.achados.length === 0 && tec.achados.length === 0 && !trechoTec) return { nada: true };
+        if (cli.achados.length === 1) {
+          if (estado.cliente?.id !== cli.achados[0].id) await escolherCliente(cli.achados[0].id);
+          preenchidos.push(`Cliente: ${estado.cliente.nome}`);
+        } else if (cli.achados.length > 1) avisos.push(`Há mais de um cliente com esse nome (${cli.achados.slice(0, 4).map((c) => c.nome).join(', ')}). Diga o nome completo.`);
+        if (trechoTec && tec.achados.length > 1) avisos.push(`Há mais de um técnico com esse nome (${tec.achados.map((t) => t.nome).join(', ')}). Diga o nome completo.`);
+        else if (trechoTec && tec.achados.length === 0) avisos.push('Não achei esse técnico na equipe.');
+        if (d.data || d.hora) {
+          const dia = d.data || estado.data;
+          if (!dia) avisos.push('Para o horário, diga também o dia.');
+          else if (dia < hojeDaTela) avisos.push('Esse dia já passou.');
+          else {
+            const base = new Date(`${dia}T12:00:00`);
+            const lista = await listarOcupacao({ de: new Date(base.getTime() - 36 * 3600000), ate: new Date(base.getTime() + 36 * 3600000) });
+            const livres = horariosLivresDoDia({
+              expediente: expedienteDaEmpresa(sessao.empresa), iso: dia, duracaoMin: duracaoNecessaria(estado, tiposPorId()),
+              tecnicos, agendados: lista, regras: regrasDaEmpresa(sessao.empresa),
+            });
+            const horaPedida = d.hora || (d.data ? '' : estado.hora);
+            const pedidoTec = tec.achados.length === 1 ? tec.achados[0].id : '';
+            const nomeDia = formatarDiaExtenso(dia);
+            if (livres.length === 0) avisos.push(`${nomeDia} não tem horário livre.`);
+            else if (!horaPedida) {
+              estado.data = dia; estado.hora = ''; estado.tecnicoUids = []; diaDestaque = dia;
+              preenchidos.push(`Dia: ${nomeDia}`);
+              avisos.push(`Horários livres: ${livres.slice(0, 8).map((l) => l.hora).join(', ')}.`);
+            } else {
+              const slot = livres.find((l) => l.hora === horaPedida);
+              if (!slot) avisos.push(`${horaPedida} não está livre em ${nomeDia}. Livres: ${livres.slice(0, 8).map((l) => l.hora).join(', ')}.`);
+              else if (pedidoTec && !slot.tecnicos.some((t) => t.uid === pedidoTec)) avisos.push(`${tec.achados[0].nome} está ocupado às ${horaPedida}. Escolha outro horário ou outro técnico.`);
+              else {
+                const escolhido = pedidoTec || (estado.tecnicoUids.find((u) => slot.tecnicos.some((t) => t.uid === u)))
+                  || escolherTecnicoEquilibrado({ livres: slot.tecnicos, agendados: lista, iso: dia })?.uid || slot.tecnicos[0].uid;
+                estado.data = dia; estado.hora = horaPedida; estado.tecnicoUids = [escolhido]; diaDestaque = dia;
+                preenchidos.push(`Dia: ${nomeDia}`, `Horário: ${horaPedida}`);
+                if (pedidoTec) preenchidos.push(`Técnico: ${tec.achados[0].nome}`);
+              }
+            }
+            if (estado.data) { calAno = Number(estado.data.slice(0, 4)); calMes = Number(estado.data.slice(5, 7)) - 1; }
+          }
+        } else if (tec.achados.length === 1) {
+          estado.tecnicoUids = [tec.achados[0].id];
+          preenchidos.push(`Técnico: ${tec.achados[0].nome}`);
+        }
+        if (preenchidos.length > 0) {
+          sincronizarTecnicos();
+          try { await carregarOcupacao({ avisar: false }); } catch { /* segue com a lista antiga */ }
+          if (ctx.ativo()) { redesenharTudo(); carregarMesDoCalendario().catch(() => {}); }
+        }
+        const faltando = [];
+        if (!estado.cliente) faltando.push('o cliente');
+        if (!estado.data) faltando.push('o dia');
+        else if (!estado.hora) faltando.push('o horário');
+        return { preenchidos, faltando, avisos };
+      },
+    });
+  }
+
   await carregar();
-  return limparLigacoes;
+  return () => { sairDoPreenchimento(); limparLigacoes(); };
 }

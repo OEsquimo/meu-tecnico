@@ -10,8 +10,10 @@
 import { sessao, aoMudarSessao } from '../nucleo/sessao.js';
 import { BIBLIOTECA, TEXTO_SEM_RESPOSTA } from './biblioteca.js';
 import { perguntar, perfisDoUsuario, sugestoesDaRota } from './busca.js';
-import { rotaAtual, textoDaTela, mensagemDeAbertura, ROTAS_COM_FORMULARIO } from './contexto.js';
+import { rotaAtual, textoDaTela, mensagemDeAbertura, ROTAS_COM_FORMULARIO, ROTAS_PREENCHIVEIS } from './contexto.js';
 import { CHAVE_POSICAO, CHAVE_CONVERSA, CHAVE_BALAO, CHAVE_AVISO_VOZ, destinoDasDuvidas, linkDaDuvida } from './configuracao.js';
+import { preenchedorAtual, mensagemDoPreenchimento } from './preenchimento.js';
+import { ehPergunta } from './interpretar.js';
 import { suportaReconhecimento, suportaFala, textoParaFalar, mensagemDeErroDeVoz, ouvir, falar, pararDeFalar } from './voz.js';
 
 const TAMANHO = 52; // px do botão
@@ -186,6 +188,7 @@ function talvezMostrarBalao() {
   const vistos = lerJSON(sessionStorage, CHAVE_BALAO, []);
   if (vistos.includes(padrao)) return;
   gravarJSON(sessionStorage, CHAVE_BALAO, [...vistos, padrao]);
+  el.balao.textContent = ROTAS_PREENCHIVEIS.includes(padrao) ? 'Posso preencher falando' : 'Precisa de ajuda nesta tela?';
   el.balao.hidden = false;
   aplicarPosicao();
   clearTimeout(temporizadorBalao);
@@ -260,12 +263,22 @@ function abertura() {
   conversa = [{ de: 'bot', titulo: a.titulo, texto: a.intro, linhas: a.linhas, fim: a.fim }];
 }
 
-function responder(pergunta) {
+async function responder(pergunta) {
   const texto = String(pergunta || '').trim();
   if (!texto) return;
   pararLeitura();
   conversa.push({ de: 'eu', texto });
   const r = rotaAtual();
+  const preenchedor = preenchedorAtual();
+  if (preenchedor && !ehPergunta(texto)) {
+    let res = null;
+    try { res = await preenchedor.aplicar(texto); } catch (erro) { console.error('[robo] não consegui preencher:', erro); res = null; }
+    if (res && !res.nada) {
+      conversa.push(mensagemDoPreenchimento(res, { nomeDoBotao: preenchedor.botao }));
+      salvarConversa(); redesenharConversa();
+      return;
+    }
+  }
   const achou = perguntar(texto, { perfis: perfisDoUsuario(sessao), rota: r.padrao, textoDaTela: textoDaTela() });
   if (achou) {
     const e = achou.entrada;

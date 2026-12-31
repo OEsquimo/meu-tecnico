@@ -348,6 +348,44 @@ export function criarPassos(cfg) {
 
   function ir(p) { passo = p; desenhar(); }
 
+  // ------------------------------------------------------------------ Pacote 105: o robô preenche falando
+  /** Primeiro passo ainda incompleto (ou null se o pedido já está completo). */
+  function primeiroPassoIncompleto() {
+    if (pedeFinalidade && !finalidade) return { t: 'fn', i: 0 };
+    for (const p of sequencia()) {
+      if (p.t === 'eq' && faltaNoEquipamento(blocos[p.i])) return p;
+      if (p.t === 'sv' && faltaNosServicos(blocos[p.i])) return p;
+      if (p.t === 'qd' && !quando.valido()) return p;
+      if (p.t === 'dd' && !validarPedidoDoCliente({ ...valores, lat: coordenadas?.lat, lng: coordenadas?.lng }).valido) return p;
+    }
+    return null;
+  }
+  /**
+   * Aplica o que o robô entendeu: { finalidade, aparelho: { equipamento, servicos, btus }, valores: {nome, whatsapp, rua...} }.
+   * Só mexe no que veio; depois abre o primeiro passo que ainda falta (ou a conferência). Nada é enviado.
+   */
+  function aplicarFala({ finalidade: f = null, aparelho = null, valores: v = null } = {}) {
+    const form = raiz.querySelector('#form-pedido');
+    if (passo.t === 'dd' && form?.elements?.nome) valores = { ...valores, ...lerCampos(form) };
+    if (f && pedeFinalidade) finalidade = f;
+    if (aparelho?.equipamento && pedeAparelhos) {
+      const b = blocos[0];
+      b.equipamento = aparelho.equipamento;
+      if (aparelho.servicos?.length) b.servicos = [...aparelho.servicos];
+      if (aparelho.btus && ehAr(b.equipamento)) {
+        if (BTUS_COMUNS.map(String).includes(aparelho.btus)) { b.btus = aparelho.btus; b.btusOutra = ''; } else { b.btus = 'outra'; b.btusOutra = aparelho.btus; }
+      }
+    }
+    if (v) {
+      const limpo = Object.fromEntries(Object.entries(v).filter(([, x]) => x));
+      if (limpo.whatsapp) limpo.whatsapp = mascararTelefoneDigitando(limpo.whatsapp);
+      valores = { ...valores, ...limpo };
+    }
+    const faltando = primeiroPassoIncompleto();
+    if (!faltando) { editando = false; if (temConferir) conferir(); else ir({ t: 'dd', i: 0 }); } else ir(faltando);
+    return faltando;
+  }
+
   function avancar() {
     if (faltaAgora()) return;
     const lista = sequencia();
@@ -448,7 +486,9 @@ export function criarPassos(cfg) {
     molduraDaConferencia(opcoes) {
       return moldura({ topo: rotuloDoPasso({ t: 'cf', i: 0 }), progresso: 100, voltar: true, marca, ...opcoes });
     },
+    aplicarFala,
+    valoresAtuais: () => ({ ...valores, ...(passo.t === 'dd' && raiz.querySelector('#form-pedido')?.elements?.nome ? lerCampos(raiz.querySelector('#form-pedido')) : {}) }),
     finalidade: () => finalidade || 'agendar',
-    estado: () => ({ blocos, valores, coordenadas }),
+    estado: () => ({ blocos, valores, coordenadas, finalidade }),
   };
 }

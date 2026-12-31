@@ -40,3 +40,11 @@ O robô só conhece o que está na biblioteca: funcionalidade nova **não docume
 - A fala reconhecida vira pergunta automaticamente. Respostas têm o botão 🔊 Ouvir/Parar (lê sem símbolos, "Passo N.", sem "Tela:").
 - Sem suporte no navegador, o microfone não aparece. Visível também para o visitante do formulário público.
 - Testes de tela simulam a voz; a voz real só se confere no celular.
+
+## Preencher falando (Pacote 105)
+
+- `robo/interpretar.js` (puro, com testes): entende dia (hoje, amanhã, dia 15, 15/01, segunda), hora (14h, 14:30, duas da tarde), WhatsApp, nome ("meu nome é…"), endereço (rua, número, bairro, cidade, estado, complemento), pedido (agendar/orçamento), aparelho/BTUs/serviço do catálogo e cliente/técnico por nome.
+- `robo/preenchimento.js`: cada tela com formulário se registra (`registrarPreenchedor`) e se remove ao sair. O robô chama `aplicar(frase)` quando a frase NÃO é pergunta; se a tela não entender nada, a frase vai para a biblioteca.
+- Telas ligadas: **Agendar** do administrador (`telas/agendar.js`: cliente, dia, horário e técnico; só horários realmente livres; aparelho e serviço ficam na tela) e **pedido do cliente** (`telas/horarios-cliente.js` + `criarPassos.aplicarFala` em `_pedido-passos.js`: pedido, aparelho, serviço, dia, horário, nome, WhatsApp e endereço; a tela abre no primeiro passo que falta, ou na conferência).
+- Regras: campo em dúvida fica vazio; o robô diz o que falta; nada é salvo/enviado; o cliente NUNCA informa técnico; depois que o robô pede o nome, basta dizer o nome.
+- Para ligar uma nova tela: registre um preenchedor `{ botao, aplicar }` que devolva `{ preenchidos, faltando, avisos }` (ou `{ nada: true }`), inclua a rota em `ROTAS_PREENCHIVEIS` (`contexto.js`) e atualize a abertura.
