@@ -15,7 +15,7 @@ import { CHAVE_POSICAO, CHAVE_CONVERSA, CHAVE_BALAO, CHAVE_AVISO_VOZ, destinoDas
 import { preenchedorAtual, mensagemDoPreenchimento, avisarQuandoRegistrar } from './preenchimento.js';
 import { interpretarDestino, podeAbrir, mensagemDeNavegacao } from './navegacao.js';
 import { ehPergunta } from './interpretar.js';
-import { responderConsulta, podeAgendarPorConversa, dadosParaAgendar, hojeLocal } from './dados.js';
+import { responderConsulta, responderOperacao, podeAgendarPorConversa, dadosParaAgendar, hojeLocal } from './dados.js';
 import { ehInicioDeAgendamento, iniciarAgendamento, avancarAgendamento } from './agendar-conversa.js';
 import { suportaReconhecimento, suportaFala, textoParaFalar, mensagemDeErroDeVoz, ouvir, falar, pararDeFalar } from './voz.js';
 
@@ -293,6 +293,11 @@ async function responder(pergunta) {
   if (fluxo && podeAgendarPorConversa()) {
     const res = await executarFluxo(() => avancarAgendamento(fluxo, texto, dadosParaAgendar(), hojeLocal()));
     if (res) { aplicarResultadoDoFluxo(res); return; }
+  }
+  // Pacote 110: "concluir o serviço da Maria", "iniciar o serviço de hoje" → acha o serviço e abre a tela (a pessoa confirma lá).
+  if (!fluxo) {
+    const op = await responderOperacao(texto);
+    if (op) { conversa.push(op); salvarConversa(); redesenharConversa(); return; }
   }
   const preenchedor = preenchedorAtual();
   // Numa tela de formulário, "agendamento para amanhã 14h" é para PREENCHER; só perguntas claras viram consulta antes do preenchimento.

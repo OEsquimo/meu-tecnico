@@ -82,3 +82,10 @@ Só administrador. "Quero fazer um agendamento" / "marcar um serviço" começa u
 - **Confirmação obrigatória:** o robô mostra o resumo ("Nada foi salvo ainda"). Com "sim" ele abre a tela **Agendar** já preenchida (`?cliente=&aparelho=&tipo=&data=` + hora e técnico); quem grava é o botão **Agendar** da tela, com as conferências de sempre (aparelho já agendado, juntar visita etc.).
 - "Cancelar" encerra a qualquer momento. Perguntas de ajuda ("como escolho o técnico?") são respondidas e a conversa continua. A conversa fica na sessão: continua se a pessoa trocar de tela.
 - Código: `robo/agendar-conversa.js` (puro, testado com dados falsos), `robo/dados.js` (`dadosParaAgendar`), `robo.js`.
+
+## Concluir e iniciar serviço por conversa (Pacote 110)
+"Concluir o serviço da Maria", "terminei o atendimento do Carlos", "iniciar o serviço da Ana", "concluir este serviço".
+- O robô **não conclui nem inicia sozinho**: acha o serviço certo nos dados reais e mostra o botão que **abre a tela que já existe** — **Concluir serviço** (`/concluir/:id`) ou o Agendamento (`/servico/:id`, onde fica o botão **Iniciar serviço**). A pessoa confere lá e toca no botão da tela. A resposta sempre diz "Nada foi concluído/iniciado ainda".
+- Como escolhe o serviço: "este serviço" (ou frase sem cliente/hora/dia) usa o serviço aberto na tela; senão procura entre os agendados (atrasados e de hoje) pelo cliente, hora e dia ditos. Vários: botões para escolher. Nenhum (ou cliente citado que não existe): avisa, nunca adivinha. Mais de 6 sem nada que identifique: pergunta o cliente.
+- Regras: técnico só acha os próprios serviços; administrador todos. Iniciar só no dia do serviço e se ainda não foi iniciado; concluído e cancelado são avisados.
+- Perguntas ("como concluir um serviço?") continuam indo para a biblioteca. Código: `robo/operacoes.js` (puro) e `responderOperacao` em `robo/dados.js`.

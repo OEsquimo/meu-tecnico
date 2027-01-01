@@ -875,3 +875,7 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 - Só administrador. O robô nunca grava o agendamento: abre a tela Agendar preenchida e o administrador toca em Agendar.
 - Horários oferecidos = `horariosLivresDoDia` (expediente, folgas, ocupação) com a duração do serviço escolhido; nada fora disso é aceito.
 - Dia passado, dia lotado, horário ocupado e técnico ocupado nunca chegam ao resumo.
+
+## Pacote 110 — TÉCNICO BOT abre Concluir / Iniciar serviço
+- O robô só abre a tela; concluir e iniciar continuam sendo gravados pelos botões da própria tela (mesmas regras, valores, pagamento e custos).
+- Técnico só encontra serviços em que é um dos técnicos. Iniciar: só no dia do serviço e sem início anterior.
