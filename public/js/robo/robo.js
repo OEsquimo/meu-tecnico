@@ -15,7 +15,8 @@ import { CHAVE_POSICAO, CHAVE_CONVERSA, CHAVE_BALAO, CHAVE_AVISO_VOZ, destinoDas
 import { preenchedorAtual, mensagemDoPreenchimento, avisarQuandoRegistrar } from './preenchimento.js';
 import { interpretarDestino, podeAbrir, mensagemDeNavegacao } from './navegacao.js';
 import { ehPergunta } from './interpretar.js';
-import { responderConsulta } from './dados.js';
+import { responderConsulta, podeAgendarPorConversa, dadosParaAgendar, hojeLocal } from './dados.js';
+import { ehInicioDeAgendamento, iniciarAgendamento, avancarAgendamento } from './agendar-conversa.js';
 import { suportaReconhecimento, suportaFala, textoParaFalar, mensagemDeErroDeVoz, ouvir, falar, pararDeFalar } from './voz.js';
 
 const TAMANHO = 52; // px do botão
@@ -287,6 +288,12 @@ async function responder(pergunta) {
   pararLeitura();
   conversa.push({ de: 'eu', texto });
   const r = rotaAtual();
+  // Pacote 109: agendamento por conversa em andamento (guardado na sessão: continua ao trocar de tela).
+  const fluxo = lerJSON(sessionStorage, CHAVE_FLUXO, null);
+  if (fluxo && podeAgendarPorConversa()) {
+    const res = await executarFluxo(() => avancarAgendamento(fluxo, texto, dadosParaAgendar(), hojeLocal()));
+    if (res) { aplicarResultadoDoFluxo(res); return; }
+  }
   const preenchedor = preenchedorAtual();
   // Numa tela de formulário, "agendamento para amanhã 14h" é para PREENCHER; só perguntas claras viram consulta antes do preenchimento.
   const pedidoClaro = ehPergunta(texto) || /\b(quais|qual|mostre|mostrar|ver|veja|liste|listar|lista)\b/i.test(texto);
@@ -306,6 +313,10 @@ async function responder(pergunta) {
     }
   }
   if (preenchedor && !pedidoClaro && await consultar()) return;
+  if (!fluxo && podeAgendarPorConversa() && ehInicioDeAgendamento(texto)) {
+    const res = await executarFluxo(() => iniciarAgendamento(texto, dadosParaAgendar(), hojeLocal()));
+    if (res) { aplicarResultadoDoFluxo(res); return; }
+  }
   const destino = interpretarDestino(texto);
   if (destino && podeAbrir(destino, perfisDoUsuario(sessao)) && destino.rota !== r.padrao) {
     conversa.push(mensagemDeNavegacao(destino, texto));
@@ -328,16 +339,31 @@ async function responder(pergunta) {
 }
 
 
+// ------------------------------------------------------------------ agendar por conversa (Pacote 109)
+const CHAVE_FLUXO = 'meu-tecnico-robo-fluxo';
+async function executarFluxo(funcao) {
+  try { return await funcao(); } catch (erro) {
+    console.error('[robo] agendamento por conversa falhou:', erro);
+    sessionStorage.removeItem(CHAVE_FLUXO);
+    return { fluxo: null, mensagem: { de: 'bot', texto: 'Não consegui continuar o agendamento agora. Nada foi salvo. Tente de novo em instantes.' } };
+  }
+}
+function aplicarResultadoDoFluxo(res) {
+  if (res.fluxo) gravarJSON(sessionStorage, CHAVE_FLUXO, res.fluxo); else sessionStorage.removeItem(CHAVE_FLUXO);
+  conversa.push({ ...res.mensagem });
+  salvarConversa(); redesenharConversa();
+  if (res.abrir) abrirPara(res.abrir);
+}
+
 // ------------------------------------------------------------------ abrir a tela e preencher sozinho (Pacote 107)
 const CHAVE_PENDENTE = 'meu-tecnico-robo-pendente';
-function abrirDestino(indice) {
-  const a = conversa[indice]?.abrir;
-  if (!a) return;
+function abrirDestino(indice) { const a = conversa[indice]?.abrir; if (a) abrirPara(a); }
+function abrirPara(a) {
   pararLeitura();
   if (a.preenche) gravarJSON(sessionStorage, CHAVE_PENDENTE, { rota: a.rota, frase: a.frase || '', ate: Date.now() + 60000 });
   fechar();
-  if (a.preenche && rotaAtual().caminho === a.rota) { executarPendente(preenchedorAtual()); return; }
-  location.hash = `#${a.rota}`;
+  if (a.preenche && !a.consulta && rotaAtual().caminho === a.rota) { executarPendente(preenchedorAtual()); return; }
+  location.hash = `#${a.rota}${a.consulta || ''}`;
 }
 async function executarPendente(preenchedor) {
   const p = lerJSON(sessionStorage, CHAVE_PENDENTE, null);
@@ -436,7 +462,7 @@ function fechar() {
 }
 function alternar() { if (aberto) fechar(); else abrir(); }
 function limpar() {
-  pararEscuta(); pararLeitura();
+  pararEscuta(); pararLeitura(); sessionStorage.removeItem(CHAVE_FLUXO);
   conversa = [];
   salvarConversa();
   abertura();

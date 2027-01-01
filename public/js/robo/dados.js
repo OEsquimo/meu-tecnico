@@ -5,10 +5,13 @@
 // Nada é gravado, nada é inventado: sem resultado, o robô diz que não encontrou.
 // =============================================================================
 
-import { sessao, empresaId } from '../nucleo/sessao.js';
+import { sessao, empresaId, tiposAtivos } from '../nucleo/sessao.js';
 import { listarAgendados, listarConcluidosECancelados, listarServicosDoCliente } from '../servicos/servicos.js';
 import { listarClientes } from '../servicos/clientes.js';
 import { listarAparelhosDoCliente } from '../servicos/aparelhos.js';
+import { resumoDoAparelho, equipamentoDoAparelho } from '../dominio/aparelhos.js';
+import { tiposDoEquipamento } from '../dominio/catalogo-servicos.js';
+import { duracaoDoTipo } from '../telas/agendamento-comum.js';
 import { tecnicosParaAtribuir } from '../servicos/equipe.js';
 import { horariosLivresDoDia } from '../dominio/disponibilidade.js';
 import { expedienteDaEmpresa, regrasDaEmpresa } from '../dominio/expediente.js';
@@ -144,4 +147,32 @@ export async function responderConsulta(texto, { hoje = hojeLocal() } = {}) {
     return { de: 'bot', texto: 'Não consegui consultar agora. Tente de novo em instantes.' };
   }
   return null;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Agendar por conversa (Pacote 109): os dados reais que o fluxo precisa. Só leitura.
+// ---------------------------------------------------------------------------------------------------------------
+export function podeAgendarPorConversa() { return podeConsultar() && ehAdmin(); }
+
+export function dadosParaAgendar() {
+  const id = empresaId();
+  const usuario = sessao.usuario;
+  let clientes = null; let equipe = null;
+  const listaClientes = async () => (clientes ||= await listarClientes(id));
+  const listaEquipe = async () => (equipe ||= await tecnicosParaAtribuir(id, { uid: usuario.uid, nome: usuario.nome, atende: sessao.empresa?.adminAtende !== false }));
+  return {
+    clientes: async () => (await listaClientes()).map((c) => ({ id: c.id, nome: c.nome })),
+    tecnicos: async () => (await listaEquipe()).map((t) => ({ id: t.uid, nome: t.nome })),
+    aparelhos: async (clienteId) => (await listarAparelhosDoCliente(id, clienteId)).map((a) => ({ id: a.id, rotulo: resumoDoAparelho(a), equipamento: equipamentoDoAparelho(a) })),
+    tipos: async (aparelhoId, equipamento = '') => tiposDoEquipamento(tiposAtivos(), aparelhoId ? equipamento : '').map((t) => ({ id: t.id, nome: t.nome, duracaoMin: duracaoDoTipo(t) })),
+    livres: async (iso, duracaoMin) => {
+      const base = new Date(`${iso}T12:00:00`);
+      const [tecnicos, agendados] = await Promise.all([
+        listaEquipe(),
+        listarAgendados({ empresaId: id, de: new Date(base.getTime() - 36 * 3600000), ate: new Date(base.getTime() + 36 * 3600000) }),
+      ]);
+      return horariosLivresDoDia({ expediente: expedienteDaEmpresa(sessao.empresa), iso, duracaoMin, tecnicos, agendados, regras: regrasDaEmpresa(sessao.empresa) })
+        .map((l) => ({ hora: l.hora, tecnicos: l.tecnicos.map((t) => ({ uid: t.uid, nome: t.nome })) }));
+    },
+  };
 }
