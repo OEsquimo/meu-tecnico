@@ -6,7 +6,7 @@
 // =============================================================================
 
 import { sessao, empresaId, tiposAtivos } from '../nucleo/sessao.js';
-import { listarAgendados, listarConcluidosECancelados, listarServicosDoCliente } from '../servicos/servicos.js';
+import { listarAgendados, listarConcluidosECancelados, listarServicosDoCliente, buscarServico } from '../servicos/servicos.js';
 import { listarClientes } from '../servicos/clientes.js';
 import { listarAparelhosDoCliente } from '../servicos/aparelhos.js';
 import { resumoDoAparelho, equipamentoDoAparelho } from '../dominio/aparelhos.js';
@@ -15,9 +15,11 @@ import { duracaoDoTipo } from '../telas/agendamento-comum.js';
 import { tecnicosParaAtribuir } from '../servicos/equipe.js';
 import { horariosLivresDoDia } from '../dominio/disponibilidade.js';
 import { expedienteDaEmpresa, regrasDaEmpresa } from '../dominio/expediente.js';
-import { nomesDosTecnicos } from '../dominio/servicos.js';
+import { nomesDosTecnicos, servicoTemTecnico } from '../dominio/servicos.js';
 import { perfisDoUsuario } from './busca.js';
 import { acharPessoas, filtrarPorNomeDito, interpretarNomeDoCliente, interpretarTelefone } from './interpretar.js';
+import { interpretarOperacao, escolherAlvo, rotuloDoAlvo, dataISO, TEXTOS } from './operacoes.js';
+import { paginaAtual } from './contexto.js';
 import { interpretarConsulta, filtrarLinhas, linhaDoServico } from './consultas.js';
 
 const dois = (n) => String(n).padStart(2, '0');
@@ -176,3 +178,60 @@ export function dadosParaAgendar() {
     },
   };
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Concluir / iniciar serviço (Pacote 110): o robô acha o serviço certo e ABRE a tela; quem confirma é a pessoa.
+// ---------------------------------------------------------------------------------------------------------------
+function mensagemDoAlvo(acao, l, hoje) {
+  const T = TEXTOS[acao];
+  return {
+    de: 'bot', titulo: T.titulo, texto: rotuloDoAlvo(l, hoje), nota: T.nota,
+    abrir: { rota: T.rota(l.id), rotulo: T.botao, preenche: false },
+  };
+}
+
+export async function responderOperacao(texto, { hoje = hojeLocal() } = {}) {
+  if (!podeConsultar()) return null;
+  const op = interpretarOperacao(texto);
+  if (!op) return null;
+  const { acao } = op;
+  const T = TEXTOS[acao];
+  try {
+    const id = empresaId();
+    const uid = sessao.usuario?.uid ?? null;
+    const admin = ehAdmin();
+    const verbo = acao === 'concluir' ? 'concluir' : 'iniciar';
+    // 1) "este serviço": o que está aberto na tela
+    const reg = paginaAtual().registro;
+    const nomeouAlgo = interpretarNomeMarcador(texto);
+    if (reg?.tipo === 'servico' && (op.este || !nomeouAlgo)) {
+      const s = await buscarServico(id, reg.id);
+      if (!s) return { de: 'bot', texto: 'Não achei esse serviço.' };
+      if (!admin && !servicoTemTecnico(s, uid)) return { de: 'bot', texto: 'Esse serviço não é seu.' };
+      if (s.status === 'concluido') return { de: 'bot', texto: 'Esse serviço já está concluído.' };
+      if (s.status === 'cancelado') return { de: 'bot', texto: 'Esse serviço está cancelado.' };
+      if (acao === 'iniciar' && s.iniciadoEm instanceof Date) return { de: 'bot', texto: 'Esse serviço já foi iniciado.' };
+      if (acao === 'iniciar' && dataISO(s.dataAgendada) !== hoje) return { de: 'bot', texto: 'O serviço só pode ser iniciado no dia dele.' };
+      return mensagemDoAlvo(acao, s, hoje);
+    }
+    // 2) procura nos agendados (técnico: só os dele)
+    const fimDeHoje = new Date(`${hoje}T00:00:00`); fimDeHoje.setDate(fimDeHoje.getDate() + 1);
+    const candidatos = await listarAgendados({ empresaId: id, ate: fimDeHoje, tecnicoUid: admin ? null : uid });
+    let lista = candidatos.filter((l) => l.dataAgendada instanceof Date);
+    if (acao === 'iniciar') lista = lista.filter((l) => dataISO(l.dataAgendada) === hoje && !(l.iniciadoEm instanceof Date));
+    const r = escolherAlvo(lista, texto, hoje);
+    if (r.tipo === 'nenhum') return { de: 'bot', texto: `Não encontrei serviço agendado para ${verbo}${acao === 'iniciar' ? ' hoje' : ''}${admin ? '' : ' entre os seus'}. Confira o nome do cliente.` };
+    if (r.tipo === 'um') return mensagemDoAlvo(acao, r.linhas[0], hoje);
+    if (r.tipo === 'perguntar') return { de: 'bot', texto: `Tem ${r.linhas.length} serviços. De qual cliente?` };
+    return {
+      de: 'bot', titulo: T.titulo, texto: 'Qual destes?',
+      itens: r.linhas.slice(0, MAX_LINHAS).map((l) => ({ rotulo: rotuloDoAlvo(l, hoje), rota: T.rota(l.id) })), itensRotulo: 'Abrir:',
+      nota: acao === 'concluir' ? 'Toque no serviço para abrir a tela Concluir. Nada foi concluído ainda.' : 'Toque no serviço para abrir. Lá toque em **Iniciar serviço**. Nada foi iniciado ainda.',
+    };
+  } catch (erro) {
+    console.error('[robo] operação falhou:', erro);
+    return { de: 'bot', texto: 'Não consegui procurar o serviço agora. Tente de novo em instantes.' };
+  }
+}
+// a frase nomeia cliente, hora ou dia? (então não é "este serviço")
+function interpretarNomeMarcador(texto) { return /\b(da|do|de|para|cliente)\s+[A-Za-zÀ-ÿ]{3,}|\b\d{1,2}\s*(h|:)|\bamanha\b|\bontem\b/i.test(String(texto).normalize('NFD').replace(/[\u0300-\u036f]/g, '')) && !/\b(servico|atendimento|visita)\s*$/i.test(texto); }
