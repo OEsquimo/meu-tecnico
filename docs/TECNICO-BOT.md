@@ -74,3 +74,11 @@ O robô responde perguntas sobre a agenda e os clientes usando os dados reais da
 - **Botões "Abrir":** cada resultado traz botões que abrem o serviço, cliente ou aparelho certo (fecham o painel).
 - **Não atrapalha o preenchimento:** numa tela de formulário, frase sem pedido claro ("agendamento para João amanhã 14h") continua preenchendo; "como agendar…" continua na biblioteca.
 - Código: `robo/consultas.js` (frases e formatação, puro), `robo/dados.js` (leitura dos dados), `robo.js` (ordem: consulta → preenchedor → navegação → biblioteca).
+
+## Agendar por conversa (Pacote 109)
+Só administrador. "Quero fazer um agendamento" / "marcar um serviço" começa uma conversa, **uma pergunta por vez, na ordem da tela Agendar**: cliente → aparelho → serviço → dia → horário → técnico → conferir.
+- O que a frase já disser (cliente, dia, hora, técnico) é aproveitado; o robô pergunta só o que falta. Cada resposta é conferida com a agenda real: dia sem vaga, horário ocupado e técnico ocupado são avisados e a pergunta é refeita. Só aparecem horários livres (mesma conta da tela Agendar, com a duração do serviço escolhido).
+- Cliente sem aparelho cadastrado: aparelho e serviço ficam "a definir na tela". Serviços oferecidos = os do equipamento do aparelho. Só um técnico livre naquele horário: o robô escolhe e avisa. "Qualquer um": a tela escolhe o técnico mais equilibrado.
+- **Confirmação obrigatória:** o robô mostra o resumo ("Nada foi salvo ainda"). Com "sim" ele abre a tela **Agendar** já preenchida (`?cliente=&aparelho=&tipo=&data=` + hora e técnico); quem grava é o botão **Agendar** da tela, com as conferências de sempre (aparelho já agendado, juntar visita etc.).
+- "Cancelar" encerra a qualquer momento. Perguntas de ajuda ("como escolho o técnico?") são respondidas e a conversa continua. A conversa fica na sessão: continua se a pessoa trocar de tela.
+- Código: `robo/agendar-conversa.js` (puro, testado com dados falsos), `robo/dados.js` (`dadosParaAgendar`), `robo.js`.
