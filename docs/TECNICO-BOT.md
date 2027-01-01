@@ -89,3 +89,12 @@ Só administrador. "Quero fazer um agendamento" / "marcar um serviço" começa u
 - Como escolhe o serviço: "este serviço" (ou frase sem cliente/hora/dia) usa o serviço aberto na tela; senão procura entre os agendados (atrasados e de hoje) pelo cliente, hora e dia ditos. Vários: botões para escolher. Nenhum (ou cliente citado que não existe): avisa, nunca adivinha. Mais de 6 sem nada que identifique: pergunta o cliente.
 - Regras: técnico só acha os próprios serviços; administrador todos. Iniciar só no dia do serviço e se ainda não foi iniciado; concluído e cancelado são avisados.
 - Perguntas ("como concluir um serviço?") continuam indo para a biblioteca. Código: `robo/operacoes.js` (puro) e `responderOperacao` em `robo/dados.js`.
+
+## Bloquear dias por conversa (Pacote 111)
+Só administrador. "Bloquear amanhã", "bloquear de 20/01 a 25/01", "marcar feriado dia 25/12", "Rafael vai de férias de … a …", "não vou atender sexta".
+- **Análise (o que o app já tem):** bloqueio de **dias inteiros** = Folgas da equipe (toda a equipe: feriado/recesso/outro; ou um funcionário: folga/férias/licença/atestado/outro). Já é respeitado ao agendar e no link de horários do cliente. **Bloquear só horários** (ex.: 13h–15h) **não existe**: compromissos são lembretes e não tiram horário da agenda.
+- Por isso o robô **recusa horário solto, explica** e oferece bloquear o dia inteiro (mantendo a data dita). Nunca finge.
+- Conversa (uma pergunta por vez, aproveitando o que a frase já disse): quem (toda a equipe ou funcionário) → dia ou período → motivo → resumo.
+- **Confirmação obrigatória:** só grava se a pessoa escrever **CONFIRMAR BLOQUEIO** (ou tocar no botão). "Sim" não basta; "cancelar" encerra. Grava com a mesma regra e o mesmo código da tela Folgas da equipe (`validarFolgaPeriodo` + `criarFolga`).
+- **Agendamentos que já existem no período NUNCA são cancelados nem mudados:** o resumo avisa quantos são e quais (até 5), dizendo que é preciso reagendá-los. Dias já bloqueados são avisados; período todo já bloqueado não grava duplicado. Dia passado é recusado.
+- Depois de gravar aparece o botão "Abrir Folgas da equipe"; para desfazer, exclui-se a folga lá. Código: `robo/bloqueio-conversa.js` (puro) e `dadosParaBloquear` em `robo/dados.js`.

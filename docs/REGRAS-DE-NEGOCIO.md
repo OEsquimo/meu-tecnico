@@ -879,3 +879,7 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 ## Pacote 110 — TÉCNICO BOT abre Concluir / Iniciar serviço
 - O robô só abre a tela; concluir e iniciar continuam sendo gravados pelos botões da própria tela (mesmas regras, valores, pagamento e custos).
 - Técnico só encontra serviços em que é um dos técnicos. Iniciar: só no dia do serviço e sem início anterior.
+
+## Pacote 111 — TÉCNICO BOT bloqueia dias (Folgas)
+- Só administrador; grava folga de período (`tecnicoUid` do funcionário ou `*` para toda a equipe) igual à tela Folgas da equipe; exige a frase CONFIRMAR BLOQUEIO.
+- Bloqueio por horário não existe e o robô não o simula. Agendamentos existentes no período são só avisados (igual ao aviso da tela de folgas), nunca cancelados.
