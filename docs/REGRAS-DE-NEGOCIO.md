@@ -883,3 +883,6 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 ## Pacote 111 — TÉCNICO BOT bloqueia dias (Folgas)
 - Só administrador; grava folga de período (`tecnicoUid` do funcionário ou `*` para toda a equipe) igual à tela Folgas da equipe; exige a frase CONFIRMAR BLOQUEIO.
 - Bloqueio por horário não existe e o robô não o simula. Agendamentos existentes no período são só avisados (igual ao aviso da tela de folgas), nunca cancelados.
+
+## Pacote 112 — destaque guiado e conferência da ajuda
+- Destacar um campo nunca altera dados. O alerta de inconsistência é só informativo e só aparece para administrador/dono; técnico e visitante não o veem.
