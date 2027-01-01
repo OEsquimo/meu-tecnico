@@ -864,3 +864,9 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 
 - Pedidos como "novo cliente…", "agendamento para…", "orçamento…" mostram o botão **Abrir …**; a tela abre já preenchida e a pessoa confere. Nada é gravado sem ela tocar no botão final da tela.
 - Cada perfil só recebe botões de telas que pode abrir (técnico não abre Agendar nem Orçamento; visitante nenhum).
+
+## Pacote 108 — TÉCNICO BOT consulta agenda e clientes (só leitura)
+- Consulta usa `listarAgendados`, `listarConcluidosECancelados`, `listarClientes`, `listarAparelhosDoCliente`, `listarServicosDoCliente` e `horariosLivresDoDia`; nenhuma gravação.
+- Permissão: técnico só os serviços em que é um dos técnicos; administrador e dono-administrador tudo; visitante nada.
+- Data sem mês que já passou: o robô pergunta o mês; nunca escolhe sozinho.
+- Sem resultado: "Não encontrei agendamentos para essa data." / "Não encontrei esse cliente." Nunca inventa dados.

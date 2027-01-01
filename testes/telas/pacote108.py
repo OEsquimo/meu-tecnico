@@ -1,0 +1,53 @@
+"""
+PACOTE 108 (demonstração): TÉCNICO BOT consulta agenda, horários livres, clientes, aparelhos e histórico (só leitura) com botões Abrir.
+"""
+import sys, datetime
+from playwright.sync_api import sync_playwright
+
+exec(open("testes/telas/pacote107.py").read().split("with sync_playwright")[0])
+
+with sync_playwright() as p:
+    nav = p.chromium.launch()
+    a, ea = entrar(nav, "demo@meutecnico.app")
+    a.evaluate("location.hash='#/agenda'"); a.wait_for_timeout(2000)
+    print("Administrador: agenda")
+    m = falar(a, "quais os agendamentos de hoje"); t = m.inner_text()
+    ok("Maria Souza" in t and "Ana Lima" in t and "14:00" in t, "lista os serviços de hoje com hora, cliente e técnico")
+    ok(m.locator("[data-rota^='/servico/']").count() == 2, "um botão Abrir por serviço")
+    ok(a.locator("#robo-janela").is_visible(), "o painel segue aberto")
+    m.locator("[data-rota^='/servico/']").first.click(); a.wait_for_timeout(1500)
+    ok(a.evaluate("location.hash").startswith("#/servico/") and a.locator("#robo-janela").is_hidden(), "o botão abre o serviço certo e fecha o painel")
+    m = falar(a, "agendamentos de amanhã")
+    ok("Não encontrei agendamentos" in m.inner_text() or "serviço" in m.inner_text(), "sem verbo também consulta ('agendamentos de amanhã')")
+    m = falar(a, "mostre os atendimentos da manhã"); ok("manhã" in m.inner_text() and "Maria" not in m.inner_text(), "filtra a manhã (os de hoje são à tarde)")
+    m = falar(a, "o que tenho às 14h?"); ok("Maria Souza" in m.inner_text() and "Ana Lima" not in m.inner_text(), "filtra por hora")
+    if datetime.date.today().day > 1:  # depende do dia de hoje: só existe "dia que já passou" a partir do dia 2
+        m = falar(a, "agendamentos do dia 1"); ok("já passou" in m.inner_text() and m.locator("[data-pergunta]").count() == 2, "dia que já passou: pergunta qual mês, com 2 opções")
+        m.locator("[data-pergunta]").last.click(); a.wait_for_timeout(900)
+        ok("Não encontrei" in a.locator(".robo-msg--bot").last.inner_text() or "serviço" in a.locator(".robo-msg--bot").last.inner_text(), "a opção escolhida consulta o outro mês")
+    m = falar(a, "quais horários estão livres amanhã"); ok("horários livres" in m.inner_text() and "09:00" in m.inner_text(), "horários livres do expediente")
+    print("Administrador: clientes")
+    m = falar(a, "histórico do cliente Maria"); ok(m.locator("[data-rota^='/cliente/']").count() == 1 and "Carga de gás" in m.inner_text(), "histórico do cliente com botão Abrir cliente")
+    m = falar(a, "telefone do cliente João Pereira"); ok("Telefone:" in m.inner_text(), "telefone do cliente")
+    m = falar(a, "aparelhos do cliente João Pereira"); ok("36000 BTUs" in m.inner_text(), "aparelhos do cliente")
+    m = falar(a, "buscar cliente Fulano Inexistente"); ok("Não encontrei esse cliente" in m.inner_text(), "cliente inexistente: avisa, não inventa")
+    print("Não atrapalha o preenchimento")
+    a.evaluate("location.hash='#/agendar'"); a.wait_for_timeout(2500)
+    d = dia_util()
+    m = falar(a, f"cliente João Pereira dia {d.day:02d}/{d.month:02d} às 14h")
+    ok("Preenchi" in m.inner_text(), "na tela Agendar a frase de preencher continua preenchendo")
+    m = falar(a, "como agendar um serviço"); ok("Agendar" in m.inner_text() and "Não encontrei" not in m.inner_text(), "pergunta de 'como' continua na biblioteca")
+    ok(not ea, f"sem erros de script: {ea}")
+    print("Técnico: só os próprios serviços")
+    t2, et = entrar(nav, "tecnico@meutecnico.app")
+    t2.evaluate("location.hash='#/agenda'"); t2.wait_for_timeout(2000)
+    m = falar(t2, "quais os agendamentos de hoje"); tt = m.inner_text()
+    ok("Ana Lima" not in tt and "Maria Souza" in tt, "técnico não vê serviço de outro técnico")
+    m = falar(t2, "histórico do cliente Maria"); ok("só do administrador" in m.inner_text(), "técnico não consulta clientes")
+    m = falar(t2, "horários livres amanhã"); ok("só o administrador" in m.inner_text(), "técnico não consulta horários da empresa")
+    print("Visitante: sem consulta")
+    ctx = nav.new_context(viewport={"width": 360, "height": 740}); v = ctx.new_page(); v.goto(BASE + "#/entrar"); v.wait_for_timeout(1500)
+    m = falar(v, "quais os agendamentos de hoje"); ok("Maria Souza" not in m.inner_text(), "visitante não recebe dados")
+    nav.close()
+print("\nFALHAS:", falhas) if falhas else print("\nTUDO OK")
+sys.exit(1 if falhas else 0)

@@ -63,3 +63,14 @@ O robô só conhece o que está na biblioteca: funcionalidade nova **não docume
 - `preenchimento.js`: `avisarQuandoRegistrar` avisa o robô quando a tela nova se registra; `agendar.js` espera carregar clientes e equipe (`carregado`) antes de preencher.
 - `contexto.js`: `paginaAtual()` devolve página e registro aberto (cliente, serviço, aparelho…), base das consultas do Pacote 108.
 - Nova tela com formulário: acrescente em `DESTINOS` e registre um preenchedor (ver Pacote 105).
+
+## Consultas por conversa — só leitura (Pacote 108)
+O robô responde perguntas sobre a agenda e os clientes usando os dados reais da empresa (mesmos serviços do app; nada é gravado).
+- **Agenda:** "quais os agendamentos de hoje / amanhã / do dia 15 / desta semana / do próximo mês", por hora ("o que tenho às 14h?"), por período (manhã < 12h, tarde 12h–18h, noite ≥ 18h), por situação (concluídos, cancelados) e, para o administrador, por técnico. Cancelados só aparecem se forem pedidos.
+- **Dia que já passou:** "dia 2" sem mês vale o mês corrente; se já passou, o robô pergunta (chips com o mês corrente e o próximo) em vez de adivinhar.
+- **Horários livres/ocupados (só administrador):** mesma conta da tela Agendar (expediente, folgas, ocupação dos técnicos), para serviço de 1 hora.
+- **Clientes (só administrador):** buscar por nome ou telefone, telefone, aparelhos e histórico de serviços. Mais de um cliente com o nome: o robô mostra botões para escolher.
+- **Técnico:** só os próprios serviços (igual à Agenda dele); não consulta clientes nem horários da empresa. **Visitante/cliente:** nenhuma consulta (segue a biblioteca).
+- **Botões "Abrir":** cada resultado traz botões que abrem o serviço, cliente ou aparelho certo (fecham o painel).
+- **Não atrapalha o preenchimento:** numa tela de formulário, frase sem pedido claro ("agendamento para João amanhã 14h") continua preenchendo; "como agendar…" continua na biblioteca.
+- Código: `robo/consultas.js` (frases e formatação, puro), `robo/dados.js` (leitura dos dados), `robo.js` (ordem: consulta → preenchedor → navegação → biblioteca).
