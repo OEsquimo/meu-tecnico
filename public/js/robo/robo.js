@@ -15,6 +15,7 @@ import { CHAVE_POSICAO, CHAVE_CONVERSA, CHAVE_BALAO, CHAVE_AVISO_VOZ, destinoDas
 import { preenchedorAtual, mensagemDoPreenchimento, avisarQuandoRegistrar } from './preenchimento.js';
 import { interpretarDestino, podeAbrir, mensagemDeNavegacao } from './navegacao.js';
 import { ehPergunta } from './interpretar.js';
+import { responderConsulta } from './dados.js';
 import { suportaReconhecimento, suportaFala, textoParaFalar, mensagemDeErroDeVoz, ouvir, falar, pararDeFalar } from './voz.js';
 
 const TAMANHO = 52; // px do botão
@@ -234,6 +235,17 @@ function desenharMensagem(m, indice) {
     b.setAttribute('aria-label', lendo.indice === indice ? 'Parar de ler a resposta' : 'Ouvir a resposta em voz alta');
     linha.append(b);
   }
+  if (m.sugestoes?.length) {
+    const o = criar('div', 'robo-msg__outras');
+    m.sugestoes.forEach((p) => { const c = criar('button', 'robo-chip robo-chip--pequeno', p.rotulo); c.type = 'button'; c.dataset.pergunta = p.frase; o.append(c); });
+    linha.append(o);
+  }
+  if (m.itens?.length) {
+    const o = criar('div', 'robo-msg__outras');
+    if (m.itensRotulo) o.append(criar('div', '', m.itensRotulo));
+    m.itens.forEach((p) => { const c = criar('button', 'robo-chip robo-chip--pequeno', p.rotulo); c.type = 'button'; c.dataset.rota = p.rota; o.append(c); });
+    linha.append(o);
+  }
   if (m.outras?.length) {
     const o = criar('div', 'robo-msg__outras', 'Também posso explicar:');
     m.outras.forEach((p) => { const c = criar('button', 'robo-chip robo-chip--pequeno', p.titulo); c.type = 'button'; c.dataset.pergunta = p.perguntas[0]; o.append(c); });
@@ -276,6 +288,14 @@ async function responder(pergunta) {
   conversa.push({ de: 'eu', texto });
   const r = rotaAtual();
   const preenchedor = preenchedorAtual();
+  // Numa tela de formulário, "agendamento para amanhã 14h" é para PREENCHER; só perguntas claras viram consulta antes do preenchimento.
+  const pedidoClaro = ehPergunta(texto) || /\b(quais|qual|mostre|mostrar|ver|veja|liste|listar|lista)\b/i.test(texto);
+  const consultar = async () => {
+    const c = await responderConsulta(texto);
+    if (!c) return false;
+    conversa.push(c); salvarConversa(); redesenharConversa(); return true;
+  };
+  if ((!preenchedor || pedidoClaro) && await consultar()) return;
   if (preenchedor && !ehPergunta(texto)) {
     let res = null;
     try { res = await preenchedor.aplicar(texto); } catch (erro) { console.error('[robo] não consegui preencher:', erro); res = null; }
@@ -285,6 +305,7 @@ async function responder(pergunta) {
       return;
     }
   }
+  if (preenchedor && !pedidoClaro && await consultar()) return;
   const destino = interpretarDestino(texto);
   if (destino && podeAbrir(destino, perfisDoUsuario(sessao)) && destino.rota !== r.padrao) {
     conversa.push(mensagemDeNavegacao(destino, texto));
@@ -480,6 +501,8 @@ function montar() {
   enviar.addEventListener('click', enviarPergunta);
   campo.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); enviarPergunta(); } });
   janela.addEventListener('click', (e) => {
+    const rt = e.target.closest('[data-rota]');
+    if (rt) { pararLeitura(); fechar(); location.hash = `#${rt.dataset.rota}`; return; }
     const ab = e.target.closest('[data-abrir]');
     if (ab) { abrirDestino(Number(ab.dataset.abrir)); return; }
     const o = e.target.closest('[data-ouvir]');

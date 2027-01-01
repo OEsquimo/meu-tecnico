@@ -1,0 +1,147 @@
+// =============================================================================
+// DADOS DO ROBÔ — executa as consultas (só leitura) com os MESMOS serviços do app (Pacote 108)
+// =============================================================================
+// Técnico: só os próprios serviços (igual à Agenda dele). Administrador: tudo. Cliente/visitante: nada (cai na biblioteca).
+// Nada é gravado, nada é inventado: sem resultado, o robô diz que não encontrou.
+// =============================================================================
+
+import { sessao, empresaId } from '../nucleo/sessao.js';
+import { listarAgendados, listarConcluidosECancelados, listarServicosDoCliente } from '../servicos/servicos.js';
+import { listarClientes } from '../servicos/clientes.js';
+import { listarAparelhosDoCliente } from '../servicos/aparelhos.js';
+import { tecnicosParaAtribuir } from '../servicos/equipe.js';
+import { horariosLivresDoDia } from '../dominio/disponibilidade.js';
+import { expedienteDaEmpresa, regrasDaEmpresa } from '../dominio/expediente.js';
+import { nomesDosTecnicos } from '../dominio/servicos.js';
+import { perfisDoUsuario } from './busca.js';
+import { acharPessoas, filtrarPorNomeDito, interpretarNomeDoCliente, interpretarTelefone } from './interpretar.js';
+import { interpretarConsulta, filtrarLinhas, linhaDoServico } from './consultas.js';
+
+const dois = (n) => String(n).padStart(2, '0');
+const isoDe = (d) => `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`;
+const dataDe = (iso) => { const [a, m, d] = iso.split('-').map(Number); return new Date(a, m - 1, d); };
+const MAX_LINHAS = 15;
+
+export function hojeLocal(agora = new Date()) { return isoDe(agora); }
+
+/** O robô pode consultar dados para esta pessoa? (administrador e técnico; o dono do app sem empresa não tem agenda) */
+export function podeConsultar() {
+  const p = perfisDoUsuario(sessao);
+  return Boolean(empresaId()) && (p.has('admin') || p.has('tecnico'));
+}
+const ehAdmin = () => perfisDoUsuario(sessao).has('admin');
+
+function botoesDosServicos(linhas) {
+  return linhas.slice(0, MAX_LINHAS).map((l) => ({
+    rotulo: `${dois(l.dataAgendada.getHours())}:${dois(l.dataAgendada.getMinutes())} ${String(l.clienteNome || '').split(' ')[0]}`.trim(),
+    rota: `/servico/${l.id}`,
+  }));
+}
+
+async function buscarLinhas(periodo, situacao) {
+  const id = empresaId();
+  const de = dataDe(periodo.de); const ate = dataDe(periodo.ate);
+  const tecnicoUid = ehAdmin() ? null : sessao.usuario?.uid ?? null;
+  const partes = [];
+  if (!situacao || situacao === 'agendado' || situacao === 'todos') partes.push(listarAgendados({ empresaId: id, de, ate, tecnicoUid }));
+  if (situacao === 'concluido' || situacao === 'cancelado' || situacao === 'todos' || !situacao) partes.push(listarConcluidosECancelados({ empresaId: id, de, ate, tecnicoUid }));
+  const lotes = await Promise.all(partes);
+  return lotes.flat();
+}
+
+async function consultarAgenda(c) {
+  const { periodo } = c;
+  const situacao = c.situacao === 'todos' ? null : c.situacao;
+  const todas = await buscarLinhas(periodo, c.situacao);
+  const linhas = filtrarLinhas(todas, { hora: c.hora, parteDoDia: c.parteDoDia, situacao, tecnico: ehAdmin() ? c.tecnico : null, nomesDosTecnicos });
+  const comData = periodo.tipo !== 'dia';
+  const quando = c.hora ? ` às ${c.hora}` : c.parteDoDia ? ` (${{ manha: 'manhã', tarde: 'tarde', noite: 'noite' }[c.parteDoDia]})` : '';
+  if (linhas.length === 0) {
+    return { de: 'bot', titulo: `${periodo.rotulo}${quando}`, texto: 'Não encontrei agendamentos para essa data.' + (c.situacao ? '' : '') };
+  }
+  const mostradas = linhas.slice(0, MAX_LINHAS);
+  const m = {
+    de: 'bot', titulo: `${periodo.rotulo}${quando}`,
+    texto: `${linhas.length} ${linhas.length === 1 ? 'serviço' : 'serviços'}:`,
+    linhas: mostradas.map((l) => linhaDoServico(l, { comData, nomesDosTecnicos })),
+    itens: botoesDosServicos(linhas), itensRotulo: 'Abrir serviço:',
+  };
+  if (linhas.length > MAX_LINHAS) m.nota = `Mostrei os primeiros ${MAX_LINHAS}. Peça por dia, manhã ou tarde para ver o resto.`;
+  return m;
+}
+
+async function consultarLivres(c) {
+  if (!ehAdmin()) return { de: 'bot', texto: 'Os horários livres da empresa só o administrador consulta. Você vê os seus serviços na Agenda.' };
+  const { periodo } = c;
+  if (periodo.tipo !== 'dia') return { de: 'bot', texto: 'Diga um dia só, por exemplo: "horários livres amanhã".' };
+  const id = empresaId();
+  const usuario = sessao.usuario;
+  const [tecnicos, agendados] = await Promise.all([
+    tecnicosParaAtribuir(id, { uid: usuario.uid, nome: usuario.nome, atende: sessao.empresa?.adminAtende !== false }),
+    listarAgendados({ empresaId: id, de: dataDe(periodo.de), ate: dataDe(periodo.ate) }),
+  ]);
+  const livres = horariosLivresDoDia({ expediente: expedienteDaEmpresa(sessao.empresa), iso: periodo.de, duracaoMin: 60, tecnicos, agendados, regras: regrasDaEmpresa(sessao.empresa) });
+  let horas = livres.map((l) => l.hora);
+  if (c.parteDoDia) horas = horas.filter((h) => { const n = Number(h.slice(0, 2)); return c.parteDoDia === 'manha' ? n < 12 : c.parteDoDia === 'tarde' ? n >= 12 && n < 18 : n >= 18; });
+  const ocupadas = filtrarLinhas(agendados, { nomesDosTecnicos });
+  if (c.ocupados) {
+    if (!ocupadas.length) return { de: 'bot', titulo: periodo.rotulo, texto: 'Nenhum horário ocupado nessa data.' };
+    return { de: 'bot', titulo: `${periodo.rotulo} — ocupados`, linhas: ocupadas.slice(0, MAX_LINHAS).map((l) => linhaDoServico(l, { nomesDosTecnicos })), itens: botoesDosServicos(ocupadas), itensRotulo: 'Abrir serviço:' };
+  }
+  if (!horas.length) return { de: 'bot', titulo: periodo.rotulo, texto: 'Não encontrei horários livres nessa data (considerando serviço de 1 hora).' };
+  return { de: 'bot', titulo: `${periodo.rotulo} — horários livres`, texto: horas.join(', '), nota: 'Considera serviço de 1 hora, o expediente e as folgas da equipe.', abrir: { rota: '/agendar', rotulo: 'Abrir Agendar', preenche: false } };
+}
+
+async function consultarCliente(c) {
+  if (!ehAdmin()) return { de: 'bot', texto: 'A consulta de clientes é só do administrador. O técnico vê o cliente dentro de cada serviço dele.' };
+  const id = empresaId();
+  const clientes = await listarClientes(id);
+  let achados = [];
+  const fone = interpretarTelefone(c.texto);
+  if (fone) {
+    const digitos = String(fone).replace(/\D/g, '');
+    achados = clientes.filter((x) => { const d = String(x.whatsapp || '').replace(/\D/g, ''); return d && (d.endsWith(digitos) || digitos.endsWith(d)); }).map((x) => ({ id: x.id, nome: x.nome }));
+  }
+  if (!achados.length) {
+    const r = acharPessoas(c.texto, clientes.map((x) => ({ id: x.id, nome: x.nome })));
+    achados = filtrarPorNomeDito(r.achados, interpretarNomeDoCliente(c.texto));
+  }
+  if (!achados.length) return { de: 'bot', texto: 'Não encontrei esse cliente. Confira o nome ou o telefone.' };
+  if (achados.length > 1) return { de: 'bot', texto: 'Achei mais de um cliente com esse nome. Qual deles?', itens: achados.slice(0, MAX_LINHAS).map((a) => ({ rotulo: a.nome, rota: `/cliente/${a.id}` })), itensRotulo: 'Abrir cliente:' };
+  const cli = clientes.find((x) => x.id === achados[0].id);
+  const base = { de: 'bot', titulo: cli.nome, itens: [{ rotulo: 'Abrir cliente', rota: `/cliente/${cli.id}` }], itensRotulo: '' };
+  const endereco = (cli.enderecos || [])[0];
+  if (c.alvo === 'aparelhos') {
+    const ap = await listarAparelhosDoCliente(id, cli.id);
+    return { ...base, texto: ap.length ? `${ap.length} ${ap.length === 1 ? 'aparelho' : 'aparelhos'}:` : 'Esse cliente não tem aparelho cadastrado.', linhas: ap.slice(0, MAX_LINHAS).map((a) => [a.nome || a.tipo, a.btus ? `${a.btus} BTUs` : '', a.descricao].filter(Boolean).join(' · ')), itens: [...base.itens, ...ap.slice(0, 8).map((a) => ({ rotulo: a.nome || (a.btus ? `${a.btus} BTUs` : 'Aparelho'), rota: `/aparelho/${a.id}/editar` }))] };
+  }
+  if (c.alvo === 'historico') {
+    const lista = (await listarServicosDoCliente(id, cli.id)).filter((s) => s.dataAgendada instanceof Date);
+    return { ...base, texto: lista.length ? `${lista.length} ${lista.length === 1 ? 'serviço' : 'serviços'}, do mais recente:` : 'Esse cliente ainda não tem serviço.', linhas: lista.slice(0, MAX_LINHAS).map((s) => linhaDoServico(s, { comData: true, nomesDosTecnicos })), itens: [...base.itens, ...lista.slice(0, 8).map((s) => ({ rotulo: `${dois(s.dataAgendada.getDate())}/${dois(s.dataAgendada.getMonth() + 1)}`, rota: `/servico/${s.id}` }))], itensRotulo: 'Abrir:' };
+  }
+  const linhas = [cli.whatsapp ? `Telefone: ${cli.whatsapp}` : 'Sem telefone cadastrado.'];
+  if (c.alvo !== 'telefone' && endereco) linhas.push(`Endereço: ${[endereco.rua, endereco.numero, endereco.bairro, endereco.cidade].filter(Boolean).join(', ')}`);
+  return { ...base, linhas };
+}
+
+/**
+ * Se a frase for uma consulta, executa e devolve a mensagem do robô; senão null (segue o fluxo normal).
+ * { de:'bot', ..., itens:[{rotulo, rota}] } ou uma pergunta com chips quando o dia já passou.
+ */
+export async function responderConsulta(texto, { hoje = hojeLocal() } = {}) {
+  if (!podeConsultar()) return null;
+  const c = interpretarConsulta(texto, hoje);
+  if (!c) return null;
+  try {
+    if (c.periodo?.passada) {
+      return { de: 'bot', texto: `O dia ${c.periodo.dia} já passou neste mês. Qual você quer ver?`, sugestoes: c.periodo.opcoes };
+    }
+    if (c.tipo === 'agenda') return await consultarAgenda(c);
+    if (c.tipo === 'livres') return await consultarLivres(c);
+    if (c.tipo === 'cliente') return await consultarCliente(c);
+  } catch (erro) {
+    console.error('[robo] consulta falhou:', erro);
+    return { de: 'bot', texto: 'Não consegui consultar agora. Tente de novo em instantes.' };
+  }
+  return null;
+}
