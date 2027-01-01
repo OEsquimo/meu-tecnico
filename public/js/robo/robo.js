@@ -10,13 +10,15 @@
 import { sessao, aoMudarSessao } from '../nucleo/sessao.js';
 import { BIBLIOTECA, TEXTO_SEM_RESPOSTA } from './biblioteca.js';
 import { perguntar, perfisDoUsuario, sugestoesDaRota } from './busca.js';
-import { rotaAtual, textoDaTela, mensagemDeAbertura, ROTAS_COM_FORMULARIO, ROTAS_PREENCHIVEIS } from './contexto.js';
+import { rotaAtual, textoDaTela, textoConferivel, mensagemDeAbertura, ROTAS_COM_FORMULARIO, ROTAS_PREENCHIVEIS } from './contexto.js';
 import { CHAVE_POSICAO, CHAVE_CONVERSA, CHAVE_BALAO, CHAVE_AVISO_VOZ, destinoDasDuvidas, linkDaDuvida } from './configuracao.js';
 import { preenchedorAtual, mensagemDoPreenchimento, avisarQuandoRegistrar } from './preenchimento.js';
 import { interpretarDestino, podeAbrir, mensagemDeNavegacao } from './navegacao.js';
 import { ehPergunta } from './interpretar.js';
 import { responderConsulta, responderOperacao, podeAgendarPorConversa, dadosParaAgendar, dadosParaBloquear, hojeLocal } from './dados.js';
 import { ehInicioDeAgendamento, iniciarAgendamento, avancarAgendamento } from './agendar-conversa.js';
+import { interpretarPedidoDeDestaque, acharCampo, destacar } from './destaque.js';
+import { nomesAusentes, textoDoAlerta } from './consistencia.js';
 import { ehInicioDeBloqueio, iniciarBloqueio, avancarBloqueio } from './bloqueio-conversa.js';
 import { suportaReconhecimento, suportaFala, textoParaFalar, mensagemDeErroDeVoz, ouvir, falar, pararDeFalar } from './voz.js';
 
@@ -300,6 +302,17 @@ async function responder(pergunta) {
     const op = await responderOperacao(texto);
     if (op) { conversa.push(op); salvarConversa(); redesenharConversa(); return; }
   }
+  // Pacote 112: "onde preencho o horário?" → destaca o campo na tela (só se ele existir nela; senão segue para a biblioteca).
+  if (!fluxo) {
+    const nomeDoCampo = interpretarPedidoDeDestaque(texto);
+    const campo = nomeDoCampo ? acharCampo(document.getElementById('conteudo'), nomeDoCampo) : null;
+    if (campo) {
+      destacar(campo);
+      conversa.push({ de: 'bot', texto: `Destaquei “${nomeDoCampo}” na tela. Fechei a janela para você ver; toque no robô para voltar.` });
+      salvarConversa(); redesenharConversa(); fechar();
+      return;
+    }
+  }
   const preenchedor = preenchedorAtual();
   // Numa tela de formulário, "agendamento para amanhã 14h" é para PREENCHER; só perguntas claras viram consulta antes do preenchimento.
   const pedidoClaro = ehPergunta(texto) || /\b(quais|qual|mostre|mostrar|ver|veja|liste|listar|lista)\b/i.test(texto);
@@ -336,7 +349,10 @@ async function responder(pergunta) {
   const achou = perguntar(texto, { perfis: perfisDoUsuario(sessao), rota: r.padrao, textoDaTela: textoDaTela() });
   if (achou) {
     const e = achou.entrada;
-    conversa.push({ de: 'bot', texto: e.resposta, passos: e.passos, nota: e.nota, tela: e.tela, outras: achou.outras.map((o) => ({ titulo: o.titulo, perguntas: o.perguntas })) });
+    const ausentes = perfisDoUsuario(sessao).has('admin') || perfisDoUsuario(sessao).has('dono') ? nomesAusentes(e, r.padrao, textoConferivel()) : [];
+    if (ausentes.length) console.warn(`[robo] ajuda "${e.id}" cita nomes que não estão na tela ${r.padrao}:`, ausentes);
+    const nota = ausentes.length ? [e.nota, textoDoAlerta(ausentes)].filter(Boolean).join(' ') : e.nota;
+    conversa.push({ de: 'bot', texto: e.resposta, passos: e.passos, nota, tela: e.tela, outras: achou.outras.map((o) => ({ titulo: o.titulo, perguntas: o.perguntas })) });
   } else {
     const destino = destinoDasDuvidas(sessao, r.consulta);
     const mensagem = { de: 'bot', texto: TEXTO_SEM_RESPOSTA };

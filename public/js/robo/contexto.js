@@ -19,6 +19,19 @@ export function textoDaTela(raiz = document.getElementById('conteudo')) {
   return raiz ? String(raiz.innerText || '').slice(0, 1500) : '';
 }
 
+/** Todo o texto visível da tela (conteúdo, menus, rótulos de acessibilidade), sem o próprio robô — para conferir a ajuda com a tela. */
+export function textoConferivel() {
+  const partes = [];
+  for (const el of document.body.querySelectorAll('*')) {
+    if (el.closest('#robo-janela, #robo-botao, #robo-balao') || el.hidden || el.closest('[hidden]')) continue;
+    const r = el.getAttribute('aria-label') || el.getAttribute('title');
+    if (r) partes.push(r);
+  }
+  const conteudo = document.getElementById('conteudo');
+  const menu = document.querySelector('nav');
+  return [conteudo?.innerText || '', menu?.innerText || '', ...partes].join(' ');
+}
+
 /** Telas com formulário: nelas o robô mostra o balão de ajuda uma vez por sessão. */
 /** Telas em que o robô preenche falando (Pacote 105). */
 export const ROTAS_PREENCHIVEIS = ['/agendar', '/horarios', '/h/:codigo', '/cliente/novo', '/ferramentas/orcamento/novo', '/ferramentas/orcamento/:id'];

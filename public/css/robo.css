@@ -107,3 +107,8 @@
 .robo-aviso__texto { font-size: 0.95rem; line-height: 1.45; color: var(--cor-texto); margin-bottom: 4px; }
 
 .robo-msg__abrir { margin-top: 10px; }
+
+/* Destaque guiado (Pacote 112): contorno pulsando no campo/botão que o robô mostrou */
+.robo-destaque { outline: 3px solid var(--cor-primaria); outline-offset: 3px; border-radius: var(--raio-pequeno); animation: robo-pulso 1.2s ease-in-out 5; }
+@keyframes robo-pulso { 0%, 100% { outline-color: var(--cor-primaria); } 50% { outline-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { .robo-destaque { animation: none; } }
