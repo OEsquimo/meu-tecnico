@@ -15,8 +15,9 @@ import { CHAVE_POSICAO, CHAVE_CONVERSA, CHAVE_BALAO, CHAVE_AVISO_VOZ, destinoDas
 import { preenchedorAtual, mensagemDoPreenchimento, avisarQuandoRegistrar } from './preenchimento.js';
 import { interpretarDestino, podeAbrir, mensagemDeNavegacao } from './navegacao.js';
 import { ehPergunta } from './interpretar.js';
-import { responderConsulta, responderOperacao, podeAgendarPorConversa, dadosParaAgendar, hojeLocal } from './dados.js';
+import { responderConsulta, responderOperacao, podeAgendarPorConversa, dadosParaAgendar, dadosParaBloquear, hojeLocal } from './dados.js';
 import { ehInicioDeAgendamento, iniciarAgendamento, avancarAgendamento } from './agendar-conversa.js';
+import { ehInicioDeBloqueio, iniciarBloqueio, avancarBloqueio } from './bloqueio-conversa.js';
 import { suportaReconhecimento, suportaFala, textoParaFalar, mensagemDeErroDeVoz, ouvir, falar, pararDeFalar } from './voz.js';
 
 const TAMANHO = 52; // px do botão
@@ -291,7 +292,7 @@ async function responder(pergunta) {
   // Pacote 109: agendamento por conversa em andamento (guardado na sessão: continua ao trocar de tela).
   const fluxo = lerJSON(sessionStorage, CHAVE_FLUXO, null);
   if (fluxo && podeAgendarPorConversa()) {
-    const res = await executarFluxo(() => avancarAgendamento(fluxo, texto, dadosParaAgendar(), hojeLocal()));
+    const res = await executarFluxo(() => (fluxo.fluxo === 'bloquear' ? avancarBloqueio(fluxo, texto, dadosParaBloquear(), hojeLocal()) : avancarAgendamento(fluxo, texto, dadosParaAgendar(), hojeLocal())));
     if (res) { aplicarResultadoDoFluxo(res); return; }
   }
   // Pacote 110: "concluir o serviço da Maria", "iniciar o serviço de hoje" → acha o serviço e abre a tela (a pessoa confirma lá).
@@ -318,6 +319,10 @@ async function responder(pergunta) {
     }
   }
   if (preenchedor && !pedidoClaro && await consultar()) return;
+  if (!fluxo && podeAgendarPorConversa() && ehInicioDeBloqueio(texto)) {
+    const res = await executarFluxo(() => iniciarBloqueio(texto, dadosParaBloquear(), hojeLocal()));
+    if (res) { aplicarResultadoDoFluxo(res); return; }
+  }
   if (!fluxo && podeAgendarPorConversa() && ehInicioDeAgendamento(texto)) {
     const res = await executarFluxo(() => iniciarAgendamento(texto, dadosParaAgendar(), hojeLocal()));
     if (res) { aplicarResultadoDoFluxo(res); return; }

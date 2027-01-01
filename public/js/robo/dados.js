@@ -13,6 +13,7 @@ import { resumoDoAparelho, equipamentoDoAparelho } from '../dominio/aparelhos.js
 import { tiposDoEquipamento } from '../dominio/catalogo-servicos.js';
 import { duracaoDoTipo } from '../telas/agendamento-comum.js';
 import { tecnicosParaAtribuir } from '../servicos/equipe.js';
+import { listarFolgas, criarFolga } from '../servicos/folgas.js';
 import { horariosLivresDoDia } from '../dominio/disponibilidade.js';
 import { expedienteDaEmpresa, regrasDaEmpresa } from '../dominio/expediente.js';
 import { nomesDosTecnicos, servicoTemTecnico } from '../dominio/servicos.js';
@@ -235,3 +236,19 @@ export async function responderOperacao(texto, { hoje = hojeLocal() } = {}) {
 }
 // a frase nomeia cliente, hora ou dia? (então não é "este serviço")
 function interpretarNomeMarcador(texto) { return /\b(da|do|de|para|cliente)\s+[A-Za-zÀ-ÿ]{3,}|\b\d{1,2}\s*(h|:)|\bamanha\b|\bontem\b/i.test(String(texto).normalize('NFD').replace(/[\u0300-\u036f]/g, '')) && !/\b(servico|atendimento|visita)\s*$/i.test(texto); }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Bloquear dias (Pacote 111): usa as Folgas da equipe. Só administrador; grava só depois de CONFIRMAR BLOQUEIO.
+// ---------------------------------------------------------------------------------------------------------------
+export function dadosParaBloquear() {
+  const id = empresaId();
+  const usuario = sessao.usuario;
+  return {
+    tecnicos: async () => (await tecnicosParaAtribuir(id, { uid: usuario.uid, nome: usuario.nome, atende: sessao.empresa?.adminAtende !== false })).map((t) => ({ id: t.uid, nome: t.nome })),
+    folgas: () => listarFolgas(id),
+    expediente: async () => expedienteDaEmpresa(sessao.empresa),
+    agendados: (de, ate) => listarAgendados({ empresaId: id, de: dataDe(de), ate: dataDe(isoMais(ate, 1)) }),
+    salvar: (dados) => criarFolga(id, dados),
+  };
+}
+function isoMais(iso, n) { const d = dataDe(iso); d.setDate(d.getDate() + n); return isoDe(d); }
