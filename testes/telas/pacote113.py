@@ -34,7 +34,8 @@ with sync_playwright() as p:
 
     print("Tutorial desta página")
     m = tocar(a, "Tutorial desta página")
-    ok("Tutorial" in m.inner_text() or "Financeiro" in a.locator("#robo-janela").inner_text(), "mostra o tutorial")
+    ok("Passo 1 de" in m.inner_text(), "mostra o tutorial (desde o Pacote 114, guiado passo a passo)")
+    tocar(a, "Sair do tutorial")
 
     print("Outras dúvidas")
     m = tocar(a, "Outras dúvidas")

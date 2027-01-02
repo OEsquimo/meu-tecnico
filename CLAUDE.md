@@ -31,4 +31,4 @@ Proteções automáticas: teste "todo botão citado em negrito existe no código
 
 Regras do robô (decididas pelo dono do app): resposta escrita por padrão com botão 🔊 Ouvir (sem leitura automática); voz só com internet; robô visível a todos os perfis e no formulário público (visitante, nunca pede técnico); consultas só leem; o técnico vê só os próprios serviços; **nunca grava sem confirmação** (agendar e concluir abrem a tela para a pessoa confirmar; bloqueio de dia exige `CONFIRMAR BLOQUEIO`); não usa a API oficial do WhatsApp; dúvidas sem resposta vão por WhatsApp ao administrador.
 
-- Sugestões do robô: ao mudar uma tela, atualize também `public/js/robo/sugestoes.js` (botões da tela, Tutorial e Outras dúvidas).
+- Sugestões do robô: ao mudar uma tela, atualize também `public/js/robo/sugestoes.js` (botões da tela, Tutorial e Outras dúvidas) e `public/js/robo/tutorial.js` (passos guiados: nomes dos campos/botões).

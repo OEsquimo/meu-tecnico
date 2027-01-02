@@ -110,7 +110,7 @@ with sync_playwright() as p:
     ok(a.evaluate("(()=>{const m=document.querySelector('.robo-janela__mensagens').getBoundingClientRect();const u=[...document.querySelectorAll('.robo-msg--bot')].pop().getBoundingClientRect();return u.top>=m.top-2&&u.top<=m.bottom-20})()"), "rola até a resposta mais recente (começo dela visível)")
     a.fill(".robo-campo", "como cadasrtar um cliente"); a.press(".robo-campo", "Enter"); a.wait_for_timeout(400)
     ok("Novo cliente" in a.inner_text("#robo-janela"), "erro de digitação reconhecido")
-    a.click("#robo-janela .robo-chip >> nth=0"); a.wait_for_timeout(400)
+    a.click("#robo-janela .robo-janela__sugestoes .robo-chip >> nth=0"); a.wait_for_timeout(400)
     ok(a.locator(".robo-msg--eu").count() == 3, "toque na sugestão faz a pergunta")
 
     print("Sem resposta")

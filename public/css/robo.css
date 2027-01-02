@@ -116,3 +116,7 @@
 /* Atalhos fixos dos botões de pergunta (Pacote 113): Tutorial desta página em destaque, Outras dúvidas discreto */
 .robo-chip--tutorial { background: var(--cor-primaria); color: #fff; }
 .robo-chip--outras { border-style: dashed; }
+
+/* ---- Tutorial guiado (Pacote 114): a janela encolhe para não tapar o campo destacado ---- */
+.robo-janela--tutorial { height: min(300px, 38dvh); }
+.robo-janela--tutorial .robo-janela__sugestoes { flex-wrap: wrap; }
