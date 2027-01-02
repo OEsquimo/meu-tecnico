@@ -892,3 +892,6 @@ Sem regra de negócio nova; muda apenas a ajuda do robô (botões por tela, Tuto
 
 ## Pacote 114 — Robô: tutorial guiado
 Sem regra de negócio nova; o tutorial só destaca e explica, nunca preenche, clica ou salva.
+
+## Pacote 115 — Robô: correções de interface
+Sem regra de negócio nova.

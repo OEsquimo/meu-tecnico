@@ -119,3 +119,9 @@ Só administrador. "Bloquear amanhã", "bloquear de 20/01 a 25/01", "marcar feri
 - **Primeiros passos** (botão no Início): administrador = Novo cliente → Agendar → Agenda → Financeiro; técnico = só Agenda (sem trilha). Serviço e Concluir têm tutorial próprio (precisam de um serviço aberto).
 - Sair da tela por conta própria encerra o tutorial (com aviso). O estado fica em sessionStorage (`meu-tecnico-robo-tutorial`).
 - Manutenção: mudou o nome de um campo/botão? Atualize o `alvo` e o texto em `tutorial.js` (um teste confere os nomes em negrito; o teste de tela confere os destaques).
+
+## Correções do tutorial e dos botões de ajuda (Pacote 115)
+- Azul = **só o botão selecionado**: os botões de ajuda começam todos brancos (inclusive "Tutorial desta página" e "Primeiros passos"); ao tocar em um ele fica azul e o anterior volta a branco. A seleção zera quando a lista de botões muda.
+- Botões de mensagens antigas do tutorial (Próximo, Voltar, Sair, ofertas) ficam **desativados** (visíveis, cinza); só os da mensagem atual e da barra de baixo funcionam.
+- O passo **Endereço** acompanha a escolha de "Como quer preencher?" (CEP, rua, localização, à mão): o texto e o destaque mudam (`modos` em `tutorial.js`).
+- Janela do tutorial maior (mensagem legível) e aviso curto ao sair da tela.
