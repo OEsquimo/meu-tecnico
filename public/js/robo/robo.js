@@ -19,7 +19,7 @@ import { ehPergunta } from './interpretar.js';
 import { responderConsulta, responderOperacao, podeAgendarPorConversa, dadosParaAgendar, dadosParaBloquear, hojeLocal } from './dados.js';
 import { ehInicioDeAgendamento, iniciarAgendamento, avancarAgendamento } from './agendar-conversa.js';
 import { interpretarPedidoDeDestaque, acharCampo, destacar, limparDestaque } from './destaque.js';
-import { passosDaTela, trilhaDoPerfil, interpretarComando, iniciarTela, mensagemDoPasso, mensagemDeOferta, mensagemDaOfertaDaTrilha, FRASE_TRILHA } from './tutorial.js';
+import { passosDaTela, trilhaDoPerfil, interpretarComando, iniciarTela, mensagemDoPasso, passoEfetivo, mensagemDeOferta, mensagemDaOfertaDaTrilha, FRASE_TRILHA } from './tutorial.js';
 import { nomesAusentes, textoDoAlerta } from './consistencia.js';
 import { ehInicioDeBloqueio, iniciarBloqueio, avancarBloqueio } from './bloqueio-conversa.js';
 import { suportaReconhecimento, suportaFala, textoParaFalar, mensagemDeErroDeVoz, ouvir, falar, pararDeFalar } from './voz.js';
@@ -243,7 +243,12 @@ function desenharMensagem(m, indice) {
   }
   if (m.sugestoes?.length) {
     const o = criar('div', 'robo-msg__outras');
-    m.sugestoes.forEach((p) => { const c = criar('button', 'robo-chip robo-chip--pequeno', p.rotulo); c.type = 'button'; c.dataset.pergunta = p.frase; o.append(c); });
+    // Pacote 115: botão tocado fica azul (selecionado); botões de mensagens antigas do tutorial ficam desativados
+    const antiga = m.tut && indice < conversa.length - 1;
+    m.sugestoes.forEach((p) => {
+      const c = criar('button', `robo-chip robo-chip--pequeno${m.marcado === p.frase ? ' robo-chip--marcado' : ''}`, p.rotulo);
+      c.type = 'button'; c.dataset.pergunta = p.frase; c.dataset.msg = String(indice); c.disabled = antiga; o.append(c);
+    });
     linha.append(o);
   }
   if (m.itens?.length) {
@@ -277,16 +282,16 @@ function sugestoes() {
   const { padrao } = rotaAtual();
   el.janela.classList.toggle('robo-janela--tutorial', !!tutorial);
   if (tutorial) { // Pacote 114: durante o tutorial os botões de baixo são os do passo (Próximo, Voltar, Sair)
-    const m = mensagemDoPasso(tutorial, perfisDoUsuario(sessao), trilhaDoPerfil(perfisDoUsuario(sessao)));
-    const chipT = (texto, frase) => { const c = criar('button', 'robo-chip', texto); c.type = 'button'; c.dataset.pergunta = frase; return c; };
+    const m = mensagemDoPasso(tutorial, perfisDoUsuario(sessao), trilhaDoPerfil(perfisDoUsuario(sessao)), modoDaTela());
+    const chipT = (texto, frase) => { const c = criar('button', 'robo-chip robo-chip--pequeno', texto); c.type = 'button'; c.dataset.pergunta = frase; return c; };
     if (m) { el.sugestoes.replaceChildren(...m.sugestoes.map((x) => chipT(x.rotulo, x.frase)), chipT('Repetir passo', 'tutorial repetir')); return; }
   }
   const lista = sugestoesDaRota(padrao, perfisDoUsuario(sessao));
   const chip = (texto, frase, extra = '') => { const c = criar('button', `robo-chip${extra}`, texto); c.type = 'button'; c.dataset.pergunta = frase; return c; };
   // Tutorial desta página primeiro, as perguntas da tela no meio, "Outras dúvidas" por último (Pacote 113)
   el.sugestoes.replaceChildren(
-    chip(FRASE_TUTORIAL, FRASE_TUTORIAL, ' robo-chip--tutorial'),
-    ...(padrao === '/' && trilhaDoPerfil(perfisDoUsuario(sessao)).length > 1 ? [chip('Primeiros passos', FRASE_TRILHA, ' robo-chip--tutorial')] : []),
+    chip(FRASE_TUTORIAL, FRASE_TUTORIAL),
+    ...(padrao === '/' && trilhaDoPerfil(perfisDoUsuario(sessao)).length > 1 ? [chip('Primeiros passos', FRASE_TRILHA)] : []),
     ...lista.map((t) => chip(t, t.replace(/\?$/, ''))),
     chip(FRASE_OUTRAS, FRASE_OUTRAS, ' robo-chip--outras'),
   );
@@ -300,6 +305,7 @@ let religarAuto = null; let esperaAuto = 0;
 
 function gravarTutorial() { if (tutorial) gravarJSON(sessionStorage, CHAVE_TUTORIAL, tutorial); else sessionStorage.removeItem(CHAVE_TUTORIAL); }
 const areaDaTela = () => document.getElementById('conteudo');
+const modoDaTela = () => areaDaTela()?.querySelector('input[type="radio"][name^="modo"]:checked')?.value || null;
 const alvoDoPasso = (p) => (p.alvo ? acharCampo(areaDaTela(), p.alvo) : null);
 function desligarAuto() { clearTimeout(esperaAuto); if (religarAuto) { religarAuto(); religarAuto = null; } }
 
@@ -327,10 +333,12 @@ function mostrarPasso(sentido = 1) {
   if (tutorial.i < 0) tutorial.i = 0;
   if (tutorial.i >= d.passos.length) { terminarTela(); return; }
   const rotas = trilhaDoPerfil(perfis);
-  const m = mensagemDoPasso(tutorial, perfis, rotas);
-  const alvo = alvoDoPasso(d.passos[tutorial.i]);
+  const modo = modoDaTela();
+  const m = mensagemDoPasso(tutorial, perfis, rotas, modo);
+  const alvo = alvoDoPasso(passoEfetivo(d.passos[tutorial.i], modo));
   desligarAuto();
   if (alvo) { destacar(alvo, 180000); if (!m.ultimo) ligarAvancoAutomatico(alvo, tutorial.i); } else limparDestaque();
+  if (d.passos[tutorial.i].modos) ligarMudancaDeModo(tutorial.i);
   const { passo, ultimo, ...msg } = m;
   conversa.push(msg);
   gravarTutorial(); salvarConversa();
@@ -347,6 +355,28 @@ function ligarAvancoAutomatico(alvo, indice) {
   };
   document.addEventListener(evento, ouvinte, true);
   religarAuto = () => document.removeEventListener(evento, ouvinte, true);
+}
+
+/** Passo que acompanha uma escolha da tela: ao escolher outro modo, a ajuda e o destaque mudam (sem repetir o passo na conversa). */
+function ligarMudancaDeModo(indice) {
+  const anterior = religarAuto;
+  const ouvinte = (e) => {
+    if (!/^modo/.test(e.target.name || '')) return;
+    const valor = e.target.value;
+    setTimeout(() => { // espera a tela abrir o painel do modo escolhido (ela trata o mesmo evento)
+      if (!tutorial || tutorial.i !== indice) return;
+      const perfis = perfisDoUsuario(sessao);
+      const d = passosDaTela(tutorial.rota, perfis);
+      const m = mensagemDoPasso(tutorial, perfis, trilhaDoPerfil(perfis), valor);
+      const alvo = alvoDoPasso(passoEfetivo(d.passos[indice], valor));
+      if (alvo) destacar(alvo, 180000); else limparDestaque();
+      const { passo, ultimo, ...msg } = m;
+      conversa.push(msg); salvarConversa();
+      if (aberto) { sugestoes(); redesenharConversa(); }
+    }, 150);
+  };
+  document.addEventListener('change', ouvinte, true);
+  religarAuto = () => { document.removeEventListener('change', ouvinte, true); anterior?.(); };
 }
 
 function terminarTela() {
@@ -682,7 +712,13 @@ function montar() {
     const o = e.target.closest('[data-ouvir]');
     if (o) { alternarLeitura(Number(o.dataset.ouvir)); return; }
     const c = e.target.closest('[data-pergunta]');
-    if (c) responder(c.dataset.pergunta);
+    if (c) {
+      if (c.closest('.robo-janela__sugestoes')) { // o botão tocado fica azul (selecionado); o anterior volta a branco
+        el.sugestoes.querySelectorAll('.robo-chip--marcado').forEach((x) => x.classList.remove('robo-chip--marcado'));
+        c.classList.add('robo-chip--marcado');
+      } else if (c.dataset.msg != null && conversa[Number(c.dataset.msg)]) conversa[Number(c.dataset.msg)].marcado = c.dataset.pergunta;
+      responder(c.dataset.pergunta);
+    }
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && aberto) fechar(); });
   window.addEventListener('resize', () => aplicarPosicao());
@@ -690,7 +726,7 @@ function montar() {
   window.addEventListener('hashchange', () => {
     if (tutorial) { // Pacote 114: chegou à tela do passo → mostra; saiu da tela por conta própria → encerra
       if (rotaAtual().padrao === tutorial.rota) { if (tutorial.aguardando) setTimeout(() => { if (tutorial?.aguardando) mostrarPasso(); }, 900); }
-      else encerrarTutorial('Você saiu da tela, então encerrei o tutorial. Toque em **Tutorial desta página** ou em **Primeiros passos** (no Início) para retomar.');
+      else encerrarTutorial('Tutorial encerrado, você saiu da tela. Para retomar, toque em **Tutorial desta página**.');
     }
     if (aberto) sugestoes(); setTimeout(() => { aplicarPosicao(); talvezMostrarBalao(); }, 700); });
   conversa = lerJSON(sessionStorage, CHAVE_CONVERSA, []);

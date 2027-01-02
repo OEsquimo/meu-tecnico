@@ -18,7 +18,14 @@ export const TUTORIAIS = {
     passos: [
       { alvo: 'Nome', texto: 'Digite o **Nome** do cliente.' },
       { alvo: 'Telefone (WhatsApp)', texto: 'Digite o **Telefone (WhatsApp)** com DDD.' },
-      { alvo: 'Endereço', texto: 'Agora o **Endereço**. Em **Como quer preencher?** escolha CEP, rua, localização ou digitar à mão.' },
+      { alvo: 'Endereço', texto: 'Agora o **Endereço**. Em **Como quer preencher?** escolha CEP, rua, localização ou digitar à mão.',
+        // a ajuda acompanha o que a pessoa escolher em "Como quer preencher?" (valor do botão → texto e campo a destacar)
+        modos: {
+          cep: { alvo: 'CEP', texto: 'Você escolheu **Tenho o CEP**: digite o **CEP** e toque em **Buscar**. A rua e a cidade vêm sozinhas.' },
+          rua: { alvo: 'Nome da rua', texto: 'Você escolheu **Procurar pela rua**: escolha o **Estado**, digite a **Cidade** e o **Nome da rua**, e toque em **Procurar**.' },
+          gps: { alvo: 'Pegar minha localização', texto: 'Você escolheu **Usar minha localização**: toque em **Pegar minha localização** quando estiver na casa do cliente.' },
+          manual: { alvo: 'Rua ou avenida', texto: 'Você escolheu **Digitar à mão**: preencha **Rua ou avenida**, **Número** e **Cidade**.' },
+        } },
       { alvo: 'Cadastrar cliente', texto: 'Para salvar, toque em **Cadastrar cliente**.' },
     ],
   },
@@ -105,10 +112,15 @@ export function interpretarComando(texto) {
 export const iniciarTela = (rota, trilha = -1) => ({ rota, i: 0, trilha });
 
 /** Mensagem do passo atual. `acharAlvo(alvo)` diz se o alvo existe na tela agora (para passos opcionais). */
-export function mensagemDoPasso(estado, perfis, trilhaRotas = []) {
+/** O passo como aparece agora: se ele acompanha uma escolha da tela (`modos`), usa o texto e o alvo do modo escolhido. */
+export function passoEfetivo(passo, modo) {
+  return passo?.modos?.[modo] ? { ...passo, ...passo.modos[modo] } : passo;
+}
+
+export function mensagemDoPasso(estado, perfis, trilhaRotas = [], modo = null) {
   const d = passosDaTela(estado.rota, perfis);
   if (!d) return null;
-  const p = d.passos[estado.i];
+  const p = passoEfetivo(d.passos[estado.i], modo);
   if (!p) return null;
   const ultimo = estado.i === d.passos.length - 1;
   const proxRota = estado.trilha >= 0 ? trilhaRotas[estado.trilha + 1] : null;
@@ -120,12 +132,12 @@ export function mensagemDoPasso(estado, perfis, trilhaRotas = []) {
   sugestoes.push({ rotulo: 'Sair do tutorial', frase: 'tutorial sair' });
   const passo = `Passo ${estado.i + 1} de ${d.passos.length}`;
   const local = estado.trilha >= 0 ? `Primeiros passos · tela ${estado.trilha + 1} de ${trilhaRotas.length} · ` : '';
-  return { de: 'bot', titulo: `${local}${d.titulo}`, texto: `${passo}. ${p.texto}`, sugestoes, passo: p, ultimo };
+  return { de: 'bot', tut: true, titulo: `${local}${d.titulo}`, texto: `${passo}. ${p.texto}`, sugestoes, passo: p, ultimo };
 }
 
 export const mensagemDeOferta = (rota, perfis) => {
   const d = passosDaTela(rota, perfis);
-  return d ? { de: 'bot', titulo: d.titulo, texto: 'Primeira vez nesta tela? Posso te guiar passo a passo.', sugestoes: [{ rotulo: 'Começar tutorial', frase: FRASE_COMECAR }, { rotulo: 'Agora não', frase: 'tutorial depois' }] } : null;
+  return d ? { de: 'bot', tut: true, titulo: d.titulo, texto: 'Primeira vez nesta tela? Posso te guiar passo a passo.', sugestoes: [{ rotulo: 'Começar tutorial', frase: FRASE_COMECAR }, { rotulo: 'Agora não', frase: 'tutorial depois' }] } : null;
 };
 
-export const mensagemDaOfertaDaTrilha = () => ({ de: 'bot', titulo: 'Primeiros passos', texto: 'Quer que eu te guie pelo app, tela por tela, do primeiro cliente até o financeiro?', sugestoes: [{ rotulo: 'Começar Primeiros passos', frase: FRASE_TRILHA }, { rotulo: 'Agora não', frase: 'tutorial depois' }] });
+export const mensagemDaOfertaDaTrilha = () => ({ de: 'bot', tut: true, titulo: 'Primeiros passos', texto: 'Quer que eu te guie pelo app, tela por tela, do primeiro cliente até o financeiro?', sugestoes: [{ rotulo: 'Começar Primeiros passos', frase: FRASE_TRILHA }, { rotulo: 'Agora não', frase: 'tutorial depois' }] });
