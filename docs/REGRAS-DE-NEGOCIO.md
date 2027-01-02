@@ -886,3 +886,6 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 
 ## Pacote 112 — destaque guiado e conferência da ajuda
 - Destacar um campo nunca altera dados. O alerta de inconsistência é só informativo e só aparece para administrador/dono; técnico e visitante não o veem.
+
+## Pacote 113 — Robô: sugestões por tela
+Sem regra de negócio nova; muda apenas a ajuda do robô (botões por tela, Tutorial desta página, Outras dúvidas).

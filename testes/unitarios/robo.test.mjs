@@ -148,7 +148,7 @@ test('perfis do usuário seguem a sessão', () => {
 
 test('sugestões: perguntas da tela atual, só do perfil', () => {
   const s = sugestoesDaRota('/agendar', ADMIN);
-  assert.ok(s.length > 0 && s.length <= 4);
+  assert.ok(s.length > 0 && s.length <= 8, 'Pacote 113: sem limite fixo de 4; só as da tela (no máximo 8 para caber)');
   assert.ok(s[0].endsWith('?'));
   const v = sugestoesDaRota('/horarios', VISITANTE);
   assert.ok(v.length > 0);

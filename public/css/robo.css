@@ -112,3 +112,7 @@
 .robo-destaque { outline: 3px solid var(--cor-primaria); outline-offset: 3px; border-radius: var(--raio-pequeno); animation: robo-pulso 1.2s ease-in-out 5; }
 @keyframes robo-pulso { 0%, 100% { outline-color: var(--cor-primaria); } 50% { outline-color: transparent; } }
 @media (prefers-reduced-motion: reduce) { .robo-destaque { animation: none; } }
+
+/* Atalhos fixos dos botões de pergunta (Pacote 113): Tutorial desta página em destaque, Outras dúvidas discreto */
+.robo-chip--tutorial { background: var(--cor-primaria); color: #fff; }
+.robo-chip--outras { border-style: dashed; }
