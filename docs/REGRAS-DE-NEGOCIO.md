@@ -889,3 +889,6 @@ Visíveis para administrador e técnico (acesso `membro`). Nada é gravado; não
 
 ## Pacote 113 — Robô: sugestões por tela
 Sem regra de negócio nova; muda apenas a ajuda do robô (botões por tela, Tutorial desta página, Outras dúvidas).
+
+## Pacote 114 — Robô: tutorial guiado
+Sem regra de negócio nova; o tutorial só destaca e explica, nunca preenche, clica ou salva.

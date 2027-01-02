@@ -18,7 +18,8 @@ import { interpretarDestino, podeAbrir, mensagemDeNavegacao } from './navegacao.
 import { ehPergunta } from './interpretar.js';
 import { responderConsulta, responderOperacao, podeAgendarPorConversa, dadosParaAgendar, dadosParaBloquear, hojeLocal } from './dados.js';
 import { ehInicioDeAgendamento, iniciarAgendamento, avancarAgendamento } from './agendar-conversa.js';
-import { interpretarPedidoDeDestaque, acharCampo, destacar } from './destaque.js';
+import { interpretarPedidoDeDestaque, acharCampo, destacar, limparDestaque } from './destaque.js';
+import { passosDaTela, trilhaDoPerfil, interpretarComando, iniciarTela, mensagemDoPasso, mensagemDeOferta, mensagemDaOfertaDaTrilha, FRASE_TRILHA } from './tutorial.js';
 import { nomesAusentes, textoDoAlerta } from './consistencia.js';
 import { ehInicioDeBloqueio, iniciarBloqueio, avancarBloqueio } from './bloqueio-conversa.js';
 import { suportaReconhecimento, suportaFala, textoParaFalar, mensagemDeErroDeVoz, ouvir, falar, pararDeFalar } from './voz.js';
@@ -274,14 +275,115 @@ function rolarParaOFim() {
 
 function sugestoes() {
   const { padrao } = rotaAtual();
+  el.janela.classList.toggle('robo-janela--tutorial', !!tutorial);
+  if (tutorial) { // Pacote 114: durante o tutorial os botões de baixo são os do passo (Próximo, Voltar, Sair)
+    const m = mensagemDoPasso(tutorial, perfisDoUsuario(sessao), trilhaDoPerfil(perfisDoUsuario(sessao)));
+    const chipT = (texto, frase) => { const c = criar('button', 'robo-chip', texto); c.type = 'button'; c.dataset.pergunta = frase; return c; };
+    if (m) { el.sugestoes.replaceChildren(...m.sugestoes.map((x) => chipT(x.rotulo, x.frase)), chipT('Repetir passo', 'tutorial repetir')); return; }
+  }
   const lista = sugestoesDaRota(padrao, perfisDoUsuario(sessao));
   const chip = (texto, frase, extra = '') => { const c = criar('button', `robo-chip${extra}`, texto); c.type = 'button'; c.dataset.pergunta = frase; return c; };
   // Tutorial desta página primeiro, as perguntas da tela no meio, "Outras dúvidas" por último (Pacote 113)
   el.sugestoes.replaceChildren(
     chip(FRASE_TUTORIAL, FRASE_TUTORIAL, ' robo-chip--tutorial'),
+    ...(padrao === '/' && trilhaDoPerfil(perfisDoUsuario(sessao)).length > 1 ? [chip('Primeiros passos', FRASE_TRILHA, ' robo-chip--tutorial')] : []),
     ...lista.map((t) => chip(t, t.replace(/\?$/, ''))),
     chip(FRASE_OUTRAS, FRASE_OUTRAS, ' robo-chip--outras'),
   );
+}
+
+// ------------------------------------------------------------------ tutorial guiado (Pacote 114)
+const CHAVE_TUTORIAL = 'meu-tecnico-robo-tutorial';
+const CHAVE_VISTOS = 'meu-tecnico-tutorial-visto';
+let tutorial = lerJSON(sessionStorage, CHAVE_TUTORIAL, null);
+let religarAuto = null; let esperaAuto = 0;
+
+function gravarTutorial() { if (tutorial) gravarJSON(sessionStorage, CHAVE_TUTORIAL, tutorial); else sessionStorage.removeItem(CHAVE_TUTORIAL); }
+const areaDaTela = () => document.getElementById('conteudo');
+const alvoDoPasso = (p) => (p.alvo ? acharCampo(areaDaTela(), p.alvo) : null);
+function desligarAuto() { clearTimeout(esperaAuto); if (religarAuto) { religarAuto(); religarAuto = null; } }
+
+function encerrarTutorial(texto) {
+  desligarAuto(); limparDestaque();
+  tutorial = null; gravarTutorial();
+  if (texto) conversa.push({ de: 'bot', texto });
+  salvarConversa();
+  if (el) { sugestoes(); if (aberto) redesenharConversa(); }
+}
+
+function iniciarTutorial(rota, trilha) {
+  tutorial = iniciarTela(rota, trilha);
+  if (rotaAtual().padrao !== rota) { tutorial.aguardando = true; gravarTutorial(); location.hash = `#${rota}`; return; }
+  mostrarPasso();
+}
+
+/** Acha o passo a mostrar (pulando opcionais que não existem na tela agora); vai para a próxima tela quando acabam. */
+function mostrarPasso(sentido = 1) {
+  const perfis = perfisDoUsuario(sessao);
+  const d = passosDaTela(tutorial.rota, perfis);
+  if (!d) { encerrarTutorial(); return; }
+  tutorial.aguardando = false;
+  while (tutorial.i >= 0 && tutorial.i < d.passos.length && d.passos[tutorial.i].opcional && d.passos[tutorial.i].alvo && !alvoDoPasso(d.passos[tutorial.i])) tutorial.i += sentido;
+  if (tutorial.i < 0) tutorial.i = 0;
+  if (tutorial.i >= d.passos.length) { terminarTela(); return; }
+  const rotas = trilhaDoPerfil(perfis);
+  const m = mensagemDoPasso(tutorial, perfis, rotas);
+  const alvo = alvoDoPasso(d.passos[tutorial.i]);
+  desligarAuto();
+  if (alvo) { destacar(alvo, 180000); if (!m.ultimo) ligarAvancoAutomatico(alvo, tutorial.i); } else limparDestaque();
+  const { passo, ultimo, ...msg } = m;
+  conversa.push(msg);
+  gravarTutorial(); salvarConversa();
+  if (!aberto) abrir(); else { sugestoes(); redesenharConversa(); }
+}
+
+/** Avança sozinho quando a pessoa mexe no campo (ou toca no botão) do passo. Nunca no último passo (ele costuma salvar e sair da tela). */
+function ligarAvancoAutomatico(alvo, indice) {
+  const evento = alvo.matches('button, a, summary') ? 'click' : 'change';
+  const ouvinte = (e) => {
+    if (e.target.closest?.('#robo-janela') || !alvo.contains(e.target)) return;
+    clearTimeout(esperaAuto);
+    esperaAuto = setTimeout(() => { if (tutorial && tutorial.i === indice && rotaAtual().padrao === tutorial.rota) comandoDoTutorial('proximo'); }, 700);
+  };
+  document.addEventListener(evento, ouvinte, true);
+  religarAuto = () => document.removeEventListener(evento, ouvinte, true);
+}
+
+function terminarTela() {
+  const rotas = trilhaDoPerfil(perfisDoUsuario(sessao));
+  const prox = tutorial.trilha >= 0 ? rotas[tutorial.trilha + 1] : null;
+  if (!prox) { encerrarTutorial(tutorial.trilha >= 0 ? 'Pronto! Você passou pelos **Primeiros passos**. Quando tiver dúvida, é só perguntar.' : 'Tutorial concluído. Se ficar com dúvida, é só perguntar.'); return; }
+  desligarAuto(); limparDestaque();
+  iniciarTutorial(prox, tutorial.trilha + 1);
+}
+
+function comandoDoTutorial(tipo) {
+  const perfis = perfisDoUsuario(sessao);
+  const rota = rotaAtual().padrao;
+  const avisar = (texto) => { conversa.push({ de: 'bot', texto }); salvarConversa(); redesenharConversa(); };
+  if (tipo === 'depois') { avisar('Tudo bem. Quando quiser, toque em **Tutorial desta página**.'); return; }
+  if (tipo === 'comecar') { if (passosDaTela(rota, perfis)) iniciarTutorial(rota, -1); else avisar('Esta tela ainda não tem tutorial guiado. Toque em **Outras dúvidas** para ver os assuntos.'); return; }
+  if (tipo === 'trilha') { const rotas = trilhaDoPerfil(perfis); if (rotas.length) iniciarTutorial(rotas[0], 0); return; }
+  if (!tutorial) { avisar('Nenhum tutorial em andamento. Toque em **Tutorial desta página** para começar.'); return; }
+  if (tipo === 'sair') { encerrarTutorial('Saí do tutorial. Toque em **Tutorial desta página** quando quiser voltar.'); return; }
+  if (tipo === 'proximo') tutorial.i += 1;
+  if (tipo === 'anterior') { tutorial.i -= 1; mostrarPasso(-1); return; }
+  mostrarPasso(1);
+}
+
+/** Na 1ª vez em cada tela (por pessoa, neste aparelho) o robô oferece o tutorial; no Início, a trilha. */
+function oferecerTutorial() {
+  const uid = sessao.usuario?.uid;
+  if (tutorial || !uid) return;
+  const perfis = perfisDoUsuario(sessao);
+  const rota = rotaAtual().padrao;
+  const vistos = lerJSON(localStorage, CHAVE_VISTOS, []);
+  const chave = rota === '/' ? `${uid}|trilha` : `${uid}|${rota}`;
+  if (vistos.includes(chave)) return;
+  const oferta = rota === '/' ? (trilhaDoPerfil(perfis).length > 1 ? mensagemDaOfertaDaTrilha() : null) : mensagemDeOferta(rota, perfis);
+  if (!oferta) return;
+  gravarJSON(localStorage, CHAVE_VISTOS, [...vistos, chave]);
+  conversa.push(oferta); salvarConversa();
 }
 
 function abertura() {
@@ -294,12 +396,15 @@ async function responder(pergunta) {
   const texto = String(pergunta || '').trim();
   if (!texto) return;
   pararLeitura();
+  const comando = interpretarComando(texto);
+  if (comando) { comandoDoTutorial(comando.tipo); return; }
   conversa.push({ de: 'eu', texto });
   const r = rotaAtual();
   // Pacote 113: atalhos "Tutorial desta página" e "Outras dúvidas" (valem mesmo no meio de uma conversa guiada)
   const atalho = interpretarAtalho(texto);
   if (atalho) {
     const perfis = perfisDoUsuario(sessao);
+    if (atalho.tipo === 'tutorial' && passosDaTela(r.padrao, perfis)) { iniciarTutorial(r.padrao, -1); return; }
     if (atalho.tipo === 'tutorial') conversa.push(...mensagensDoTutorial(r.padrao, r.titulo, perfis));
     else conversa.push(atalho.tipo === 'assunto' ? mensagemDoAssunto(atalho.nome, perfis) : mensagemDeAssuntos(perfis));
     salvarConversa(); redesenharConversa();
@@ -483,11 +588,12 @@ function aoTocarNoMicrofone() {
   if (aceitou) comecarEscuta(); else el.aviso.hidden = false;
 }
 
-function abrir() {
+function abrir(oferecer = false) {
   if (aberto) return;
   aberto = true;
   esconderBalao();
   if (conversa.length === 0) abertura();
+  if (oferecer) oferecerTutorial(); // só quando a pessoa toca no robô (não ao abrir pelo balão "Preenchi a tela")
   sugestoes();
   redesenharConversa();
   el.janela.hidden = false;
@@ -502,7 +608,7 @@ function fechar() {
   el.botao.setAttribute('aria-expanded', 'false');
   el.botao.focus({ preventScroll: true });
 }
-function alternar() { if (aberto) fechar(); else abrir(); }
+function alternar() { if (aberto) fechar(); else abrir(true); }
 function limpar() {
   pararEscuta(); pararLeitura(); sessionStorage.removeItem(CHAVE_FLUXO);
   conversa = [];
@@ -581,7 +687,12 @@ function montar() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && aberto) fechar(); });
   window.addEventListener('resize', () => aplicarPosicao());
   window.addEventListener('orientationchange', () => setTimeout(aplicarPosicao, 250));
-  window.addEventListener('hashchange', () => { if (aberto) sugestoes(); setTimeout(() => { aplicarPosicao(); talvezMostrarBalao(); }, 700); });
+  window.addEventListener('hashchange', () => {
+    if (tutorial) { // Pacote 114: chegou à tela do passo → mostra; saiu da tela por conta própria → encerra
+      if (rotaAtual().padrao === tutorial.rota) { if (tutorial.aguardando) setTimeout(() => { if (tutorial?.aguardando) mostrarPasso(); }, 900); }
+      else encerrarTutorial('Você saiu da tela, então encerrei o tutorial. Toque em **Tutorial desta página** ou em **Primeiros passos** (no Início) para retomar.');
+    }
+    if (aberto) sugestoes(); setTimeout(() => { aplicarPosicao(); talvezMostrarBalao(); }, 700); });
   conversa = lerJSON(sessionStorage, CHAVE_CONVERSA, []);
 }
 

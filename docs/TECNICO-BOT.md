@@ -110,3 +110,12 @@ Só administrador. "Bloquear amanhã", "bloquear de 20/01 a 25/01", "marcar feri
 - Botão fixo **Outras dúvidas**: lista os assuntos (módulos) do perfil; cada assunto mostra suas perguntas.
 - Tocar numa sugestão leva direto à resposta da entrada dona da frase (`entradaDaSugestao`); frase digitada segue pela busca.
 - Regra de manutenção: ao mudar uma tela, atualizar `biblioteca.js` **e** `sugestoes.js` (um teste confere que cada sugestão leva à entrada certa).
+
+## Tutorial guiado passo a passo (Pacote 114)
+- **Tutorial desta página**: nas telas com passos (`tutorial.js`: Novo cliente, Agendar, Agenda, Serviço, Concluir, Financeiro) o botão inicia o guia; nas outras continua o passo a passo escrito do Pacote 113.
+- Cada passo destaca o campo/botão real da tela (mesmo destaque do Pacote 112, achado pelo texto visível). Passo marcado `opcional` só aparece se o alvo existir na tela naquele momento.
+- Avanço: botão **Próximo** ou sozinho quando a pessoa mexe no campo / toca no botão do passo (nunca no último passo). **Voltar**, **Repetir passo** e **Sair do tutorial** sempre disponíveis. Perguntas digitadas no meio são respondidas e o tutorial continua.
+- **Oferta na 1ª vez**: ao abrir o robô numa tela com tutorial, uma vez por pessoa e por tela neste aparelho (localStorage `meu-tecnico-tutorial-visto`).
+- **Primeiros passos** (botão no Início): administrador = Novo cliente → Agendar → Agenda → Financeiro; técnico = só Agenda (sem trilha). Serviço e Concluir têm tutorial próprio (precisam de um serviço aberto).
+- Sair da tela por conta própria encerra o tutorial (com aviso). O estado fica em sessionStorage (`meu-tecnico-robo-tutorial`).
+- Manutenção: mudou o nome de um campo/botão? Atualize o `alvo` e o texto em `tutorial.js` (um teste confere os nomes em negrito; o teste de tela confere os destaques).
