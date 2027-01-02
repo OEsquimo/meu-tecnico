@@ -7,6 +7,7 @@
 // =============================================================================
 
 import { BIBLIOTECA } from './biblioteca.js';
+import { SUGESTOES, SEM_BOTAO_NA_TELA } from './sugestoes.js';
 
 /** Confiança mínima para responder (abaixo disso o robô diz que não encontrou). */
 export const CONFIANCA_MINIMA = 0.42;
@@ -200,17 +201,16 @@ export function perguntar(pergunta, { perfis = new Set(['visitante']), rota = ''
   return { entrada: melhor.entrada, confianca: melhor.confianca, outras: outras.map((p) => p.entrada) };
 }
 
-/** Perguntas sugeridas para a tela atual (as primeiras perguntas das entradas daquela rota). */
-export function sugestoesDaRota(rota, perfis, biblioteca = BIBLIOTECA, limite = 4) {
-  const visiveis = biblioteca.filter((e) => e.perfis.some((p) => perfis.has(p)));
-  const daRota = visiveis.filter((e) => rotaCombina(e.rotas, rota));
-  const gerais = visiveis.filter((e) => ['agendar', 'clientes-cadastrar', 'concluir', 'inicio', 'cliente-pedido'].includes(e.id));
+/**
+ * Perguntas sugeridas para a tela atual (Pacote 113): SÓ as da tela e do perfil — nunca enchimento com assuntos de outras telas.
+ * Vêm de sugestoes.js (curadas por tela); entrada sem lista usa as 2 primeiras perguntas dela.
+ */
+export function sugestoesDaRota(rota, perfis, biblioteca = BIBLIOTECA, limite = 8) {
+  const daRota = biblioteca.filter((e) => e.perfis.some((p) => perfis.has(p)) && !(e.exclusivo && perfis.has('admin')) && rotaCombina(e.rotas || [], rota) && !SEM_BOTAO_NA_TELA.has(e.id));
   const saida = [];
-  for (const e of [...daRota, ...gerais]) {
-    const p = e.perguntas[0];
-    const frase = p.charAt(0).toUpperCase() + p.slice(1) + '?';
-    if (!saida.includes(frase)) saida.push(frase);
-    if (saida.length >= limite) break;
+  for (const e of daRota) {
+    const lista = SUGESTOES[e.id] || e.perguntas.slice(0, 2).map((p) => p.charAt(0).toUpperCase() + p.slice(1) + '?');
+    for (const frase of lista) if (!saida.includes(frase)) saida.push(frase);
   }
-  return saida;
+  return saida.slice(0, limite);
 }

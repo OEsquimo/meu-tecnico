@@ -10,6 +10,7 @@
 import { sessao, aoMudarSessao } from '../nucleo/sessao.js';
 import { BIBLIOTECA, TEXTO_SEM_RESPOSTA } from './biblioteca.js';
 import { perguntar, perfisDoUsuario, sugestoesDaRota } from './busca.js';
+import { interpretarAtalho, entradaDaSugestao, mensagensDoTutorial, mensagemDeAssuntos, mensagemDoAssunto, FRASE_TUTORIAL, FRASE_OUTRAS } from './atalhos.js';
 import { rotaAtual, textoDaTela, textoConferivel, mensagemDeAbertura, ROTAS_COM_FORMULARIO, ROTAS_PREENCHIVEIS } from './contexto.js';
 import { CHAVE_POSICAO, CHAVE_CONVERSA, CHAVE_BALAO, CHAVE_AVISO_VOZ, destinoDasDuvidas, linkDaDuvida } from './configuracao.js';
 import { preenchedorAtual, mensagemDoPreenchimento, avisarQuandoRegistrar } from './preenchimento.js';
@@ -274,9 +275,13 @@ function rolarParaOFim() {
 function sugestoes() {
   const { padrao } = rotaAtual();
   const lista = sugestoesDaRota(padrao, perfisDoUsuario(sessao));
-  el.sugestoes.replaceChildren(...lista.map((t) => {
-    const c = criar('button', 'robo-chip', t); c.type = 'button'; c.dataset.pergunta = t.replace(/\?$/, ''); return c;
-  }));
+  const chip = (texto, frase, extra = '') => { const c = criar('button', `robo-chip${extra}`, texto); c.type = 'button'; c.dataset.pergunta = frase; return c; };
+  // Tutorial desta página primeiro, as perguntas da tela no meio, "Outras dúvidas" por último (Pacote 113)
+  el.sugestoes.replaceChildren(
+    chip(FRASE_TUTORIAL, FRASE_TUTORIAL, ' robo-chip--tutorial'),
+    ...lista.map((t) => chip(t, t.replace(/\?$/, ''))),
+    chip(FRASE_OUTRAS, FRASE_OUTRAS, ' robo-chip--outras'),
+  );
 }
 
 function abertura() {
@@ -291,6 +296,15 @@ async function responder(pergunta) {
   pararLeitura();
   conversa.push({ de: 'eu', texto });
   const r = rotaAtual();
+  // Pacote 113: atalhos "Tutorial desta página" e "Outras dúvidas" (valem mesmo no meio de uma conversa guiada)
+  const atalho = interpretarAtalho(texto);
+  if (atalho) {
+    const perfis = perfisDoUsuario(sessao);
+    if (atalho.tipo === 'tutorial') conversa.push(...mensagensDoTutorial(r.padrao, r.titulo, perfis));
+    else conversa.push(atalho.tipo === 'assunto' ? mensagemDoAssunto(atalho.nome, perfis) : mensagemDeAssuntos(perfis));
+    salvarConversa(); redesenharConversa();
+    return;
+  }
   // Pacote 109: agendamento por conversa em andamento (guardado na sessão: continua ao trocar de tela).
   const fluxo = lerJSON(sessionStorage, CHAVE_FLUXO, null);
   if (fluxo && podeAgendarPorConversa()) {
@@ -346,7 +360,9 @@ async function responder(pergunta) {
     salvarConversa(); redesenharConversa();
     return;
   }
-  const achou = perguntar(texto, { perfis: perfisDoUsuario(sessao), rota: r.padrao, textoDaTela: textoDaTela() });
+  // Botão de sugestão: vai direto à resposta dele (Pacote 113); frase digitada segue pela busca
+  const daSugestao = entradaDaSugestao(texto, r.padrao, perfisDoUsuario(sessao));
+  const achou = daSugestao ? { entrada: daSugestao, confianca: 1, outras: [] } : perguntar(texto, { perfis: perfisDoUsuario(sessao), rota: r.padrao, textoDaTela: textoDaTela() });
   if (achou) {
     const e = achou.entrada;
     const ausentes = perfisDoUsuario(sessao).has('admin') || perfisDoUsuario(sessao).has('dono') ? nomesAusentes(e, r.padrao, textoConferivel()) : [];
